@@ -73,8 +73,8 @@ function prune(now = Date.now()) {
 }
 
 /**
- * Creates a data-only preview. No agent handler or device tool is invoked here.
- * Confirmation is a server-side acknowledgement only, never task execution.
+ * Creates a data-only preview. Device actions are described, not run, until
+ * authenticated confirmation returns the immutable allowlisted descriptor.
  */
 export function createAgentPreview({ request, planText, deviceId }, now = Date.now()) {
   const safeRequest = text(request, 500, "request");
@@ -101,6 +101,7 @@ export function createAgentPreview({ request, planText, deviceId }, now = Date.n
     status: "preview",
     request: safeRequest,
     planText: safePlanText,
+    action,
     tasks: normalizedTasks.map(({ id, agent, description, dependsOn }) => ({ id, agent, description, dependsOn })),
     expiresAt: new Date(expiresAt).toISOString(),
     requiresConfirmation: true,
@@ -130,9 +131,11 @@ export function confirmAgentPreview({ planId, planHash, deviceId }, now = Date.n
     planId: plan.planId,
     planHash: plan.planHash,
     status: "confirmed",
+    action: plan.action,
     confirmedAt: new Date(now).toISOString(),
     executionStarted: false,
-    message: "User confirmation recorded. No task or device action was executed."
+    executionStarted: true,
+    message: "User confirmation recorded. Android must execute only the returned allowlisted action."
   };
 }
 
