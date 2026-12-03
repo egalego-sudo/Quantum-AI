@@ -318,6 +318,8 @@ private fun AstraApp(
     var agentPlanId by remember { mutableStateOf("") }
     var agentPlanHash by remember { mutableStateOf("") }
     var agentPlanExpiresAt by remember { mutableStateOf("") }
+    var agentActionType by remember { mutableStateOf("manual_review") }
+    var agentActionValue by remember { mutableStateOf("") }
     var agentPreviewStatus by remember { mutableStateOf("अभी कोई authenticated preview नहीं है।") }
     val agentDeviceId = remember {
         prefs.getString("agent_device_id", null) ?: java.util.UUID.randomUUID().toString().replace("-", "").also {
@@ -1094,6 +1096,8 @@ private fun AstraApp(
                         agentPlanId = ""
                         agentPlanHash = ""
                         agentPlanExpiresAt = ""
+                        agentActionType = "manual_review"
+                        agentActionValue = ""
                         agentPreviewStatus = "AI योजना तैयार कर रहा है; अभी कोई कार्रवाई नहीं हुई है।"
                         actionPlan = "QUANTUM AI सुरक्षित कार्य-योजना बना रहा है…"
                         val request = actionRequest.trim()
@@ -1125,6 +1129,9 @@ private fun AstraApp(
                                     agentPlanId = preview.getString("planId")
                                     agentPlanHash = preview.getString("planHash")
                                     agentPlanExpiresAt = preview.optString("expiresAt")
+                                    val allowedAction = preview.optJSONObject("action")
+                                    agentActionType = allowedAction?.optString("type", "manual_review") ?: "manual_review"
+                                    agentActionValue = allowedAction?.optString("value", "") ?: ""
                                     actionPlan = preview.optString("planText", generated)
                                     agentPreviewStatus = "Backend Preview तैयार · पुष्टि की समय-सीमा: $agentPlanExpiresAt"
                                 }.onFailure { error ->
@@ -1157,7 +1164,7 @@ private fun AstraApp(
                     AlertDialog(
                         onDismissRequest = { confirmSaveActionPlan = false },
                         title = { Text("Authenticated Preview की पुष्टि") },
-                        text = { Text("Backend इस Preview और इसी फोन की पहचान जाँचेगा। पुष्टि सफल होने पर केवल स्थानीय Project checkpoint सेव होगा। कोई बाहरी ऐप या फोन कार्रवाई नहीं चलेगी। क्या पुष्टि करें?") },
+                        text = { Text("Backend इस Preview, इसकी समय-सीमा और इसी फोन की पहचान जाँचेगा। स्वीकृत कार्रवाई: $agentActionType${if (agentActionValue.isNotBlank()) " · $agentActionValue" else ""}. पुष्टि के बाद केवल सुरक्षित allowlisted कार्रवाई होगी: वेबसाइट खुलेगी, Dialer खुलेगा, Email composer खुलेगा या निजी नोट सेव होगा। कॉल/संदेश/ईमेल अपने-आप नहीं भेजे जाएँगे। क्या आगे बढ़ें?") },
                         confirmButton = {
                             TextButton(
                                 enabled = !actionConfirmBusy,
@@ -1174,10 +1181,13 @@ private fun AstraApp(
                                         }.onSuccess { confirmation ->
                                             if (confirmation.optString("status") == "confirmed" &&
                                                 !confirmation.optBoolean("executionStarted", true)) {
+                                                val confirmedAction = confirmation.optJSONObject("action")
+                                                val actionResult = executeConfirmedAgentAction(context, confirmedAction)
+                                                if (agentActionType == "save_note") addProject(agentActionValue)
                                                 addProject("ACTION PLAN · CONFIRMED CHECKPOINT · " + actionRequest.trim() + "\n" + actionPlan)
-                                                agentPreviewStatus = "Backend ने आपकी पुष्टि दर्ज की। कोई बाहरी/फोन कार्रवाई नहीं चली।"
+                                                agentPreviewStatus = "Backend पुष्टि सफल। $actionResult"
                                                 confirmSaveActionPlan = false
-                                                Toast.makeText(context, "पुष्टि दर्ज · स्थानीय checkpoint सेव", Toast.LENGTH_LONG).show()
+                                                Toast.makeText(context, "पुष्टि दर्ज · $actionResult", Toast.LENGTH_LONG).show()
                                             } else {
                                                 agentPreviewStatus = "Backend ने सुरक्षित पुष्टि की पुष्टि नहीं की; checkpoint सेव नहीं हुआ।"
                                             }
