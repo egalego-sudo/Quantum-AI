@@ -1182,12 +1182,24 @@ private fun AstraApp(
                                             if (confirmation.optString("status") == "confirmed" &&
                                                 !confirmation.optBoolean("executionStarted", true)) {
                                                 val confirmedAction = confirmation.optJSONObject("action")
-                                                val actionResult = executeConfirmedAgentAction(context, confirmedAction)
-                                                if (agentActionType == "save_note") addProject(agentActionValue)
+                                                val execution = runCatching {
+                                                    require(confirmedAction?.optString("type") == agentActionType &&
+                                                        confirmedAction.optString("value") == agentActionValue) {
+                                                        "Backend action did not match the preview."
+                                                    }
+                                                    executeConfirmedAgentAction(context, confirmedAction)
+                                                }
+                                                if (execution.isSuccess) {
+                                                    val actionResult = execution.getOrThrow()
+                                                    if (agentActionType == "save_note") addProject(agentActionValue)
+                                                    agentPreviewStatus = "Backend पुष्टि सफल। $actionResult"
+                                                    Toast.makeText(context, "पुष्टि दर्ज · $actionResult", Toast.LENGTH_LONG).show()
+                                                } else {
+                                                    agentPreviewStatus = "Backend पुष्टि दर्ज हुई, लेकिन Android कार्रवाई शुरू नहीं हो सकी: " +
+                                                        (execution.exceptionOrNull()?.message ?: "अज्ञात त्रुटि")
+                                                }
                                                 addProject("ACTION PLAN · CONFIRMED CHECKPOINT · " + actionRequest.trim() + "\n" + actionPlan)
-                                                agentPreviewStatus = "Backend पुष्टि सफल। $actionResult"
                                                 confirmSaveActionPlan = false
-                                                Toast.makeText(context, "पुष्टि दर्ज · $actionResult", Toast.LENGTH_LONG).show()
                                             } else {
                                                 agentPreviewStatus = "Backend ने सुरक्षित पुष्टि की पुष्टि नहीं की; checkpoint सेव नहीं हुआ।"
                                             }
@@ -1578,7 +1590,7 @@ internal fun executeConfirmedAgentAction(context: Context, action: JSONObject?):
             Intent(Intent.ACTION_DIAL, Uri.fromParts("tel", value, null))
         }
         "compose_email" -> {
-            require(value.matches(Regex("^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\\\.[A-Za-z]{2,}$"))) {
+            require(value.matches(Regex("^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}$"))) {
                 "Confirmed email address is invalid."
             }
             Intent(Intent.ACTION_SENDTO, Uri.fromParts("mailto", value, null))
