@@ -98,6 +98,26 @@ test("HTTP Agent Preview and Confirmation enforce authentication and one-time de
     const replay = await post("/v1/agent/confirm", confirmPayload);
     assert.equal(replay.status, 409, "a confirmed preview must not be replayable");
 
+    const actionPreviewResponse = await post("/v1/agent/plan", {
+      ...payload,
+      request: "open https://example.com"
+    });
+    assert.equal(actionPreviewResponse.status, 201);
+    const actionPreview = await actionPreviewResponse.json();
+    assert.equal(actionPreview.action.type, "open_url");
+    assert.equal(actionPreview.action.value, "https://example.com/");
+    const actionConfirmationResponse = await post("/v1/agent/confirm", {
+      planId: actionPreview.planId,
+      planHash: actionPreview.planHash,
+      deviceId
+    });
+    assert.equal(actionConfirmationResponse.status, 200);
+    const actionConfirmation = await actionConfirmationResponse.json();
+    assert.equal(actionConfirmation.actionAuthorized, true);
+    assert.equal(actionConfirmation.action.type, "open_url");
+    assert.equal(actionConfirmation.executionStarted, false,
+      "server authorizes the action but Android remains responsible for executing it");
+
     const invalidDevice = await post("/v1/agent/plan", { ...payload, deviceId: "short" });
     assert.equal(invalidDevice.status, 400);
 
