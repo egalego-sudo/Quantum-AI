@@ -36,7 +36,7 @@ function record(event) {
  */
 export function resolveAllowedAction(request) {
   const value = text(request, 500, "request");
-  let match = value.match(/^(?:open|visit|browse|खोलो|खोलें)\s+(https:\/\/[^\s]+)$/i);
+  let match = value.match(/^(?:open|visit|browse|खोलो|खोलें)\s+(https?:\/\/[^\s]+)$/i);
   if (match) {
     let parsed;
     try { parsed = new URL(match[1]); } catch { fail("URL is invalid."); }
