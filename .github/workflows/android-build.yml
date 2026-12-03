@@ -3,6 +3,11 @@ name: QUANTUM AI Android Build
 on:
   workflow_dispatch:
     inputs:
+      build_signed_apk:
+        description: Build and upload a signed APK artifact without publishing a public release
+        required: true
+        type: boolean
+        default: false
       publish_release:
         description: Explicitly approve publishing a signed APK/update release
         required: true
@@ -39,6 +44,7 @@ jobs:
       ASTRA_KEYSTORE_PASSWORD: ${{ github.ref == 'refs/heads/main' && secrets.ASTRA_KEYSTORE_PASSWORD || '' }}
       ASTRA_KEY_ALIAS: ${{ github.ref == 'refs/heads/main' && secrets.ASTRA_KEY_ALIAS || '' }}
       ASTRA_KEY_PASSWORD: ${{ github.ref == 'refs/heads/main' && secrets.ASTRA_KEY_PASSWORD || '' }}
+      SIGNED_APK_BUILD_APPROVED: ${{ github.event_name == 'workflow_dispatch' && inputs.build_signed_apk == true }}
       RELEASE_PUBLISH_APPROVED: ${{ github.event_name == 'workflow_dispatch' && inputs.publish_release == true }}
     steps:
       - name: Checkout repository
@@ -154,14 +160,14 @@ jobs:
           retention-days: 14
 
       - name: Prepare persistent release signing key
-        if: env.RELEASE_PUBLISH_APPROVED == 'true' && env.ASTRA_KEYSTORE_BASE64 != '' && env.ASTRA_KEYSTORE_PASSWORD != '' && env.ASTRA_KEY_PASSWORD != ''
+        if: env.SIGNED_APK_BUILD_APPROVED == 'true' && env.ASTRA_KEYSTORE_BASE64 != '' && env.ASTRA_KEYSTORE_PASSWORD != '' && env.ASTRA_KEY_PASSWORD != ''
         run: |
           mkdir -p "$RUNNER_TEMP/keystore"
           echo "$ASTRA_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/keystore/astra-upload.jks"
           test -s "$RUNNER_TEMP/keystore/astra-upload.jks"
 
       - name: Validate persistent release signing credentials
-        if: env.RELEASE_PUBLISH_APPROVED == 'true' && env.ASTRA_KEYSTORE_BASE64 != '' && env.ASTRA_KEYSTORE_PASSWORD != '' && env.ASTRA_KEY_PASSWORD != ''
+        if: env.SIGNED_APK_BUILD_APPROVED == 'true' && env.ASTRA_KEYSTORE_BASE64 != '' && env.ASTRA_KEYSTORE_PASSWORD != '' && env.ASTRA_KEY_PASSWORD != ''
         shell: bash
         run: |
           # Discover the real alias from the keystore instead of trusting a possibly stale alias secret.
@@ -183,18 +189,31 @@ jobs:
           echo "Keystore password and signing alias validated; Gradle will verify the private-key password during assembleRelease."
 
       - name: Build permanently signed release APK
-        if: env.RELEASE_PUBLISH_APPROVED == 'true' && env.ASTRA_KEYSTORE_BASE64 != '' && env.ASTRA_KEYSTORE_PASSWORD != '' && env.ASTRA_KEY_PASSWORD != ''
+        if: env.SIGNED_APK_BUILD_APPROVED == 'true' && env.ASTRA_KEYSTORE_BASE64 != '' && env.ASTRA_KEYSTORE_PASSWORD != '' && env.ASTRA_KEY_PASSWORD != ''
         timeout-minutes: 20
         env:
           ASTRA_KEYSTORE_PATH: ${{ runner.temp }}/keystore/astra-upload.jks
         run: gradle --no-daemon --no-parallel --max-workers=1 --console=plain --stacktrace assembleRelease
 
+      - name: Verify signed APK and generate SHA-256
+        if: env.SIGNED_APK_BUILD_APPROVED == 'true' && env.ASTRA_KEYSTORE_BASE64 != '' && env.ASTRA_KEYSTORE_PASSWORD != '' && env.ASTRA_KEY_PASSWORD != ''
+        shell: bash
+        run: |
+          set -euo pipefail
+          apk="$(find app/build/outputs/apk/release -maxdepth 1 -type f -name '*.apk' -print -quit)"
+          test -n "$apk"
+          apksigner="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
+          "$apksigner" verify --verbose --print-certs "$apk"
+          sha256sum "$apk" | tee "$apk.sha256"
+
       - name: Upload signed update APK
-        if: env.RELEASE_PUBLISH_APPROVED == 'true' && env.ASTRA_KEYSTORE_BASE64 != '' && env.ASTRA_KEYSTORE_PASSWORD != '' && env.ASTRA_KEY_PASSWORD != ''
+        if: env.SIGNED_APK_BUILD_APPROVED == 'true' && env.ASTRA_KEYSTORE_BASE64 != '' && env.ASTRA_KEYSTORE_PASSWORD != '' && env.ASTRA_KEY_PASSWORD != ''
         uses: actions/upload-artifact@v4
         with:
           name: QUANTUM-AI-signed-update-apk
-          path: app/build/outputs/apk/release/*.apk
+          path: |
+            app/build/outputs/apk/release/*.apk
+            app/build/outputs/apk/release/*.apk.sha256
           if-no-files-found: error
           retention-days: 90
       # Create separately verified binary patches for the 5 most recent compatible release APKs to keep CI bounded.
