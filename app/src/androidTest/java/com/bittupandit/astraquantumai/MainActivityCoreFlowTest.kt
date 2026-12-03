@@ -119,9 +119,11 @@ class MainActivityCoreFlowTest {
         composeRule.waitUntil(timeoutMillis = 15_000) {
             composeRule.onAllNodesWithText("Memory", substring = false).fetchSemanticsNodes().isNotEmpty()
         }
-        repeat(4) { composeRule.onNodeWithTag("main_navigation").performTouchInput { swipeLeft() } }
-        composeRule.onNodeWithText("Action", useUnmergedTree = true).performClick()
-        composeRule.onNodeWithText("QUANTUM AI ACTION INTELLIGENCE").fetchSemanticsNode()
+        composeRule.onNodeWithTag("nav_Action").performClick()
+        composeRule.waitUntil(timeoutMillis = 10_000) {
+            composeRule.onAllNodesWithText("QUANTUM AI ACTION INTELLIGENCE", substring = false)
+                .fetchSemanticsNodes().isNotEmpty()
+        }
         composeRule.onNodeWithText("कौन-सा काम पूरा करना है?").performTextInput("Authentication failure must not create a confirmable preview")
         composeRule.onNodeWithText("कार्य-योजना तैयार करें").performClick()
 
