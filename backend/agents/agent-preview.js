@@ -134,7 +134,6 @@ export function confirmAgentPreview({ planId, planHash, deviceId }, now = Date.n
     action: plan.action,
     confirmedAt: new Date(now).toISOString(),
     executionStarted: false,
-    executionStarted: false,
     actionAuthorized: true,
     message: "User confirmation recorded. Android may now execute only the returned allowlisted action."
   };
