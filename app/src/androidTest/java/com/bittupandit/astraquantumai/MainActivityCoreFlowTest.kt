@@ -146,7 +146,7 @@ class MainActivityCoreFlowTest {
         assert(manual.contains("Manual Review"))
 
         val note = executeConfirmedAgentAction(context, JSONObject().put("type", "save_note").put("value", "Safe local note"))
-        assert(note.contains("Project नोट"))
+        assert(note.contains("नोट की सामग्री सत्यापित हुई"))
 
         listOf(
             JSONObject().put("type", "open_url").put("value", "http://example.com"),
