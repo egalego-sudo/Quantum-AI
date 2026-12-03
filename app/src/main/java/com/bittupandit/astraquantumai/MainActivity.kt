@@ -1180,6 +1180,7 @@ private fun AstraApp(
                                             }
                                         }.onSuccess { confirmation ->
                                             if (confirmation.optString("status") == "confirmed" &&
+                                                confirmation.optBoolean("actionAuthorized", false) &&
                                                 !confirmation.optBoolean("executionStarted", true)) {
                                                 val confirmedAction = confirmation.optJSONObject("action")
                                                 val execution = runCatching {
