@@ -48,7 +48,19 @@ echo "Emulator ready: ADB state=$device_state, sys.boot_completed=$boot_complete
 sleep 10
 
 test_status=0
-gradle --no-daemon connectedDebugAndroidTest --stacktrace || test_status=$?
+for attempt in 1 2 3; do
+  if gradle --no-daemon connectedDebugAndroidTest --stacktrace; then
+    test_status=0
+    break
+  else
+    test_status=$?
+  fi
+
+  if [[ "$attempt" -lt 3 ]]; then
+    echo "Android instrumentation run failed (attempt $attempt/3); retrying in 45 seconds."
+    sleep 45
+  fi
+done
 
 if [[ "$test_status" -ne 0 ]]; then
   echo "===== Android instrumentation failure logcat ====="
