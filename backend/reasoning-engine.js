@@ -56,7 +56,7 @@ const MODES = [
   },
   {
     id: "physics",
-    pattern: /physics|mechanics|electromagnet|thermodynamic|optics|quantum|भौतिकी|यांत्रिकी|विद्युतचुंबकत्व|ऊष्मागतिकी|प्रकाशिकी|क्वांटम/i,
+    pattern: /physics|mechanics|electromagnet|thermodynamic|optics|quantum mechanics|quantum physics|quantum computing|भौतिकी|यांत्रिकी|विद्युतचुंबकत्व|ऊष्मागतिकी|प्रकाशिकी|क्वांटम यांत्रिकी|क्वांटम भौतिकी|क्वांटम कंप्यूटिंग/i,
     guide: "PHYSICS CHECK: define the physical system, reference frame, initial/boundary conditions and SI units; identify the governing laws and their validity range; check dimensions, conservation laws, approximations and measurement uncertainty; distinguish model predictions from observations."
   },
   {
