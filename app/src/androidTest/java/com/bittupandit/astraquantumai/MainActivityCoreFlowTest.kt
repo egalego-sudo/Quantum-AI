@@ -132,11 +132,11 @@ class MainActivityCoreFlowTest {
 
         composeRule.waitUntil(timeoutMillis = 30_000) {
             composeRule.onAllNodesWithText(
-                "Backend से योजना नहीं मिली; पुष्टि उपलब्ध नहीं है。",
+                "Backend से योजना नहीं मिली; पुष्टि उपलब्ध नहीं है।",
                 substring = false
             ).fetchSemanticsNodes().isNotEmpty()
         }
-        composeRule.onNodeWithText("Authenticated Preview की पुष्टि").assertIsNotEnabled()
+        composeRule.onNodeWithText("मेरी पुष्टि से Project checkpoint में सेव करें").assertIsNotEnabled()
     }
 
 }
