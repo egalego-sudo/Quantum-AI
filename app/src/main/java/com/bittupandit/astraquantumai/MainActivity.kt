@@ -1150,8 +1150,8 @@ private fun AstraApp(
                 if (confirmSaveActionPlan) {
                     AlertDialog(
                         onDismissRequest = { confirmSaveActionPlan = false },
-                        title = { Text("योजना सेव करने की पुष्टि") },
-                        text = { Text("यह योजना आपके फोन के QUANTUM AI Projects में स्थानीय checkpoint के रूप में सेव होगी। कोई बाहरी कार्रवाई नहीं होगी। क्या सेव करें?") },
+                        title = { Text("Authenticated Preview की पुष्टि") },
+                        text = { Text("Backend इस Preview और इसी फोन की पहचान जाँचेगा। पुष्टि सफल होने पर केवल स्थानीय Project checkpoint सेव होगा। कोई बाहरी ऐप या फोन कार्रवाई नहीं चलेगी। क्या पुष्टि करें?") },
                         confirmButton = {
                             TextButton(
                                 enabled = !actionConfirmBusy,
