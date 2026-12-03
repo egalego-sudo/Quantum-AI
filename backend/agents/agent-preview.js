@@ -78,6 +78,7 @@ export function confirmAgentPreview({ planId, planHash, deviceId }, now = Date.n
   const id = text(planId, 80, "planId");
   const suppliedHash = text(planHash, 128, "planHash");
   const owner = text(deviceId, 80, "deviceId");
+  if (!/^[a-zA-Z0-9_-]{16,80}$/.test(owner)) fail("deviceId format is invalid.");
   const plan = plans.get(id);
   if (!plan) fail("Preview not found or expired. Create a new preview.", 404);
   if (plan.expiresAt <= now) {
