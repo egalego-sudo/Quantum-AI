@@ -1550,6 +1550,58 @@ private fun askResearch(baseUrl: String, query: String): String {
     }
 }
 
+
+/**
+ * Executes only the small action allowlist returned by the authenticated
+ * backend confirmation. Android's own dialer/mail/browser UI remains in
+ * control; this code never places calls or sends messages.
+ */
+internal fun executeConfirmedAgentAction(context: Context, action: JSONObject?): String {
+    val type = action?.optString("type").orEmpty()
+    val value = action?.optString("value").orEmpty()
+    val intent = when (type) {
+        "open_url" -> {
+            val uri = runCatching { Uri.parse(value) }.getOrNull()
+                ?: throw IllegalArgumentException("Confirmed URL is invalid.")
+            require(uri.scheme == "https" && !uri.host.isNullOrBlank() &&
+                !uri.host.equals("localhost", ignoreCase = true) &&
+                !uri.host.endsWith(".local", ignoreCase = true)) {
+                "Only public HTTPS URLs are allowed."
+            }
+            Intent(Intent.ACTION_VIEW, uri)
+        }
+        "dial_number" -> {
+            val digits = value.filter { it.isDigit() }
+            require(digits.length in 7..15 && value.matches(Regex("^[+0-9 ()-]{7,25}$"))) {
+                "Confirmed phone number is invalid."
+            }
+            Intent(Intent.ACTION_DIAL, Uri.fromParts("tel", value, null))
+        }
+        "compose_email" -> {
+            require(value.matches(Regex("^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\\\.[A-Za-z]{2,}$"))) {
+                "Confirmed email address is invalid."
+            }
+            Intent(Intent.ACTION_SENDTO, Uri.fromParts("mailto", value, null))
+        }
+        "save_note" -> {
+            require(value.isNotBlank() && value.length <= 2_000) { "Confirmed note is invalid." }
+            return "निजी Project नोट सेव किया गया।"
+        }
+        "manual_review" -> return "यह अनुरोध Manual Review में रखा गया; कोई बाहरी कार्रवाई नहीं चली।"
+        else -> throw IllegalArgumentException("Unsupported confirmed Agent action.")
+    }
+    require(intent.resolveActivity(context.packageManager) != null) {
+        "इस कार्रवाई के लिए फोन में उपयुक्त ऐप उपलब्ध नहीं है।"
+    }
+    context.startActivity(intent)
+    return when (type) {
+        "open_url" -> "वेबसाइट ब्राउज़र में खोली गई।"
+        "dial_number" -> "Dialer खुला; कॉल अपने-आप नहीं की गई।"
+        "compose_email" -> "Email composer खुला; ईमेल अपने-आप नहीं भेजा गया।"
+        else -> "स्वीकृत कार्रवाई पूरी हुई।"
+    }
+}
+
 internal fun postAgentJson(baseUrl: String, path: String, payload: JSONObject): JSONObject {
     require(path == "/v1/agent/plan" || path == "/v1/agent/confirm") { "Unsupported Agent endpoint." }
     val clean = baseUrl.trim().trimEnd('/')
