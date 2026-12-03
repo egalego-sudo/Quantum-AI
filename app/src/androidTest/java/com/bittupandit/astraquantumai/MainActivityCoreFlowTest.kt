@@ -139,4 +139,24 @@ class MainActivityCoreFlowTest {
         composeRule.onNodeWithText("Preview की पुष्टि करके स्वीकृत कार्रवाई चलाएँ").assertIsNotEnabled()
     }
 
+    @Test
+    fun androidAgentExecutorRejectsUnsafeActionsAndKeepsReviewManual() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val manual = executeConfirmedAgentAction(context, JSONObject().put("type", "manual_review").put("value", ""))
+        assert(manual.contains("Manual Review"))
+
+        val note = executeConfirmedAgentAction(context, JSONObject().put("type", "save_note").put("value", "Safe local note"))
+        assert(note.contains("Project नोट"))
+
+        listOf(
+            JSONObject().put("type", "open_url").put("value", "http://example.com"),
+            JSONObject().put("type", "dial_number").put("value", "123"),
+            JSONObject().put("type", "compose_email").put("value", "not-an-email"),
+            JSONObject().put("type", "unknown_action").put("value", "anything")
+        ).forEach { action ->
+            val rejected = runCatching { executeConfirmedAgentAction(context, action) }
+            assert(rejected.isFailure) { "Unsafe or unsupported action was accepted: ${action.optString("type")}" }
+        }
+    }
+
 }
