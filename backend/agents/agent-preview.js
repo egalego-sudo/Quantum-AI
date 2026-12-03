@@ -36,28 +36,28 @@ function record(event) {
  */
 export function resolveAllowedAction(request) {
   const value = text(request, 500, "request");
-  let match = value.match(/^(?:open|visit|browse|खोलो|खोलें)\\s+(https:\\/\\/[^\\s]+)$/i);
+  let match = value.match(/^(?:open|visit|browse|खोलो|खोलें)\s+(https:\/\/[^\s]+)$/i);
   if (match) {
     let parsed;
     try { parsed = new URL(match[1]); } catch { fail("URL is invalid."); }
     const host = parsed.hostname.toLowerCase();
-    const isIpv4 = /^\\d{1,3}(?:\\.\\d{1,3}){3}$/.test(host);
+    const isIpv4 = /^\d{1,3}(?:\.\d{1,3}){3}$/.test(host);
     if (parsed.protocol !== "https:" || parsed.username || parsed.password ||
         !host || host === "localhost" || host.endsWith(".local") || isIpv4 || host.includes(":")) {
       fail("Only public HTTPS websites can be opened.");
     }
     return { type: "open_url", value: parsed.toString(), requiresSystemConfirmation: true };
   }
-  match = value.match(/^(?:dial|call|डायल|कॉल)\\s+([+0-9][0-9 ()-]{5,24})$/i);
+  match = value.match(/^(?:dial|call|डायल|कॉल)\s+([+0-9][0-9 ()-]{5,24})$/i);
   if (match) {
     const phone = match[1].replace(/[ ()-]/g, "");
-    const digits = phone.replace(/\\D/g, "");
+    const digits = phone.replace(/\D/g, "");
     if (digits.length < 7 || digits.length > 15) fail("Phone number must contain 7 to 15 digits.");
     return { type: "dial_number", value: phone, requiresSystemConfirmation: true };
   }
-  match = value.match(/^(?:compose email|email|ईमेल लिखें)\\s+([A-Z0-9._%+-]+@[A-Z0-9.-]+\\.[A-Z]{2,})$/i);
+  match = value.match(/^(?:compose email|email|ईमेल लिखें)\s+([A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,})$/i);
   if (match) return { type: "compose_email", value: match[1], requiresSystemConfirmation: true };
-  match = value.match(/^(?:note|save note|नोट सेव करें)\\s+(.+)$/i);
+  match = value.match(/^(?:note|save note|नोट सेव करें)\s+(.+)$/i);
   if (match) return { type: "save_note", value: text(match[1], 2_000, "note"), requiresSystemConfirmation: false };
   return { type: "manual_review", value: "", requiresSystemConfirmation: true };
 }
