@@ -1,6 +1,8 @@
 package com.bittupandit.astraquantumai
 
 import android.content.Context
+import android.content.pm.PackageInfo
+import android.content.pm.PackageManager
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
@@ -14,6 +16,8 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -30,6 +34,8 @@ import androidx.core.content.FileProvider
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.io.File
+import java.security.MessageDigest
 
 @Composable
 internal fun AppUpdateScreen() {
@@ -41,6 +47,29 @@ internal fun AppUpdateScreen() {
     var readyFile by remember { mutableStateOf<java.io.File?>(null) }
     var deltaUsed by remember { mutableStateOf(false) }
 
+    val apkPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            busy = true
+            readyFile = null
+            update = null
+            status = "चुनी गई APK की package, version और signature जाँची जा रही है…"
+            scope.launch {
+                val result = withContext(Dispatchers.IO) {
+                    runCatching { importAndVerifySelectedApk(context, uri) }
+                }
+                busy = false
+                result.onSuccess { apk ->
+                    readyFile = apk
+                    deltaUsed = false
+                    status = "आपकी APK सुरक्षित रूप से जाँची गई। Android installer खोलने के लिए नीचे दबाएँ।"
+                }.onFailure { error ->
+                    readyFile = null
+                    status = "APK स्वीकार नहीं हुई: ${error.message ?: "फ़ाइल या सुरक्षा जाँच विफल"}"
+                }
+            }
+        }
+    }
+
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("SECURE APP UPDATER", color = Color(0xFFECECEC), fontSize = 16.sp, fontWeight = FontWeight.Bold)
         Text(
@@ -51,6 +80,11 @@ internal fun AppUpdateScreen() {
             Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(status, color = Color(0xFFECECEC), fontSize = 12.sp)
                 if (busy) CircularProgressIndicator(color = Color(0xFFD6D6D6))
+                Button(
+                    onClick = { apkPicker.launch(arrayOf("application/vnd.android.package-archive", "application/octet-stream", "*/*")) },
+                    enabled = !busy,
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text("PHONE से APK चुनें") }
                 Button(
                     onClick = {
                         busy = true
@@ -164,4 +198,75 @@ private fun openAndroidInstaller(context: Context, apk: java.io.File) {
         addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
     }
     context.startActivity(installIntent)
+}
+
+private fun importAndVerifySelectedApk(context: Context, uri: Uri): File {
+    val resolver = context.contentResolver
+    val displayName = resolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)
+        ?.use { cursor -> if (cursor.moveToFirst()) cursor.getString(0) else null }
+        ?: uri.lastPathSegment.orEmpty()
+    check(displayName.substringBefore('?').endsWith(".apk", ignoreCase = true)) {
+        "चुनी गई फ़ाइल का नाम .apk से समाप्त होना चाहिए।"
+    }
+
+    val directory = File(context.cacheDir, "updates")
+    check(directory.exists() || directory.mkdirs()) { "APK के लिए cache folder नहीं बन पाया।" }
+    val target = File(directory, "manual-selected.apk")
+    val temporary = File(directory, "manual-selected.apk.part")
+    temporary.delete()
+    try {
+        resolver.openInputStream(uri)?.use { input ->
+            temporary.outputStream().buffered().use { output ->
+                val buffer = ByteArray(64 * 1024)
+                var total = 0L
+                while (true) {
+                    val count = input.read(buffer)
+                    if (count < 0) break
+                    total += count
+                    check(total <= 150L * 1024 * 1024) { "APK 150 MB की सुरक्षित सीमा से बड़ी है।" }
+                    output.write(buffer, 0, count)
+                }
+            }
+        } ?: error("चुनी गई APK पढ़ी नहीं जा सकी।")
+        check(temporary.length() > 0L) { "चुनी गई APK खाली है।" }
+
+        val flags = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            PackageManager.GET_SIGNING_CERTIFICATES
+        } else {
+            @Suppress("DEPRECATION")
+            PackageManager.GET_SIGNATURES
+        }
+        val candidate = context.packageManager.getPackageArchiveInfo(temporary.absolutePath, flags)
+            ?: error("Android इस फ़ाइल को वैध APK के रूप में नहीं पढ़ सका।")
+        check(candidate.packageName == context.packageName) {
+            "यह APK किसी दूसरे ऐप की है; केवल QUANTUM AI का package स्वीकार है।"
+        }
+        val installed = context.packageManager.getPackageInfo(context.packageName, flags)
+        val candidateVersion = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) candidate.longVersionCode else @Suppress("DEPRECATION") candidate.versionCode.toLong()
+        val installedVersion = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) installed.longVersionCode else @Suppress("DEPRECATION") installed.versionCode.toLong()
+        check(candidateVersion > installedVersion) {
+            "इस APK का version installed app से नया होना चाहिए। चुना गया: $candidateVersion, installed: $installedVersion."
+        }
+        fun signerDigests(info: PackageInfo): Set<String> {
+            val signatures = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                info.signingInfo?.apkContentsSigners
+            } else {
+                @Suppress("DEPRECATION")
+                info.signatures
+            } ?: emptyArray()
+            return signatures.map { signature ->
+                MessageDigest.getInstance("SHA-256").digest(signature.toByteArray())
+                    .joinToString("") { byte -> "%02x".format(byte) }
+            }.toSet()
+        }
+        check(signerDigests(candidate).isNotEmpty() && signerDigests(candidate) == signerDigests(installed)) {
+            "APK का signing certificate installed QUANTUM AI से मेल नहीं खाता।"
+        }
+        if (target.exists()) check(target.delete()) { "पुरानी चुनी गई APK हटाई नहीं जा सकी।" }
+        check(temporary.renameTo(target)) { "जाँची गई APK cache में सुरक्षित नहीं हो सकी।" }
+        return target
+    } catch (error: Exception) {
+        temporary.delete()
+        throw error
+    }
 }
