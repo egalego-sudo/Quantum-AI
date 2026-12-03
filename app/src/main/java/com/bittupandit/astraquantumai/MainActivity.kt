@@ -313,7 +313,17 @@ private fun AstraApp(
     var actionRequest by remember { mutableStateOf("") }
     var actionPlan by remember { mutableStateOf("") }
     var actionBusy by remember { mutableStateOf(false) }
+    var actionConfirmBusy by remember { mutableStateOf(false) }
     var confirmSaveActionPlan by remember { mutableStateOf(false) }
+    var agentPlanId by remember { mutableStateOf("") }
+    var agentPlanHash by remember { mutableStateOf("") }
+    var agentPlanExpiresAt by remember { mutableStateOf("") }
+    var agentPreviewStatus by remember { mutableStateOf("अभी कोई authenticated preview नहीं है।") }
+    val agentDeviceId = remember {
+        prefs.getString("agent_device_id", null) ?: java.util.UUID.randomUUID().toString().replace("-", "").also {
+            prefs.edit().putString("agent_device_id", it).commit()
+        }
+    }
 
     LaunchedEffect(speechText) { if (speechText.isNotBlank()) { prompt = speechText; page = "AI Chat" } }
     LaunchedEffect(chat) { prefs.edit().putString("chat_history", encodeChatHistory(chat)).apply() }
@@ -1080,16 +1090,41 @@ private fun AstraApp(
                     enabled = actionRequest.isNotBlank() && !actionBusy,
                     onClick = {
                         actionBusy = true
+                        agentPlanId = ""
+                        agentPlanHash = ""
+                        agentPlanExpiresAt = ""
+                        agentPreviewStatus = "AI योजना तैयार कर रहा है; अभी कोई कार्रवाई नहीं हुई है।"
                         actionPlan = "QUANTUM AI सुरक्षित कार्य-योजना बना रहा है…"
                         val request = actionRequest.trim()
                         activity.lifecycleScope.launch {
-                            actionPlan = withContext(Dispatchers.IO) {
+                            val generated = withContext(Dispatchers.IO) {
                                 askBackend(
                                     backend,
                                     "इस काम के लिए हिंदी में स्पष्ट, क्रमबद्ध और व्यावहारिक कार्य-योजना बनाइए: " + request +
                                         "\n\nआउटपुट में लक्ष्य, आवश्यक सामग्री/पूर्वशर्तें, क्रमांकित चरण, प्रत्येक चरण का अपेक्षित परिणाम, जोखिम/सुरक्षा जाँच, और अंतिम सत्यापन शामिल करें।" +
                                         " किसी बाहरी ऐप में कार्रवाई करने, संदेश भेजने, भुगतान करने, फ़ाइल मिटाने या सेटिंग बदलने का दावा न करें। केवल योजना दें; उपयोगकर्ता स्वयं समीक्षा करेगा।"
                                 )
+                            }
+                            if (generated.startsWith("QUANTUM AI सर्वर") || generated.startsWith("Groq सेवा") ||
+                                generated.startsWith("Private API") || generated.startsWith("सुरक्षा के लिए")) {
+                                actionPlan = generated
+                                agentPreviewStatus = "Backend से योजना नहीं मिली; पुष्टि उपलब्ध नहीं है।"
+                            } else {
+                                runCatching {
+                                    withContext(Dispatchers.IO) {
+                                        postAgentJson(backend, "/v1/agent/plan",
+                                            JSONObject().put("request", request).put("planText", generated).put("deviceId", agentDeviceId))
+                                    }
+                                }.onSuccess { preview ->
+                                    agentPlanId = preview.getString("planId")
+                                    agentPlanHash = preview.getString("planHash")
+                                    agentPlanExpiresAt = preview.optString("expiresAt")
+                                    actionPlan = preview.optString("planText", generated)
+                                    agentPreviewStatus = "Backend Preview तैयार · पुष्टि की समय-सीमा: $agentPlanExpiresAt"
+                                }.onFailure { error ->
+                                    actionPlan = "Authenticated Preview नहीं बन पाया: " + (error.message ?: "नेटवर्क त्रुटि")
+                                    agentPreviewStatus = "Preview विफल; पुष्टि उपलब्ध नहीं है।"
+                                }
                             }
                             actionBusy = false
                         }
@@ -1101,9 +1136,10 @@ private fun AstraApp(
                     Card(colors = CardDefaults.cardColors(containerColor = graphite), modifier = Modifier.fillMaxWidth()) {
                         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Text("समीक्षा के लिए योजना", color = mint, fontWeight = FontWeight.Bold)
+                            Text(agentPreviewStatus, color = muted, fontSize = 11.sp)
                             SelectionContainer { Text(actionPlan, color = white, lineHeight = 20.sp) }
                             Button(
-                                enabled = !actionBusy && !actionPlan.startsWith("QUANTUM AI सुरक्षित"),
+                                enabled = !actionBusy && agentPlanId.isNotBlank() && agentPreviewStatus.startsWith("Backend Preview तैयार"),
                                 onClick = { confirmSaveActionPlan = true },
                                 modifier = Modifier.fillMaxWidth(),
                                 colors = ButtonDefaults.buttonColors(containerColor = white, contentColor = ink)
@@ -1114,14 +1150,38 @@ private fun AstraApp(
                 if (confirmSaveActionPlan) {
                     AlertDialog(
                         onDismissRequest = { confirmSaveActionPlan = false },
-                        title = { Text("योजना सेव करने की पुष्टि") },
-                        text = { Text("यह योजना आपके फोन के QUANTUM AI Projects में स्थानीय checkpoint के रूप में सेव होगी। कोई बाहरी कार्रवाई नहीं होगी। क्या सेव करें?") },
+                        title = { Text("Authenticated Preview की पुष्टि") },
+                        text = { Text("Backend इस Preview और इसी फोन की पहचान जाँचेगा। पुष्टि सफल होने पर केवल स्थानीय Project checkpoint सेव होगा। कोई बाहरी ऐप या फोन कार्रवाई नहीं चलेगी। क्या पुष्टि करें?") },
                         confirmButton = {
-                            TextButton(onClick = {
-                                addProject("ACTION PLAN · " + actionRequest.trim() + "\n" + actionPlan)
-                                confirmSaveActionPlan = false
-                                Toast.makeText(context, "कार्य-योजना स्थानीय Projects में सेव हुई", Toast.LENGTH_SHORT).show()
-                            }) { Text("हाँ, सेव करें") }
+                            TextButton(
+                                enabled = !actionConfirmBusy,
+                                onClick = {
+                                    actionConfirmBusy = true
+                                    activity.lifecycleScope.launch {
+                                        runCatching {
+                                            withContext(Dispatchers.IO) {
+                                                postAgentJson(backend, "/v1/agent/confirm",
+                                                    JSONObject().put("planId", agentPlanId)
+                                                        .put("planHash", agentPlanHash)
+                                                        .put("deviceId", agentDeviceId))
+                                            }
+                                        }.onSuccess { confirmation ->
+                                            if (confirmation.optString("status") == "confirmed" &&
+                                                !confirmation.optBoolean("executionStarted", true)) {
+                                                addProject("ACTION PLAN · CONFIRMED CHECKPOINT · " + actionRequest.trim() + "\n" + actionPlan)
+                                                agentPreviewStatus = "Backend ने आपकी पुष्टि दर्ज की। कोई बाहरी/फोन कार्रवाई नहीं चली।"
+                                                confirmSaveActionPlan = false
+                                                Toast.makeText(context, "पुष्टि दर्ज · स्थानीय checkpoint सेव", Toast.LENGTH_LONG).show()
+                                            } else {
+                                                agentPreviewStatus = "Backend ने सुरक्षित पुष्टि की पुष्टि नहीं की; checkpoint सेव नहीं हुआ।"
+                                            }
+                                        }.onFailure { error ->
+                                            agentPreviewStatus = "पुष्टि विफल: " + (error.message ?: "नेटवर्क त्रुटि")
+                                        }
+                                        actionConfirmBusy = false
+                                    }
+                                }
+                            ) { Text(if (actionConfirmBusy) "पुष्टि जाँची जा रही है…" else "हाँ, योजना की पुष्टि करें") }
                         },
                         dismissButton = { TextButton(onClick = { confirmSaveActionPlan = false }) { Text("रद्द करें") } }
                     )
@@ -1471,6 +1531,37 @@ private fun askResearch(baseUrl: String, query: String): String {
         }
     } catch (error: Exception) {
         "Deep Research कनेक्शन विफल: " + (error.message ?: "नेटवर्क त्रुटि")
+    }
+}
+
+internal fun postAgentJson(baseUrl: String, path: String, payload: JSONObject): JSONObject {
+    require(path == "/v1/agent/plan" || path == "/v1/agent/confirm") { "Unsupported Agent endpoint." }
+    val clean = baseUrl.trim().trimEnd('/')
+    require(isTrustedBackend(clean)) { "केवल आधिकारिक QUANTUM AI backend स्वीकार है।" }
+    val token = AppSecurity.accessToken.trim()
+    require(token.isNotBlank()) { "Private API Access Token सेटिंग्स में सेव करें।" }
+    val connection = (URL(clean + path).openConnection() as HttpURLConnection).apply {
+        requestMethod = "POST"
+        connectTimeout = 12000
+        readTimeout = 20000
+        doOutput = true
+        setRequestProperty("Content-Type", "application/json; charset=utf-8")
+        setRequestProperty("Authorization", "Bearer " + token)
+    }
+    try {
+        connection.outputStream.use { it.write(payload.toString().toByteArray(Charsets.UTF_8)) }
+        val code = connection.responseCode
+        val stream = if (code in 200..299) connection.inputStream else connection.errorStream
+        val body = BoundedInputReader.readText(stream, 64 * 1024, "Agent response is too large.")
+        val json = runCatching { JSONObject(body) }.getOrElse {
+            throw IllegalStateException("Backend ने अमान्य Agent response दिया (HTTP $code).")
+        }
+        if (code !in 200..299) {
+            throw IllegalStateException("Agent API HTTP $code: " + json.optString("error", "अनुरोध अस्वीकार हुआ"))
+        }
+        return json
+    } finally {
+        connection.disconnect()
     }
 }
 
