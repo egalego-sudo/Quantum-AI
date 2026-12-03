@@ -1,6 +1,20 @@
 name: QUANTUM AI Capability CI
 
 on:
+  push:
+    branches: [feature/authenticated-agent-preview]
+    paths:
+      - "app/**"
+      - "ApkPatchLibrary/**"
+      - "backend/**"
+      - "docs/**"
+      - "scripts/**"
+      - "*.gradle.kts"
+      - "settings.gradle.kts"
+      - ".github/workflows/capability-ci.yml"
+      - ".github/workflows/android-build.yml"
+      - ".github/workflows/knowledge-base-tests.yml"
+      - ".github/scripts/**"
   pull_request:
     branches: [main]
     paths:
