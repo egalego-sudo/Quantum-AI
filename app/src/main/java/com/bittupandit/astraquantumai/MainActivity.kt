@@ -1575,10 +1575,13 @@ internal fun executeConfirmedAgentAction(context: Context, action: JSONObject?):
         "open_url" -> {
             val uri = runCatching { Uri.parse(value) }.getOrNull()
                 ?: throw IllegalArgumentException("Confirmed URL is invalid.")
-            require(uri.scheme == "https" && !uri.host.isNullOrBlank() &&
-                !uri.host.equals("localhost", ignoreCase = true) &&
-                !uri.host.endsWith(".local", ignoreCase = true)) {
-                "Only public HTTPS URLs are allowed."
+            val host = uri.host.orEmpty().lowercase(Locale.ROOT)
+            val isIpv4Literal = host.matches(Regex("^\\d{1,3}(?:\\.\\d{1,3}){3}$"))
+            require(uri.scheme == "https" && host.isNotBlank() &&
+                !host.equals("localhost", ignoreCase = true) &&
+                !host.endsWith(".local", ignoreCase = true) &&
+                !isIpv4Literal && !host.contains(":")) {
+                "Only public HTTPS hostnames are allowed."
             }
             Intent(Intent.ACTION_VIEW, uri)
         }
@@ -1602,10 +1605,11 @@ internal fun executeConfirmedAgentAction(context: Context, action: JSONObject?):
         "manual_review" -> return "यह अनुरोध Manual Review में रखा गया; कोई बाहरी कार्रवाई नहीं चली।"
         else -> throw IllegalArgumentException("Unsupported confirmed Agent action.")
     }
-    require(intent.resolveActivity(context.packageManager) != null) {
-        "इस कार्रवाई के लिए फोन में उपयुक्त ऐप उपलब्ध नहीं है।"
+    try {
+        context.startActivity(intent)
+    } catch (error: android.content.ActivityNotFoundException) {
+        throw IllegalStateException("इस कार्रवाई के लिए फोन में उपयुक्त ऐप उपलब्ध नहीं है।", error)
     }
-    context.startActivity(intent)
     return when (type) {
         "open_url" -> "वेबसाइट ब्राउज़र में खोली गई।"
         "dial_number" -> "Dialer खुला; कॉल अपने-आप नहीं की गई।"
