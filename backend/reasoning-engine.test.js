@@ -198,3 +198,7 @@ test("engineering mode compares safety, reliability and physical test evidence",
   assert.match(guide, /safety factors, reliability/i);
   assert.match(guide, /physical testing as distinct evidence levels/i);
 });
+test("the QUANTUM AI product name alone does not trigger physics guidance", () => {
+  assert.equal(selectReasoningModes("QUANTUM AI ऐप की सामान्य स्थिति बताओ").includes("physics"), false);
+  assert.equal(selectReasoningModes("quantum mechanics में entanglement समझाओ").includes("physics"), true);
+});
