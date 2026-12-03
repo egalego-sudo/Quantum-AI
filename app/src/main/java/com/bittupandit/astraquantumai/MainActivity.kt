@@ -345,7 +345,13 @@ private fun AstraApp(
         Toast.makeText(context, "Memory सुरक्षित हो गई", Toast.LENGTH_SHORT).show()
     }
     fun addProject(value: String) {
-        projects = (projects + if (projects.isBlank()) "" else "\n" + "• " + value).trim()
+        val note = value.trim()
+        if (note.isBlank()) return
+        projects = if (projects.isBlank()) {
+            "• " + note
+        } else {
+            projects.trimEnd() + "\n• " + note
+        }
         prefs.edit().putString("projects", projects).commit()
         projectInput = ""
     }
