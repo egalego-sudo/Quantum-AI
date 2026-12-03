@@ -103,7 +103,7 @@ test("empty prompts produce no injected checklist", () => {
   assert.equal(buildReasoningInstructions(""), "");
 });
 
-test("checklist is bounded to four specialized modes", () => {
+test("checklist is bounded to twenty specialized modes", () => {
   const guide = buildReasoningInstructions("AI model research hypothesis experiment code debugging physics decision strategy");
   const specialized = guide.split("\n").filter(line => line.includes(" CHECK:")).length;
   assert.ok(specialized <= 20);
