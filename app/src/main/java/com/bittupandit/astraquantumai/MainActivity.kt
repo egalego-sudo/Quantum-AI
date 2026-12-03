@@ -1597,7 +1597,7 @@ internal fun executeConfirmedAgentAction(context: Context, action: JSONObject?):
         }
         "save_note" -> {
             require(value.isNotBlank() && value.length <= 2_000) { "Confirmed note is invalid." }
-            return "निजी Project नोट सेव किया गया।"
+            return "नोट की सामग्री सत्यापित हुई; इसे निजी Project में सेव किया जाएगा।"
         }
         "manual_review" -> return "यह अनुरोध Manual Review में रखा गया; कोई बाहरी कार्रवाई नहीं चली।"
         else -> throw IllegalArgumentException("Unsupported confirmed Agent action.")
