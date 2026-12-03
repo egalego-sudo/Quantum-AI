@@ -389,6 +389,7 @@ private fun AstraApp(
                     val selected = page == item
                     Surface(
                         onClick = { page = item },
+                        modifier = Modifier.testTag("nav_$item"),
                         color = if (selected) white else charcoal,
                         shape = RoundedCornerShape(50)
                     ) {
