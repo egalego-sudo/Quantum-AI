@@ -1156,7 +1156,7 @@ private fun AstraApp(
                                 onClick = { confirmSaveActionPlan = true },
                                 modifier = Modifier.fillMaxWidth(),
                                 colors = ButtonDefaults.buttonColors(containerColor = white, contentColor = ink)
-                            ) { Text("मेरी पुष्टि से Project checkpoint में सेव करें") }
+                            ) { Text("Preview की पुष्टि करके स्वीकृत कार्रवाई चलाएँ") }
                         }
                     }
                 }
