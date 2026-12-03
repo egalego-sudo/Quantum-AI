@@ -74,6 +74,7 @@ test("HTTP Agent Preview and Confirmation enforce authentication and one-time de
     assert.equal(preview.executionStarted, false);
     assert.equal(preview.tasks.length, 1);
     assert.equal(preview.tasks[0].agent, "human-review");
+    assert.equal(preview.action.type, "manual_review");
 
     const confirmPayload = {
       planId: preview.planId,
@@ -90,7 +91,9 @@ test("HTTP Agent Preview and Confirmation enforce authentication and one-time de
     assert.equal(confirmedResponse.status, 200);
     const confirmed = await confirmedResponse.json();
     assert.equal(confirmed.status, "confirmed");
-    assert.equal(confirmed.executionStarted, false, "confirmation must not execute device or external actions");
+    assert.equal(confirmed.executionStarted, false, "backend confirmation must not itself execute Android actions");
+    assert.equal(confirmed.actionAuthorized, true);
+    assert.equal(confirmed.action.type, "manual_review");
 
     const replay = await post("/v1/agent/confirm", confirmPayload);
     assert.equal(replay.status, 409, "a confirmed preview must not be replayable");
