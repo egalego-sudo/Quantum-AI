@@ -1,6 +1,11 @@
 name: QUANTUM AI Capability CI
 
 on:
+  push:
+    branches: [feature/authenticated-agent-preview]
+    paths:
+      - "backend/**"
+      - ".github/workflows/capability-ci.yml"
   pull_request:
     branches: [main]
     paths:
