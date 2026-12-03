@@ -88,7 +88,8 @@ export function createAgentPreview({ request, planText, deviceId }, now = Date.n
     description: safeRequest,
     input: { planText: safePlanText }
   }]);
-  const action = resolveAllowedAction(safeRequest);\n  const canonical = JSON.stringify({ request: safeRequest, action, tasks: normalizedTasks.map(({ id, agent, description, dependsOn, input }) => ({ id, agent, description, dependsOn, input })) });
+  const action = resolveAllowedAction(safeRequest);
+  const canonical = JSON.stringify({ request: safeRequest, action, tasks: normalizedTasks.map(({ id, agent, description, dependsOn, input }) => ({ id, agent, description, dependsOn, input })) });
   const planHash = hash(canonical);
   const planId = randomUUID();
   const expiresAt = now + PLAN_TTL_MS;
