@@ -136,7 +136,7 @@ class MainActivityCoreFlowTest {
                 substring = false
             ).fetchSemanticsNodes().isNotEmpty()
         }
-        composeRule.onNodeWithText("मेरी पुष्टि से Project checkpoint में सेव करें").assertIsNotEnabled()
+        composeRule.onNodeWithText("Preview की पुष्टि करके स्वीकृत कार्रवाई चलाएँ").assertIsNotEnabled()
     }
 
 }
