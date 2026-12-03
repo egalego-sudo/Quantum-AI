@@ -1105,8 +1105,13 @@ private fun AstraApp(
                                         " किसी बाहरी ऐप में कार्रवाई करने, संदेश भेजने, भुगतान करने, फ़ाइल मिटाने या सेटिंग बदलने का दावा न करें। केवल योजना दें; उपयोगकर्ता स्वयं समीक्षा करेगा।"
                                 )
                             }
-                            if (generated.startsWith("QUANTUM AI सर्वर") || generated.startsWith("Groq सेवा") ||
-                                generated.startsWith("Private API") || generated.startsWith("सुरक्षा के लिए")) {
+                            val generationFailed = generated.isBlank() ||
+                                generated.startsWith("QUANTUM AI सर्वर") ||
+                                generated.startsWith("Groq सेवा") ||
+                                generated.startsWith("Private API") ||
+                                generated.startsWith("सुरक्षा के लिए") ||
+                                generated.startsWith("सर्वर से उत्तर मिला, लेकिन टेक्स्ट नहीं मिला")
+                            if (generationFailed) {
                                 actionPlan = generated
                                 agentPreviewStatus = "Backend से योजना नहीं मिली; पुष्टि उपलब्ध नहीं है।"
                             } else {
