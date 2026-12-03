@@ -1,6 +1,7 @@
 package com.bittupandit.astraquantumai
 
 import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.isToggleable
@@ -112,4 +113,25 @@ class MainActivityCoreFlowTest {
         composeRule.onNodeWithText("Memory", useUnmergedTree = true).performClick()
         composeRule.onNodeWithText("सभी Memory मिटाएँ और उपयोग बंद करें").performClick()
     }
+
+    @Test
+    fun agentPreviewCannotBeConfirmedWhenBackendAuthenticationFails() {
+        composeRule.waitUntil(timeoutMillis = 15_000) {
+            composeRule.onAllNodesWithText("Memory", substring = false).fetchSemanticsNodes().isNotEmpty()
+        }
+        repeat(4) { composeRule.onNodeWithTag("main_navigation").performTouchInput { swipeLeft() } }
+        composeRule.onNodeWithText("Action", useUnmergedTree = true).performClick()
+        composeRule.onNodeWithText("QUANTUM AI ACTION INTELLIGENCE").fetchSemanticsNode()
+        composeRule.onNodeWithText("कौन-सा काम पूरा करना है?").performTextInput("Authentication failure must not create a confirmable preview")
+        composeRule.onNodeWithText("कार्य-योजना तैयार करें").performClick()
+
+        composeRule.waitUntil(timeoutMillis = 30_000) {
+            composeRule.onAllNodesWithText(
+                "Backend से योजना नहीं मिली; पुष्टि उपलब्ध नहीं है。",
+                substring = false
+            ).fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithText("Authenticated Preview की पुष्टि").assertIsNotEnabled()
+    }
+
 }
