@@ -159,6 +159,16 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
+      - name: Require signing credentials for an explicitly requested signed build
+        if: env.SIGNED_APK_BUILD_APPROVED == 'true' || env.RELEASE_PUBLISH_APPROVED == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "$ASTRA_KEYSTORE_BASE64" || { echo "::error::ASTRA_KEYSTORE_BASE64 secret is missing."; exit 1; }
+          test -n "$ASTRA_KEYSTORE_PASSWORD" || { echo "::error::ASTRA_KEYSTORE_PASSWORD secret is missing."; exit 1; }
+          test -n "$ASTRA_KEY_PASSWORD" || { echo "::error::ASTRA_KEY_PASSWORD secret is missing."; exit 1; }
+          echo "Required signing credentials are present; secret values are not displayed."
+
       - name: Prepare persistent release signing key
         if: env.SIGNED_APK_BUILD_APPROVED == 'true' && env.ASTRA_KEYSTORE_BASE64 != '' && env.ASTRA_KEYSTORE_PASSWORD != '' && env.ASTRA_KEY_PASSWORD != ''
         run: |
