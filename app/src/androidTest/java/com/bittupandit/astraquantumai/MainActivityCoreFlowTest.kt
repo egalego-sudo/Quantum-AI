@@ -165,8 +165,8 @@ class MainActivityCoreFlowTest {
                 composeRule.onAllNodesWithText("Backend Preview तैयार", substring = true)
                     .fetchSemanticsNodes().isNotEmpty()
             }
-            composeRule.onNodeWithText("save_note", substring = true).fetchSemanticsNode()
             composeRule.onNodeWithText("Preview की पुष्टि करके स्वीकृत कार्रवाई चलाएँ").performClick()
+            composeRule.onNodeWithText("save_note", substring = true).fetchSemanticsNode()
             composeRule.onNodeWithText("हाँ, योजना की पुष्टि करें").performClick()
 
             composeRule.waitUntil(timeoutMillis = 20_000) {
