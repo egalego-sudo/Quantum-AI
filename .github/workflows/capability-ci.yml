@@ -158,6 +158,29 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Set up Node.js for authenticated Agent backend
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Start real authenticated Agent backend for emulator E2E
+        shell: bash
+        run: |
+          set -euo pipefail
+          npm ci --ignore-scripts --prefix backend
+          echo "AGENT_E2E_TOKEN=quantum-ci-agent-e2e-token-2026-only" >> "$GITHUB_ENV"
+          APP_ACCESS_TOKEN="quantum-ci-agent-e2e-token-2026-only" PORT=8080 nohup node backend/server.js > "$RUNNER_TEMP/agent-e2e-backend.log" 2>&1 &
+          for attempt in $(seq 1 40); do
+            if curl --fail --silent http://127.0.0.1:8080/health >/dev/null; then
+              echo "Authenticated Agent backend is healthy on the CI host."
+              exit 0
+            fi
+            sleep 1
+          done
+          cat "$RUNNER_TEMP/agent-e2e-backend.log"
+          echo "Agent E2E backend did not become healthy." >&2
+          exit 1
+
       - name: Set up Java
         uses: actions/setup-java@v4
         with:
