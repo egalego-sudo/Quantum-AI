@@ -1183,7 +1183,8 @@ private fun AstraApp(
                                                 !confirmation.optBoolean("executionStarted", true)) {
                                                 val confirmedAction = confirmation.optJSONObject("action")
                                                 val execution = runCatching {
-                                                    require(confirmedAction?.optString("type") == agentActionType &&
+                                                    require(confirmedAction != null &&
+                                                        confirmedAction.optString("type") == agentActionType &&
                                                         confirmedAction.optString("value") == agentActionValue) {
                                                         "Backend action did not match the preview."
                                                     }
