@@ -1,7 +1,9 @@
 package com.bittupandit.astraquantumai
 
 import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.onAllNodesWithText
@@ -10,6 +12,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.swipeRight
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -112,4 +115,48 @@ class MainActivityCoreFlowTest {
         composeRule.onNodeWithText("Memory", useUnmergedTree = true).performClick()
         composeRule.onNodeWithText("सभी Memory मिटाएँ और उपयोग बंद करें").performClick()
     }
+
+    @Test
+    fun agentPreviewCannotBeConfirmedWhenBackendAuthenticationFails() {
+        composeRule.waitUntil(timeoutMillis = 15_000) {
+            composeRule.onAllNodesWithText("Memory", substring = false).fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithTag("main_navigation").performScrollToNode(hasTestTag("nav_Action"))
+        composeRule.onNodeWithTag("nav_Action").performClick()
+        composeRule.waitUntil(timeoutMillis = 10_000) {
+            composeRule.onAllNodesWithText("QUANTUM AI ACTION INTELLIGENCE", substring = false)
+                .fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithText("कौन-सा काम पूरा करना है?").performTextInput("Authentication failure must not create a confirmable preview")
+        composeRule.onNodeWithText("कार्य-योजना तैयार करें").performClick()
+
+        composeRule.waitUntil(timeoutMillis = 30_000) {
+            composeRule.onAllNodesWithText(
+                "Backend से योजना नहीं मिली; पुष्टि उपलब्ध नहीं है।",
+                substring = false
+            ).fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithText("Preview की पुष्टि करके स्वीकृत कार्रवाई चलाएँ").assertIsNotEnabled()
+    }
+
+    @Test
+    fun androidAgentExecutorRejectsUnsafeActionsAndKeepsReviewManual() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val manual = executeConfirmedAgentAction(context, JSONObject().put("type", "manual_review").put("value", ""))
+        assert(manual.contains("Manual Review"))
+
+        val note = executeConfirmedAgentAction(context, JSONObject().put("type", "save_note").put("value", "Safe local note"))
+        assert(note.contains("नोट की सामग्री सत्यापित हुई"))
+
+        listOf(
+            JSONObject().put("type", "open_url").put("value", "http://example.com"),
+            JSONObject().put("type", "dial_number").put("value", "123"),
+            JSONObject().put("type", "compose_email").put("value", "not-an-email"),
+            JSONObject().put("type", "unknown_action").put("value", "anything")
+        ).forEach { action ->
+            val rejected = runCatching { executeConfirmedAgentAction(context, action) }
+            assert(rejected.isFailure) { "Unsafe or unsupported action was accepted: ${action.optString("type")}" }
+        }
+    }
+
 }

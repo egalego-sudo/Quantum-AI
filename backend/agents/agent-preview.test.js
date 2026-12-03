@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createAgentPreview, confirmAgentPreview, agentPreviewDiagnostics } from "./agent-preview.js";
+import { createAgentPreview, confirmAgentPreview, agentPreviewDiagnostics, resolveAllowedAction } from "./agent-preview.js";
 
 const valid = () => ({ request: "Prepare a research summary", planText: "1. Gather sources\n2. Compare evidence\n3. Draft summary", deviceId: "device-id-1234567890" });
 
@@ -45,4 +45,18 @@ test("diagnostics expose counts only", () => {
   assert.equal(typeof diagnostics.activePreviews, "number");
   assert.equal(typeof diagnostics.auditEvents, "number");
   assert.equal("deviceId" in diagnostics, false);
+});
+
+test("allowlisted actions are derived only from explicit user commands", () => {
+  assert.deepEqual(resolveAllowedAction("open https://example.com"), {
+    type: "open_url", value: "https://example.com/", requiresSystemConfirmation: true
+  });
+  assert.deepEqual(resolveAllowedAction("dial +1 (415) 555-0100"), {
+    type: "dial_number", value: "+14155550100", requiresSystemConfirmation: true
+  });
+  assert.equal(resolveAllowedAction("email help@example.com").type, "compose_email");
+  assert.equal(resolveAllowedAction("note Remember to review PR 75").type, "save_note");
+  assert.equal(resolveAllowedAction("do my research and prepare a report").type, "manual_review");
+  assert.throws(() => resolveAllowedAction("open http://example.com"), /Only public HTTPS/);
+  assert.throws(() => resolveAllowedAction("open https://localhost"), /Only public HTTPS/);
 });

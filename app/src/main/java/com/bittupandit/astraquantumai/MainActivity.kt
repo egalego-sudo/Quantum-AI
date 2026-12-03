@@ -318,6 +318,8 @@ private fun AstraApp(
     var agentPlanId by remember { mutableStateOf("") }
     var agentPlanHash by remember { mutableStateOf("") }
     var agentPlanExpiresAt by remember { mutableStateOf("") }
+    var agentActionType by remember { mutableStateOf("manual_review") }
+    var agentActionValue by remember { mutableStateOf("") }
     var agentPreviewStatus by remember { mutableStateOf("अभी कोई authenticated preview नहीं है।") }
     val agentDeviceId = remember {
         prefs.getString("agent_device_id", null) ?: java.util.UUID.randomUUID().toString().replace("-", "").also {
@@ -389,6 +391,7 @@ private fun AstraApp(
                     val selected = page == item
                     Surface(
                         onClick = { page = item },
+                        modifier = Modifier.testTag("nav_$item"),
                         color = if (selected) white else charcoal,
                         shape = RoundedCornerShape(50)
                     ) {
@@ -1093,6 +1096,8 @@ private fun AstraApp(
                         agentPlanId = ""
                         agentPlanHash = ""
                         agentPlanExpiresAt = ""
+                        agentActionType = "manual_review"
+                        agentActionValue = ""
                         agentPreviewStatus = "AI योजना तैयार कर रहा है; अभी कोई कार्रवाई नहीं हुई है।"
                         actionPlan = "QUANTUM AI सुरक्षित कार्य-योजना बना रहा है…"
                         val request = actionRequest.trim()
@@ -1105,8 +1110,13 @@ private fun AstraApp(
                                         " किसी बाहरी ऐप में कार्रवाई करने, संदेश भेजने, भुगतान करने, फ़ाइल मिटाने या सेटिंग बदलने का दावा न करें। केवल योजना दें; उपयोगकर्ता स्वयं समीक्षा करेगा।"
                                 )
                             }
-                            if (generated.startsWith("QUANTUM AI सर्वर") || generated.startsWith("Groq सेवा") ||
-                                generated.startsWith("Private API") || generated.startsWith("सुरक्षा के लिए")) {
+                            val generationFailed = generated.isBlank() ||
+                                generated.startsWith("QUANTUM AI सर्वर") ||
+                                generated.startsWith("Groq सेवा") ||
+                                generated.startsWith("Private API") ||
+                                generated.startsWith("सुरक्षा के लिए") ||
+                                generated.startsWith("सर्वर से उत्तर मिला, लेकिन टेक्स्ट नहीं मिला")
+                            if (generationFailed) {
                                 actionPlan = generated
                                 agentPreviewStatus = "Backend से योजना नहीं मिली; पुष्टि उपलब्ध नहीं है।"
                             } else {
@@ -1119,6 +1129,9 @@ private fun AstraApp(
                                     agentPlanId = preview.getString("planId")
                                     agentPlanHash = preview.getString("planHash")
                                     agentPlanExpiresAt = preview.optString("expiresAt")
+                                    val allowedAction = preview.optJSONObject("action")
+                                    agentActionType = allowedAction?.optString("type", "manual_review") ?: "manual_review"
+                                    agentActionValue = allowedAction?.optString("value", "") ?: ""
                                     actionPlan = preview.optString("planText", generated)
                                     agentPreviewStatus = "Backend Preview तैयार · पुष्टि की समय-सीमा: $agentPlanExpiresAt"
                                 }.onFailure { error ->
@@ -1143,7 +1156,7 @@ private fun AstraApp(
                                 onClick = { confirmSaveActionPlan = true },
                                 modifier = Modifier.fillMaxWidth(),
                                 colors = ButtonDefaults.buttonColors(containerColor = white, contentColor = ink)
-                            ) { Text("मेरी पुष्टि से Project checkpoint में सेव करें") }
+                            ) { Text("Preview की पुष्टि करके स्वीकृत कार्रवाई चलाएँ") }
                         }
                     }
                 }
@@ -1151,7 +1164,7 @@ private fun AstraApp(
                     AlertDialog(
                         onDismissRequest = { confirmSaveActionPlan = false },
                         title = { Text("Authenticated Preview की पुष्टि") },
-                        text = { Text("Backend इस Preview और इसी फोन की पहचान जाँचेगा। पुष्टि सफल होने पर केवल स्थानीय Project checkpoint सेव होगा। कोई बाहरी ऐप या फोन कार्रवाई नहीं चलेगी। क्या पुष्टि करें?") },
+                        text = { Text("Backend इस Preview, इसकी समय-सीमा और इसी फोन की पहचान जाँचेगा। स्वीकृत कार्रवाई: $agentActionType${if (agentActionValue.isNotBlank()) " · $agentActionValue" else ""}. पुष्टि के बाद केवल सुरक्षित allowlisted कार्रवाई होगी: वेबसाइट खुलेगी, Dialer खुलेगा, Email composer खुलेगा या निजी नोट सेव होगा। कॉल/संदेश/ईमेल अपने-आप नहीं भेजे जाएँगे। क्या आगे बढ़ें?") },
                         confirmButton = {
                             TextButton(
                                 enabled = !actionConfirmBusy,
@@ -1167,11 +1180,28 @@ private fun AstraApp(
                                             }
                                         }.onSuccess { confirmation ->
                                             if (confirmation.optString("status") == "confirmed" &&
+                                                confirmation.optBoolean("actionAuthorized", false) &&
                                                 !confirmation.optBoolean("executionStarted", true)) {
+                                                val confirmedAction = confirmation.optJSONObject("action")
+                                                val execution = runCatching {
+                                                    require(confirmedAction != null &&
+                                                        confirmedAction.optString("type") == agentActionType &&
+                                                        confirmedAction.optString("value") == agentActionValue) {
+                                                        "Backend action did not match the preview."
+                                                    }
+                                                    executeConfirmedAgentAction(context, confirmedAction)
+                                                }
+                                                if (execution.isSuccess) {
+                                                    val actionResult = execution.getOrThrow()
+                                                    if (agentActionType == "save_note") addProject(agentActionValue)
+                                                    agentPreviewStatus = "Backend पुष्टि सफल। $actionResult"
+                                                    Toast.makeText(context, "पुष्टि दर्ज · $actionResult", Toast.LENGTH_LONG).show()
+                                                } else {
+                                                    agentPreviewStatus = "Backend पुष्टि दर्ज हुई, लेकिन Android कार्रवाई शुरू नहीं हो सकी: " +
+                                                        (execution.exceptionOrNull()?.message ?: "अज्ञात त्रुटि")
+                                                }
                                                 addProject("ACTION PLAN · CONFIRMED CHECKPOINT · " + actionRequest.trim() + "\n" + actionPlan)
-                                                agentPreviewStatus = "Backend ने आपकी पुष्टि दर्ज की। कोई बाहरी/फोन कार्रवाई नहीं चली।"
                                                 confirmSaveActionPlan = false
-                                                Toast.makeText(context, "पुष्टि दर्ज · स्थानीय checkpoint सेव", Toast.LENGTH_LONG).show()
                                             } else {
                                                 agentPreviewStatus = "Backend ने सुरक्षित पुष्टि की पुष्टि नहीं की; checkpoint सेव नहीं हुआ।"
                                             }
@@ -1531,6 +1561,62 @@ private fun askResearch(baseUrl: String, query: String): String {
         }
     } catch (error: Exception) {
         "Deep Research कनेक्शन विफल: " + (error.message ?: "नेटवर्क त्रुटि")
+    }
+}
+
+
+/**
+ * Executes only the small action allowlist returned by the authenticated
+ * backend confirmation. Android's own dialer/mail/browser UI remains in
+ * control; this code never places calls or sends messages.
+ */
+internal fun executeConfirmedAgentAction(context: Context, action: JSONObject?): String {
+    val type = action?.optString("type").orEmpty()
+    val value = action?.optString("value").orEmpty()
+    val intent = when (type) {
+        "open_url" -> {
+            val uri = runCatching { Uri.parse(value) }.getOrNull()
+                ?: throw IllegalArgumentException("Confirmed URL is invalid.")
+            val host = uri.host.orEmpty().lowercase(Locale.ROOT)
+            val isIpv4Literal = host.matches(Regex("^\\d{1,3}(?:\\.\\d{1,3}){3}$"))
+            require(uri.scheme == "https" && host.isNotBlank() &&
+                !host.equals("localhost", ignoreCase = true) &&
+                !host.endsWith(".local", ignoreCase = true) &&
+                !isIpv4Literal && !host.contains(":")) {
+                "Only public HTTPS hostnames are allowed."
+            }
+            Intent(Intent.ACTION_VIEW, uri)
+        }
+        "dial_number" -> {
+            val digits = value.filter { it.isDigit() }
+            require(digits.length in 7..15 && value.matches(Regex("^[+0-9 ()-]{7,25}$"))) {
+                "Confirmed phone number is invalid."
+            }
+            Intent(Intent.ACTION_DIAL, Uri.fromParts("tel", value, null))
+        }
+        "compose_email" -> {
+            require(value.matches(Regex("^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}$"))) {
+                "Confirmed email address is invalid."
+            }
+            Intent(Intent.ACTION_SENDTO, Uri.fromParts("mailto", value, null))
+        }
+        "save_note" -> {
+            require(value.isNotBlank() && value.length <= 2_000) { "Confirmed note is invalid." }
+            return "नोट की सामग्री सत्यापित हुई; इसे निजी Project में सेव किया जाएगा।"
+        }
+        "manual_review" -> return "यह अनुरोध Manual Review में रखा गया; कोई बाहरी कार्रवाई नहीं चली।"
+        else -> throw IllegalArgumentException("Unsupported confirmed Agent action.")
+    }
+    try {
+        context.startActivity(intent)
+    } catch (error: android.content.ActivityNotFoundException) {
+        throw IllegalStateException("इस कार्रवाई के लिए फोन में उपयुक्त ऐप उपलब्ध नहीं है।", error)
+    }
+    return when (type) {
+        "open_url" -> "वेबसाइट ब्राउज़र में खोली गई।"
+        "dial_number" -> "Dialer खुला; कॉल अपने-आप नहीं की गई।"
+        "compose_email" -> "Email composer खुला; ईमेल अपने-आप नहीं भेजा गया।"
+        else -> "स्वीकृत कार्रवाई पूरी हुई।"
     }
 }
 
