@@ -1201,9 +1201,19 @@ private fun AstraApp(
                                                         .put("deviceId", agentDeviceId))
                                             }
                                         }.onSuccess { confirmation ->
+                                            val engine = confirmation.optJSONObject("agentEngine")
+                                            val engineSummary = engine?.optJSONObject("summary")
+                                            val engineCompleted = engine?.optString("status") == "completed" &&
+                                                engineSummary != null &&
+                                                engineSummary.optInt("total", 0) > 0 &&
+                                                engineSummary.optInt("completed", -1) == engineSummary.optInt("total", -2) &&
+                                                engineSummary.optInt("failed", 1) == 0 &&
+                                                engineSummary.optInt("blocked", 1) == 0 &&
+                                                engineSummary.optInt("cancelled", 1) == 0
                                             if (confirmation.optString("status") == "confirmed" &&
                                                 confirmation.optBoolean("actionAuthorized", false) &&
-                                                !confirmation.optBoolean("executionStarted", true)) {
+                                                !confirmation.optBoolean("executionStarted", true) &&
+                                                engineCompleted) {
                                                 val confirmedAction = confirmation.optJSONObject("action")
                                                 val execution = runCatching {
                                                     require(confirmedAction != null &&
@@ -1216,7 +1226,7 @@ private fun AstraApp(
                                                 if (execution.isSuccess) {
                                                     val actionResult = execution.getOrThrow()
                                                     if (agentActionType == "save_note") addProject(agentActionValue)
-                                                    agentPreviewStatus = "Backend पुष्टि सफल। $actionResult"
+                                                    agentPreviewStatus = "Backend पुष्टि सफल · Agent Engine ${engineSummary?.optInt("completed")}/${engineSummary?.optInt("total")} validation tasks · $actionResult"
                                                     Toast.makeText(context, "पुष्टि दर्ज · $actionResult", Toast.LENGTH_LONG).show()
                                                 } else {
                                                     agentPreviewStatus = "Backend पुष्टि दर्ज हुई, लेकिन Android कार्रवाई शुरू नहीं हो सकी: " +
@@ -1225,7 +1235,7 @@ private fun AstraApp(
                                                 addProject("ACTION PLAN · CONFIRMED CHECKPOINT · " + actionRequest.trim() + "\n" + actionPlan)
                                                 confirmSaveActionPlan = false
                                             } else {
-                                                agentPreviewStatus = "Backend ने सुरक्षित पुष्टि की पुष्टि नहीं की; checkpoint सेव नहीं हुआ।"
+                                                agentPreviewStatus = "Backend या Agent Engine ने सुरक्षित पुष्टि पूरी नहीं की; Android कार्रवाई नहीं चलाई गई।"
                                             }
                                         }.onFailure { error ->
                                             agentPreviewStatus = "पुष्टि विफल: " + (error.message ?: "नेटवर्क त्रुटि")
