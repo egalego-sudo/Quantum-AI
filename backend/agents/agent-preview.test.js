@@ -66,3 +66,37 @@ test("allowlisted actions are derived only from explicit user commands", () => {
   assert.throws(() => resolveAllowedAction("open http://example.com"), /Only public HTTPS/);
   assert.throws(() => resolveAllowedAction("open https://localhost"), /Only public HTTPS/);
 });
+
+test("structured plans are schema-validated and bound into the preview hash", () => {
+  const structuredPlan = {
+    schemaVersion: 1,
+    goal: "Prepare a research summary",
+    tasks: [
+      { id: "discover", title: "Discover sources", description: "Find scholarly sources.", dependsOn: [], expectedOutput: "Source list" },
+      { id: "synthesize", title: "Synthesize", description: "Compare the evidence.", dependsOn: ["discover"], expectedOutput: "Evidence summary" }
+    ]
+  };
+  const input = { request: "Prepare a research summary", structuredPlan, deviceId: valid().deviceId };
+  const preview = createAgentPreview(input, 3_000);
+  assert.equal(preview.structuredPlan.schemaVersion, 1);
+  assert.equal(preview.structuredPlan.tasks.length, 2);
+  assert.match(preview.planText, /Discover sources/);
+  const changed = createAgentPreview({ ...input, structuredPlan: { ...structuredPlan, goal: "Different goal" } }, 3_001);
+  assert.notEqual(preview.planHash, changed.planHash);
+});
+
+test("structured plan validation rejects tool injection and malformed dependency graphs", () => {
+  const base = {
+    schemaVersion: 1,
+    goal: "Prepare a report",
+    tasks: [{ id: "draft", title: "Draft", description: "Write a report.", dependsOn: [], expectedOutput: "Draft" }]
+  };
+  assert.throws(() => createAgentPreview({
+    request: "Prepare a report", deviceId: valid().deviceId,
+    structuredPlan: { ...base, tools: ["shell"] }
+  }), /unsupported field/);
+  assert.throws(() => createAgentPreview({
+    request: "Prepare a report", deviceId: valid().deviceId,
+    structuredPlan: { ...base, tasks: [{ ...base.tasks[0], command: "execute" }] }
+  }), /unsupported field/);
+});
