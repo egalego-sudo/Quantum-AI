@@ -209,7 +209,7 @@ import { buildCapabilityInstructions, selectCapabilityProfiles } from "./capabil
 test("recognizes the requested programming language families", () => {
   const cases = [
     ["Python", "python"], ["JavaScript", "javascript_typescript"], ["TypeScript", "javascript_typescript"],
-    ["Java", "java_kotlin"], ["Kotlin", "java_kotlin"], ["C++", "c_cpp"], ["C language", "c_cpp"],
+    ["Java", "java_kotlin"], ["Kotlin", "java_kotlin"], ["C++", "c_cpp"], ["C", "c_cpp"], ["C language", "c_cpp"],
     ["C#", "csharp"], ["Go language", "go"], ["Rust", "rust"], ["PHP", "php"], ["Swift", "swift"],
     ["SQL", "sql"], ["HTML", "html_css"], ["CSS", "html_css"], ["Verilog", "verilog_systemverilog"],
     ["SystemVerilog", "verilog_systemverilog"], ["Bash", "bash"]
