@@ -140,6 +140,52 @@ class MainActivityCoreFlowTest {
     }
 
     @Test
+    fun authenticatedAgentCompletesPreviewConfirmationAndAndroidActionEndToEnd() {
+        // The emulator reaches the real Node backend running on the CI host.
+        AgentE2ETestConfig.backendUrl = "http://10.0.2.2:8080"
+        AgentE2ETestConfig.accessToken = "quantum-ci-agent-e2e-token-2026-only"
+        AgentE2ETestConfig.planText = "CI test plan: save the explicitly requested note after authenticated preview and confirmation."
+
+        try {
+            composeRule.waitUntil(timeoutMillis = 15_000) {
+                composeRule.onAllNodesWithText("Memory", substring = false).fetchSemanticsNodes().isNotEmpty()
+            }
+            composeRule.onNodeWithTag("main_navigation").performScrollToNode(hasTestTag("nav_Action"))
+            composeRule.onNodeWithTag("nav_Action").performClick()
+            composeRule.waitUntil(timeoutMillis = 10_000) {
+                composeRule.onAllNodesWithText("QUANTUM AI ACTION INTELLIGENCE", substring = false)
+                    .fetchSemanticsNodes().isNotEmpty()
+            }
+
+            val marker = "QUANTUM_AUTHENTICATED_AGENT_E2E_NOTE"
+            composeRule.onNodeWithText("कौन-सा काम पूरा करना है?").performTextInput("save note $marker")
+            composeRule.onNodeWithText("कार्य-योजना तैयार करें").performClick()
+
+            composeRule.waitUntil(timeoutMillis = 20_000) {
+                composeRule.onAllNodesWithText("Backend Preview तैयार", substring = true)
+                    .fetchSemanticsNodes().isNotEmpty()
+            }
+            composeRule.onNodeWithText("Preview की पुष्टि करके स्वीकृत कार्रवाई चलाएँ").performClick()
+            composeRule.onNodeWithText("save_note", substring = true).fetchSemanticsNode()
+            composeRule.onNodeWithText("हाँ, योजना की पुष्टि करें").performClick()
+
+            composeRule.waitUntil(timeoutMillis = 20_000) {
+                composeRule.onAllNodesWithText("Backend पुष्टि सफल", substring = true)
+                    .fetchSemanticsNodes().isNotEmpty()
+            }
+            composeRule.onNodeWithText("नोट की सामग्री सत्यापित हुई", substring = true).fetchSemanticsNode()
+
+            composeRule.onNodeWithTag("main_navigation").performScrollToNode(hasTestTag("nav_Projects"))
+            composeRule.onNodeWithTag("nav_Projects").performClick()
+            composeRule.waitUntil(timeoutMillis = 10_000) {
+                composeRule.onAllNodesWithText(marker, substring = true).fetchSemanticsNodes().isNotEmpty()
+            }
+        } finally {
+            AgentE2ETestConfig.clear()
+        }
+    }
+
+    @Test
     fun androidAgentExecutorRejectsUnsafeActionsAndKeepsReviewManual() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val manual = executeConfirmedAgentAction(context, JSONObject().put("type", "manual_review").put("value", ""))

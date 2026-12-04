@@ -103,10 +103,10 @@ test("empty prompts produce no injected checklist", () => {
   assert.equal(buildReasoningInstructions(""), "");
 });
 
-test("checklist is bounded to four specialized modes", () => {
+test("checklist is bounded to twenty specialized modes", () => {
   const guide = buildReasoningInstructions("AI model research hypothesis experiment code debugging physics decision strategy");
   const specialized = guide.split("\n").filter(line => line.includes(" CHECK:")).length;
-  assert.ok(specialized <= 4);
+  assert.ok(specialized <= 20);
 });
 
 test("software engineering guidance covers HDL and verification boundaries", () => {
@@ -153,4 +153,52 @@ test("classifies only the current user request, excluding embedded app instructi
 
 test("leaves direct API prompts unchanged when no app wrapper is present", () => {
   assert.equal(extractCurrentUserRequest("Find the root cause of this bug"), "Find the root cause of this bug");
+});
+
+test("universal workflow covers decomposition, root cause, alternatives and verification", () => {
+  const guide = buildReasoningInstructions("एक जटिल समस्या का चरण-दर-चरण समाधान, मूल कारण, विकल्प और सत्यापन बताओ");
+  assert.match(guide, /UNIVERSAL REASONING WORKFLOW/);
+  assert.match(guide, /decompose complex work into testable parts/i);
+  assert.match(guide, /root causes/i);
+  assert.match(guide, /contradictions, counterexamples and edge cases/i);
+  assert.match(guide, /prior-response errors and limitations/i);
+});
+
+test("physics mode checks units, conservation laws and measurement uncertainty", () => {
+  const guide = buildReasoningInstructions("भौतिकी में quantum mechanics की इस समस्या का विश्लेषण करो");
+  assert.match(guide, /PHYSICS CHECK/);
+  assert.match(guide, /conservation laws/i);
+  assert.match(guide, /measurement uncertainty/i);
+});
+
+test("chemistry mode checks reaction balance, stoichiometry and hazards", () => {
+  const guide = buildReasoningInstructions("रसायन विज्ञान में इस chemical reaction की stoichiometry जाँचो");
+  assert.match(guide, /CHEMISTRY CHECK/);
+  assert.match(guide, /atom\/charge conservation/i);
+  assert.match(guide, /handling hazards/i);
+});
+
+test("biology mode checks study design and species limits", () => {
+  const guide = buildReasoningInstructions("जीव विज्ञान में genetics research का मूल्यांकन करो");
+  assert.match(guide, /BIOLOGY CHECK/);
+  assert.match(guide, /study design, sample size, controls/i);
+  assert.match(guide, /species limits/i);
+});
+
+test("geography mode checks spatial scale, projections and dates", () => {
+  const guide = buildReasoningInstructions("भारत के भूगोल और जलवायु का मानचित्र सहित विश्लेषण करो");
+  assert.match(guide, /GEOGRAPHY CHECK/);
+  assert.match(guide, /map projections/i);
+  assert.match(guide, /data dates/i);
+});
+
+test("engineering mode compares safety, reliability and physical test evidence", () => {
+  const guide = buildReasoningInstructions("इस engineering design की reliability और safety जाँचो");
+  assert.match(guide, /ENGINEERING CHECK/);
+  assert.match(guide, /safety factors, reliability/i);
+  assert.match(guide, /physical testing as distinct evidence levels/i);
+});
+test("the QUANTUM AI product name alone does not trigger physics guidance", () => {
+  assert.equal(selectReasoningModes("QUANTUM AI ऐप की सामान्य स्थिति बताओ").includes("physics"), false);
+  assert.equal(selectReasoningModes("quantum mechanics में entanglement समझाओ").includes("physics"), true);
 });

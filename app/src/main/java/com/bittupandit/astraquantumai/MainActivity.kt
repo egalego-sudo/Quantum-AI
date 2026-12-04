@@ -218,6 +218,26 @@ internal fun securePreferences(context: Context): SharedPreferences {
     return secure
 }
 private object AppSecurity { @Volatile var accessToken: String = "" }
+
+/**
+ * Debug-only instrumentation seam. It is inert in release builds and accepts
+ * only the exact loopback endpoint configured by the Android E2E test.
+ */
+internal object AgentE2ETestConfig {
+    @Volatile var backendUrl: String? = null
+    @Volatile var accessToken: String? = null
+    @Volatile var planText: String? = null
+
+    fun clear() {
+        backendUrl = null
+        accessToken = null
+        planText = null
+    }
+}
+
+private fun agentBackendUrl(defaultUrl: String): String =
+    if (BuildConfig.DEBUG) AgentE2ETestConfig.backendUrl ?: defaultUrl else defaultUrl
+
 @Composable
 private fun SecurityGate(message: String, onUnlock: () -> Unit) {
     Box(Modifier.fillMaxSize().background(ink), contentAlignment = Alignment.Center) {
@@ -1102,7 +1122,9 @@ private fun AstraApp(
                         actionPlan = "QUANTUM AI सुरक्षित कार्य-योजना बना रहा है…"
                         val request = actionRequest.trim()
                         activity.lifecycleScope.launch {
-                            val generated = withContext(Dispatchers.IO) {
+                            val generated = if (BuildConfig.DEBUG && !AgentE2ETestConfig.planText.isNullOrBlank()) {
+                                AgentE2ETestConfig.planText.orEmpty()
+                            } else withContext(Dispatchers.IO) {
                                 askBackend(
                                     backend,
                                     "इस काम के लिए हिंदी में स्पष्ट, क्रमबद्ध और व्यावहारिक कार्य-योजना बनाइए: " + request +
@@ -1122,7 +1144,7 @@ private fun AstraApp(
                             } else {
                                 runCatching {
                                     withContext(Dispatchers.IO) {
-                                        postAgentJson(backend, "/v1/agent/plan",
+                                        postAgentJson(agentBackendUrl(backend), "/v1/agent/plan",
                                             JSONObject().put("request", request).put("planText", generated).put("deviceId", agentDeviceId))
                                     }
                                 }.onSuccess { preview ->
@@ -1173,7 +1195,7 @@ private fun AstraApp(
                                     activity.lifecycleScope.launch {
                                         runCatching {
                                             withContext(Dispatchers.IO) {
-                                                postAgentJson(backend, "/v1/agent/confirm",
+                                                postAgentJson(agentBackendUrl(backend), "/v1/agent/confirm",
                                                     JSONObject().put("planId", agentPlanId)
                                                         .put("planHash", agentPlanHash)
                                                         .put("deviceId", agentDeviceId))
@@ -1623,8 +1645,11 @@ internal fun executeConfirmedAgentAction(context: Context, action: JSONObject?):
 internal fun postAgentJson(baseUrl: String, path: String, payload: JSONObject): JSONObject {
     require(path == "/v1/agent/plan" || path == "/v1/agent/confirm") { "Unsupported Agent endpoint." }
     val clean = baseUrl.trim().trimEnd('/')
-    require(isTrustedBackend(clean)) { "केवल आधिकारिक QUANTUM AI backend स्वीकार है।" }
-    val token = AppSecurity.accessToken.trim()
+    val isDebugLoopback = BuildConfig.DEBUG &&
+        AgentE2ETestConfig.backendUrl?.trim()?.trimEnd('/') == clean &&
+        clean == "http://10.0.2.2:8080"
+    require(isTrustedBackend(clean) || isDebugLoopback) { "केवल आधिकारिक QUANTUM AI backend स्वीकार है।" }
+    val token = (if (isDebugLoopback) AgentE2ETestConfig.accessToken else AppSecurity.accessToken).orEmpty().trim()
     require(token.isNotBlank()) { "Private API Access Token सेटिंग्स में सेव करें।" }
     val connection = (URL(clean + path).openConnection() as HttpURLConnection).apply {
         requestMethod = "POST"

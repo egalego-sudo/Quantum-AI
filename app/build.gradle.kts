@@ -42,6 +42,10 @@ android {
 
     buildFeatures {
         compose = true
+        // AGP no longer generates BuildConfig by default; the debug-only
+        // authenticated Agent test seam uses BuildConfig.DEBUG to stay out
+        // of release builds.
+        buildConfig = true
     }
 
     compileOptions {

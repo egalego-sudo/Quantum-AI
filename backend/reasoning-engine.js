@@ -55,6 +55,31 @@ const MODES = [
     guide: "AI ENGINEERING CHECK: distinguish prompt orchestration from trained model capability; define data provenance/licensing, architecture, compute budget and evaluation split; prevent train/test contamination; measure quality, latency, memory and safety; compare against a baseline; do not claim capability without benchmark evidence."
   },
   {
+    id: "physics",
+    pattern: /physics|mechanics|electromagnet|thermodynamic|optics|quantum mechanics|quantum physics|quantum computing|भौतिकी|यांत्रिकी|विद्युतचुंबकत्व|ऊष्मागतिकी|प्रकाशिकी|क्वांटम यांत्रिकी|क्वांटम भौतिकी|क्वांटम कंप्यूटिंग/i,
+    guide: "PHYSICS CHECK: define the physical system, reference frame, initial/boundary conditions and SI units; identify the governing laws and their validity range; check dimensions, conservation laws, approximations and measurement uncertainty; distinguish model predictions from observations."
+  },
+  {
+    id: "chemistry",
+    pattern: /chemistry|chemical reaction|molecule|stoichiometr|chemical equilibrium|organic chemistry|रसायन विज्ञान|रसायनशास्त्र|रासायनिक अभिक्रिया|अणु|मोलरिटी|स्टॉइकियोमेट्री/i,
+    guide: "CHEMISTRY CHECK: identify substances, formulae, phases and reaction conditions; balance equations and verify atom/charge conservation; check stoichiometry, concentration, temperature, pressure, kinetics and equilibrium as relevant; flag toxicity, reactivity and handling hazards."
+  },
+  {
+    id: "biology",
+    pattern: /biology|biological|genetic|genome|cell biology|ecology|evolution|जीवविज्ञान|जीव विज्ञान|आनुवंशिकी|जीनोम|कोशिका|पारिस्थितिकी|विकासवाद/i,
+    guide: "BIOLOGY CHECK: identify organism, biological level and environmental context; distinguish mechanism, correlation and evolutionary explanation; assess study design, sample size, controls, reproducibility and species limits; avoid extending population findings to an individual without evidence."
+  },
+  {
+    id: "geography",
+    pattern: /geography|geographic|geospatial|cartograph|climatology|भूगोल|मानचित्र|भौगोलिक|जलवायु विज्ञान|अक्षांश|देशांतर/i,
+    guide: "GEOGRAPHY CHECK: specify place, scale, coordinate/reference system and time period; distinguish physical and human geography; verify map projections, spatial resolution, boundaries and data dates; account for regional variation and avoid treating local patterns as universal."
+  },
+  {
+    id: "engineering",
+    pattern: /engineering|mechanical design|electrical design|civil engineering|systems engineering|इंजीनियरिंग|अभियांत्रिकी|यांत्रिक डिजाइन|विद्युत डिजाइन|सिविल इंजीनियरिंग/i,
+    guide: "ENGINEERING CHECK: define requirements, operating environment, interfaces and failure modes; compare designs against safety factors, reliability, maintainability, cost and constraints; state standards/version assumptions; use calculations, simulation and physical testing as distinct evidence levels."
+  },
+  {
     id: "history_archaeology",
     pattern: /history|historical|archaeolog|epigraph|inscription|chronolog|इतिहास|पुरातत्व|अभिलेख|शिलालेख|सभ्यता|कालक्रम/i,
     guide: "HISTORY/ARCHAEOLOGY: separate contemporary primary sources, inscriptions/material evidence, later chronicles, oral tradition and modern interpretation; check provenance, dating method, stratigraphic context and chronology; identify contested interpretations and avoid projecting modern categories backwards."
@@ -128,14 +153,15 @@ export function selectReasoningModes(prompt) {
 export function buildReasoningInstructions(prompt) {
   const modes = MODES.filter(mode => mode.pattern.test(String(prompt || "")));
   if (!String(prompt || "").trim()) return "";
-  const selected = modes.slice(0, 4);
+  const selected = modes.slice(0, 20);
   const guides = selected.map(mode => mode.guide);
   if (!guides.length) {
     guides.push("GENERAL ANALYSIS CHECK: identify the actual question, constraints and unknowns; separate facts, assumptions and inference; address each requested part; check for contradictions and edge cases; state limitations.");
   }
   return [
     "[TASK-SPECIFIC QUALITY CHECKLIST — use silently; do not reveal private chain-of-thought]",
+    "UNIVERSAL REASONING WORKFLOW: identify the goal, constraints and every sub-question; decompose complex work into testable parts; distinguish verified facts, assumptions, estimates, hypotheses and unknowns; separate symptoms from root causes; compare plausible explanations and alternatives; inspect premises, contradictions, counterexamples and edge cases; design research or falsifiable tests when evidence is missing; verify calculations, units and examples; give ordered steps, risks and success criteria; audit the answer for omissions, prior-response errors and limitations.",
     ...guides,
-    "FINAL SELF-CHECK: answer the user's actual request; do not invent facts, sources, tool use or test results. Give a concise rationale, evidence and uncertainty—not hidden internal reasoning."
+    "FINAL SELF-CHECK: answer the user's actual request; do not invent facts, sources, tool use or test results. Give a concise rationale, evidence, uncertainty and limitations—not hidden internal reasoning."
   ].join("\n");
 }
