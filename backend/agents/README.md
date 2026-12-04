@@ -61,3 +61,10 @@ Next stages:
 2. Persist opt-in execution progress and audit events with inspect/delete controls.
 3. Add cancellation and recovery for long-running, user-approved jobs.
 4. Add real-device acceptance tests and signed release verification.
+
+
+## Model-backed structured plan generation
+
+The authenticated `POST /v1/agent/generate-plan` endpoint asks the configured Groq chat-completions model for JSON-only schema-v1 task data. The backend validates the returned JSON locally with `parseStructuredAgentPlanJson` before the Android Action screen can create a preview. Invalid, oversized, malformed, or schema-incompatible model output is rejected; it is never retried as executable text. Android sends the validated structured plan to `/v1/agent/plan`, displays the preview, and still requires explicit user confirmation before running the fixed local allow-list (`open_url`, `dial_number`, `compose_email`, `save_note`, or manual review).
+
+This is model-generated planning plus a narrow Android action bridge, not unrestricted autonomous execution. Task descriptions remain data; they cannot invoke tools, access files/contacts/SMS, make calls, send email, submit payments, or change system settings. Real-device acceptance and signed release installation must be performed separately with a physical test device and an authorized signing keystore; CI emulator/debug success does not prove either.
