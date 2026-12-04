@@ -61,6 +61,21 @@ The `/v1/analyze` route is also accepted by the server and uses the same request
 - This is bounded source retrieval, not general-purpose browser automation. Public endpoints have their own availability, terms and rate limits; Groq inference remains subject to the user's existing Groq plan, quota and any applicable charges.
 - Groq's separate built-in Browser Search and Code Interpreter tools are not enabled by default in this project. Their current pricing/allowances must be confirmed in the Groq account before enabling them; do not assume these tools are free.
 
+## Universal capability execution profiles
+
+The generation endpoint now selects task-specific execution checklists from the user's request and appends the matching guidance to the model input. The profiles cover scientific research and paper preparation, preliminary patent/prior-art work, mathematics, data and finance, business planning, security engineering, hardware/chip design, embedded systems and robotics, visual design, voice/language/media, web research, AI model engineering, agents, memory/RAG, and software engineering. Hindi and English terms are supported for the covered profile patterns.
+
+These profiles are **task framing and quality gates only**. They do not add missing tools, credentials, providers, runtimes or hardware. In particular:
+
+- The existing `/v1/research` endpoint remains a bounded scholarly/knowledge-index workflow; it is not general-purpose web browsing, exhaustive news search, government-document crawling, price tracking or patent-database coverage.
+- The backend does not currently provide a Python execution sandbox. Mathematical and data-analysis answers must not claim Python execution unless a separately verified execution tool is actually connected.
+- Voice input/output depends on the existing Android speech services; this profile does not add a new streaming voice backend.
+- Video analysis is limited to media actually uploaded and supported by an implemented decoder/model path; no general video ingestion pipeline is implied.
+- Image generation/editing, editable vector design, 3D CAD/EDA, FPGA synthesis, chip fabrication, circuit simulation and physical robotics require their respective tools and target hardware; profile selection alone does not perform them.
+- Patent searches are preliminary research, not legal advice or a patentability opinion. Scientific synthesis is not independent proof or peer review. Financial analysis is not a return guarantee.
+
+The selector is exercised by backend unit tests and is wired into `POST /v1/generate`. The request still passes through the existing input-byte budget, authentication, rate limit and provider availability checks. If a required provider or artifact is unavailable, the response must state that limitation rather than fabricate an execution result.
+
 ## IBM Quantum hardware connector
 
 - Server routes: `GET /v1/quantum/backends`, `POST /v1/quantum/demo`, and `GET /v1/quantum/jobs/{id}`.
