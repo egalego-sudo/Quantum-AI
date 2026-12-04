@@ -773,7 +773,7 @@ const server = http.createServer(async (req, res) => {
       return send(res, 201, createAgentPreview(input), requestOrigin);
     }
     if (pathname === "/v1/agent/confirm") {
-      return send(res, 200, confirmAgentPreview(input), requestOrigin);
+      return send(res, 200, await confirmAgentPreview(input), requestOrigin);
     }
     if (pathname === "/v1/quantum/demo") {
       return send(res, 200, await submitQuantumDemo(input), requestOrigin);
