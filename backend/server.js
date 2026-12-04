@@ -6,6 +6,7 @@ import { clientAddress } from "./client-address.js";
 import { searchKnowledge, validateKnowledgeCitations } from "./knowledge.js";
 import { buildResearchQueries, rankResearchSources } from "./research-quality.js";
 import { buildReasoningInstructions, extractCurrentUserRequest } from "./reasoning-engine.js";
+import { buildCapabilityInstructions } from "./capability-specialization.js";
 import { fitContentToByteBudget, estimateInputBytes, truncateUtf8 } from "./token-budget.js";
 import { classifyCrossrefDoiResult } from "./doi-verification.js";
 import { readLimitedResponseJson, readLimitedResponseText } from "./response-limits.js";
@@ -144,9 +145,13 @@ async function generate(input) {
     : "";
   const reasoningQuestion = extractCurrentUserRequest(prompt);
   const reasoningGuide = buildReasoningInstructions(reasoningQuestion);
+  const capabilityGuide = buildCapabilityInstructions(reasoningQuestion);
   content.push({
     type: "input_text",
-    text: prompt + (reasoningGuide ? "\n\n" + reasoningGuide : "") + knowledgeContext
+    text: prompt +
+      (reasoningGuide ? "\n\n" + reasoningGuide : "") +
+      (capabilityGuide ? "\n\n" + capabilityGuide : "") +
+      knowledgeContext
   });
   const boundedContent = fitContentToByteBudget(content, Buffer.byteLength(ASTRA_INSTRUCTIONS), GROQ_MAX_INPUT_BYTES);
   let boundedPromptText = boundedContent.filter(part => part.type === "input_text").map(part => part.text || "").join("\n");
