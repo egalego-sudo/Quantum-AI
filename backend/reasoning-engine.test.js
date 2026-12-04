@@ -202,3 +202,40 @@ test("the QUANTUM AI product name alone does not trigger physics guidance", () =
   assert.equal(selectReasoningModes("QUANTUM AI ऐप की सामान्य स्थिति बताओ").includes("physics"), false);
   assert.equal(selectReasoningModes("quantum mechanics में entanglement समझाओ").includes("physics"), true);
 });
+
+
+import { buildCapabilityInstructions, selectCapabilityProfiles } from "./capability-specialization.js";
+
+test("recognizes the requested programming language families", () => {
+  const cases = [
+    ["Python", "python"], ["JavaScript", "javascript_typescript"], ["TypeScript", "javascript_typescript"],
+    ["Java", "java_kotlin"], ["Kotlin", "java_kotlin"], ["C++", "c_cpp"], ["C language", "c_cpp"],
+    ["C#", "csharp"], ["Go language", "go"], ["Rust", "rust"], ["PHP", "php"], ["Swift", "swift"],
+    ["SQL", "sql"], ["HTML", "html_css"], ["CSS", "html_css"], ["Verilog", "verilog_systemverilog"],
+    ["SystemVerilog", "verilog_systemverilog"], ["Bash", "bash"]
+  ];
+  for (const [prompt, expected] of cases) assert.ok(selectCapabilityProfiles(prompt).includes(expected), "missing profile: " + prompt);
+});
+
+test("builds progressive learning paths from foundations to expert assessment", () => {
+  const guide = buildCapabilityInstructions("मुझे गणित शुरुआत से विशेषज्ञ स्तर तक सीखने का मार्ग दीजिए");
+  assert.match(guide, /PROGRESSIVE LEARNING PATH/);
+  assert.match(guide, /foundations, core concepts, applied intermediate work and advanced\/expert topics/i);
+  assert.match(guide, /mastery criteria/i);
+});
+
+test("selects distinct Android, website, web application, backend and database workflows", () => {
+  const profiles = selectCapabilityProfiles("Build an Android app, website, web application, backend REST API and database");
+  for (const expected of ["android_app", "website", "web_application", "backend_api", "database"]) assert.ok(profiles.includes(expected), "missing profile: " + expected);
+});
+
+test("implementation checklist distinguishes drafting, commits, builds and verified tests", () => {
+  const guide = buildCapabilityInstructions("Create a Kotlin Android app with SQL database");
+  assert.match(guide, /code drafted, code committed, build executed, tests executed and results independently verified/i);
+  assert.match(guide, /physical device when available/i);
+});
+
+test("empty prompts do not add capability instructions", () => {
+  assert.deepEqual(selectCapabilityProfiles(" "), []);
+  assert.equal(buildCapabilityInstructions(""), "");
+});

@@ -3,6 +3,8 @@
  * This selects verification checklists; it does not expose hidden chain-of-thought
  * or independently prove an answer correct.
  */
+import { buildCapabilityInstructions } from "./capability-specialization.js";
+
 const MODES = [
   {
     id: "root_cause",
@@ -162,6 +164,7 @@ export function buildReasoningInstructions(prompt) {
     "[TASK-SPECIFIC QUALITY CHECKLIST — use silently; do not reveal private chain-of-thought]",
     "UNIVERSAL REASONING WORKFLOW: identify the goal, constraints and every sub-question; decompose complex work into testable parts; distinguish verified facts, assumptions, estimates, hypotheses and unknowns; separate symptoms from root causes; compare plausible explanations and alternatives; inspect premises, contradictions, counterexamples and edge cases; design research or falsifiable tests when evidence is missing; verify calculations, units and examples; give ordered steps, risks and success criteria; audit the answer for omissions, prior-response errors and limitations.",
     ...guides,
+    buildCapabilityInstructions(prompt),
     "FINAL SELF-CHECK: answer the user's actual request; do not invent facts, sources, tool use or test results. Give a concise rationale, evidence, uncertainty and limitations—not hidden internal reasoning."
-  ].join("\n");
+  ].filter(Boolean).join("\n");
 }
