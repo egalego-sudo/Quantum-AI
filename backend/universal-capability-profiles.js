@@ -19,12 +19,12 @@ const PROFILES = [
   },
   {
     id: "mathematics_and_proof",
-    pattern: /\b(advanced mathematics|calculus|differential equations?|linear algebra|probability|statistics|number theory|optimization|cryptography mathematics|quantum mechanics|numerical analysis|mathematical modeling|math(?:ematics)? problem|symbolic algebra)\b|उन्नत गणित|कैलकुलस|अवकल समीकरण|रैखिक बीजगणित|प्रायिकता|सांख्यिकी|संख्या सिद्धांत|अनुकूलन|क्रिप्टोग्राफी गणित|क्वांटम यांत्रिकी|संख्यात्मक विश्लेषण|गणितीय मॉडलिंग|गणित का सवाल/i,
+    pattern: /\b(mathematics|math|advanced mathematics|calculus|differential equations?|linear algebra|probability|statistics|number theory|optimization|cryptography mathematics|quantum mechanics|numerical analysis|mathematical modeling|math(?:ematics)? problem|symbolic algebra)\b|उन्नत गणित|कैलकुलस|अवकल समीकरण|रैखिक बीजगणित|प्रायिकता|सांख्यिकी|संख्या सिद्धांत|अनुकूलन|क्रिप्टोग्राफी गणित|क्वांटम यांत्रिकी|संख्यात्मक विश्लेषण|गणितीय मॉडलिंग|गणित का सवाल/i,
     guide: "MATHEMATICS: define notation, domains, assumptions and units; show a reproducible derivation at the requested level; verify algebra, dimensions, boundary/limiting cases and numerical stability; state theorem conditions before using a result; distinguish exact, approximate, numerical and conjectural results. For cryptography, explain mathematical properties without implying a scheme is secure absent implementation review and cryptanalysis."
   },
   {
     id: "data_science_and_finance",
-    pattern: /\b(data analysis|large dataset|data cleaning|excel|spreadsheet|csv|statistics analysis|stock market|share market|financial analysis|balance sheet|cash flow|budget|financial planning|crypto(?:currency)?|blockchain data|risk assessment)\b|डेटा विश्लेषण|बड़ा डेटासेट|डेटा सफाई|एक्सेल|शेयर बाजार|वित्तीय विश्लेषण|बैलेंस शीट|नकदी प्रवाह|बजट|वित्तीय योजना|क्रिप्टो|ब्लॉकचेन डेटा|जोखिम आकलन/i,
+    pattern: /\b(data analysis|large dataset|data cleaning|excel|spreadsheet|csv|python|statistics analysis|stock market|share market|financial analysis|balance sheet|cash flow|budget|financial planning|crypto(?:currency)?|blockchain data|risk assessment)\b|डेटा विश्लेषण|बड़ा डेटासेट|डेटा सफाई|एक्सेल|शेयर बाजार|वित्तीय विश्लेषण|बैलेंस शीट|नकदी प्रवाह|बजट|वित्तीय योजना|क्रिप्टो|ब्लॉकचेन डेटा|जोखिम आकलन/i,
     guide: "DATA / FINANCE: inspect schema, units, missingness, duplicates, outliers, time zones and provenance before analysis; preserve raw data and document transformations; use reproducible calculations and uncertainty checks; distinguish descriptive analysis from causal inference and forecasts. For markets, state timestamp, source, fees, liquidity and survivorship/look-ahead bias. Never invent live prices or imply guaranteed returns."
   },
   {
@@ -54,7 +54,7 @@ const PROFILES = [
   },
   {
     id: "voice_language_and_media",
-    pattern: /\b(voice conversation|speech.?to.?text|text.?to.?speech|transcription|translation|pronunciation|grammar|video analysis|video script|audio analysis|multilingual)\b|आवाज से बातचीत|वाणी से टेक्स्ट|स्पीच टू टेक्स्ट|टेक्स्ट टू स्पीच|अनुवाद|उच्चारण|व्याकरण|वीडियो विश्लेषण|वीडियो स्क्रिप्ट|ऑडियो विश्लेषण|बहुभाषी/i,
+    pattern: /\b(voice conversation|speech.?to.?text|text.?to.?speech|transcription|translation|pronunciation|grammar|video analysis|video script|audio analysis|multilingual|story writing|dialogue writing|creative writing)\b|आवाज से बातचीत|आवाज के माध्यम से बातचीत|बोलकर सवाल|वाणी से टेक्स्ट|भाषण को टेक्स्ट|स्पीच टू टेक्स्ट|टेक्स्ट टू स्पीच|टेक्स्ट को वॉइस|बातचीत में अनुवाद|हिंदी से अंग्रेजी|अनुवाद|उच्चारण|व्याकरण|वीडियो विश्लेषण|वीडियो की सामग्री|वीडियो स्क्रिप्ट|ऑडियो विश्लेषण|बहुभाषी|कहानी|संवाद/i,
     guide: "VOICE / LANGUAGE / MEDIA: state which audio/video input is actually available and supported; preserve speaker uncertainty, timestamps and transcription confidence; distinguish transcript from translation and summary; preserve names, units and technical terms; note accents, noise, codec, duration and language limitations. Do not claim to have heard or watched media that was not supplied or accessible."
   },
   {
