@@ -32,13 +32,28 @@ The isolated contract suite has been executed by GitHub Actions: 11 tests passed
 - Memory and message history are bounded and in-process only.
 - Production actions, device settings, deployments, payments, destructive writes and external app operations must remain behind explicit user approval in the host application.
 
-## Not yet integrated / not verified
+## Current backend integration
 
-This is an isolated foundation, not yet wired to the Android Action Core, model-backed planning, a persistent database, external app connectors or a production API route. The 11 passing tests cover this module's contract behavior only. Autonomous multi-agent operation is not complete.
+The authenticated `POST /v1/agent/plan` route creates a device-bound, expiring preview and a validated three-task graph using the shared `AgentController` and `TaskPlanningEngine`.
 
-Next integration stages:
-1. Add a schema-validated, authenticated agent-plan API route.
-2. Connect model-produced plans only after deterministic schema validation.
-3. Add durable, opt-in memory with retention and deletion controls.
-4. Add app-side plan preview, progress display and confirmation gates.
-5. Add CI, security, load and Android integration tests.
+After the user explicitly confirms the exact preview hash from the same device, `POST /v1/agent/confirm` runs three bounded, deterministic validation agents:
+
+1. `request_guard` validates the request bounds.
+2. `plan_auditor` validates the generated plan size and treats model-produced text as untrusted display data.
+3. `action_guard` validates the fixed action allow-list and explicitly does not authorize Android execution by itself.
+
+The backend returns the Agent Engine task summary. Android requires a fully completed engine summary before it runs the separately allow-listed local action. Backend engine tasks have no external side effects, no shell, no arbitrary network access, and no model-controlled tool invocation. The backend confirmation still reports `executionStarted: false`; Android remains responsible for the device action after validating the response.
+
+## Remaining limitations / NOT VERIFIED
+
+- This is bounded orchestration and policy validation, not a general model-generated multi-agent task graph.
+- The planner is not yet connected to Groq structured output. The current Android client supplies a generated plan as display text; it is never parsed into executable tool calls.
+- No persistent or opt-in cross-session Agent Engine memory is enabled.
+- No connected third-party app tools, filesystem automation, SMS sending, payment execution, or arbitrary device control is provided.
+- The CI emulator test covers the authenticated preview → engine validation → confirmation → safe local note path. It is not real-device acceptance testing or a signed release verification.
+
+Next stages:
+1. Add a strict, versioned structured-plan schema and model output validation without permitting model-directed tools.
+2. Persist opt-in execution progress and audit events with inspect/delete controls.
+3. Add cancellation and recovery for long-running, user-approved jobs.
+4. Add real-device acceptance tests and signed release verification.
