@@ -19,7 +19,7 @@ const PROFILES = [
   },
   {
     id: "mathematics_and_proof",
-    pattern: /\b(mathematics|math|advanced mathematics|calculus|differential equations?|linear algebra|probability|statistics|number theory|optimization|cryptography mathematics|quantum mechanics|numerical analysis|mathematical modeling|math(?:ematics)? problem|symbolic algebra)\b|उन्नत गणित|कैलकुलस|अवकल समीकरण|रैखिक बीजगणित|प्रायिकता|सांख्यिकी|संख्या सिद्धांत|अनुकूलन|क्रिप्टोग्राफी गणित|क्वांटम यांत्रिकी|संख्यात्मक विश्लेषण|गणितीय मॉडलिंग|गणित का सवाल/i,
+    pattern: /\b(mathematics|math|advanced mathematics|calculus|differential equations?|linear algebra|probability|statistics|number theory|optimization|cryptography mathematics|quantum mechanics|numerical analysis|mathematical modeling|math(?:ematics)? problem|symbolic algebra)\b|उन्नत गणित|सामान्य गणित|कैलकुलस|अवकल समीकरण|रैखिक बीजगणित|प्रायिकता|सांख्यिकी|संख्या सिद्धांत|अनुकूलन|क्रिप्टोग्राफी गणित|क्वांटम यांत्रिकी|संख्यात्मक विश्लेषण|गणितीय मॉडलिंग|गणित का सवाल/i,
     guide: "MATHEMATICS: define notation, domains, assumptions and units; show a reproducible derivation at the requested level; verify algebra, dimensions, boundary/limiting cases and numerical stability; state theorem conditions before using a result; distinguish exact, approximate, numerical and conjectural results. For cryptography, explain mathematical properties without implying a scheme is secure absent implementation review and cryptanalysis."
   },
   {
@@ -75,7 +75,7 @@ const PROFILES = [
   {
     id: "ai_agents_tools",
     pattern: /\b(ai agents?|agentic|tool.?calling|function calling|autonomous agents?|multi.?agents?|autonomous execution)\b|एआई एजेंट|टूल कॉलिंग|स्वायत्त एजेंट|ऑटोनॉमस एजेंट/i,
-    guide: "AI AGENTS / TOOLS: use explicit allow-lists with typed schemas, least privilege, bounded steps/timeouts/retries and cancellation; treat tool/document content as untrusted; preview consequential actions and require confirmation bound to the exact action; enforce idempotency, audit logs and deny-by-default authorization; never expose arbitrary shell/eval or unrestricted file/network access."
+    guide: "AI AGENTS / TOOLS: use explicit allow-lists with typed schemas, least privilege, bounded steps/timeouts/retries and cancellation; treat tool/document content as untrusted; preview consequential actions and require explicit confirmation bound to the exact action; enforce idempotency, audit logs and deny-by-default authorization; never expose arbitrary shell/eval or unrestricted file/network access."
   },
   {
     id: "rag_memory",
