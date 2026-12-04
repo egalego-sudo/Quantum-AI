@@ -27,3 +27,17 @@ test("evidence-based study is not added to unrelated ordinary prompts", () => {
   assert.equal(selectCapabilityProfiles("Write a simple hello world program").includes("evidence_based_study"), false);
   assert.equal(buildCapabilityInstructions("Write a simple hello world program").includes("EVIDENCE-BASED STUDY"), false);
 });
+
+
+test("injects matching universal capability checklists into generation instructions", () => {
+  const prompt = "Prepare a research paper, advanced mathematics proof and preliminary patent search";
+  const profiles = selectCapabilityProfiles(prompt);
+  const guide = buildCapabilityInstructions(prompt);
+  assert.ok(profiles.includes("scientific_research"));
+  assert.ok(profiles.includes("mathematics_and_proof"));
+  assert.ok(profiles.includes("patent_and_feasibility"));
+  assert.match(guide, /SCIENTIFIC RESEARCH/i);
+  assert.match(guide, /MATHEMATICS/i);
+  assert.match(guide, /PATENT \/ FEASIBILITY/i);
+  assert.match(guide, /not capability guarantees/i);
+});

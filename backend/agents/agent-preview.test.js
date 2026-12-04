@@ -4,34 +4,40 @@ import { createAgentPreview, confirmAgentPreview, agentPreviewDiagnostics, resol
 
 const valid = () => ({ request: "Prepare a research summary", planText: "1. Gather sources\n2. Compare evidence\n3. Draft summary", deviceId: "device-id-1234567890" });
 
-test("preview returns validated data and does not execute tasks", () => {
+test("preview builds a bounded three-agent validation graph without executing it", () => {
   const preview = createAgentPreview(valid(), 1_000);
   assert.equal(preview.status, "preview");
   assert.equal(preview.requiresConfirmation, true);
   assert.equal(preview.executionStarted, false);
-  assert.equal(preview.tasks.length, 1);
-  assert.equal(preview.tasks[0].agent, "human-review");
+  assert.equal(preview.tasks.length, 3);
+  assert.deepEqual(preview.tasks.map(task => task.agent), ["request_guard", "plan_auditor", "action_guard"]);
+  assert.equal(preview.tasks[2].dependsOn[0], "plan-check");
 });
 
-test("confirmation is bound to device and exact preview hash", () => {
+test("confirmation is bound to device and hash and runs the bounded Agent Engine", async () => {
   const preview = createAgentPreview(valid(), 1_000);
-  assert.throws(() => confirmAgentPreview({ planId: preview.planId, planHash: preview.planHash, deviceId: "different-device-123" }, 2_000), error => error.statusCode === 403);
-  assert.throws(() => confirmAgentPreview({ planId: preview.planId, planHash: "0".repeat(64), deviceId: valid().deviceId }, 2_000), error => error.statusCode === 409);
-  const confirmed = confirmAgentPreview({ planId: preview.planId, planHash: preview.planHash, deviceId: valid().deviceId }, 2_000);
+  await assert.rejects(() => confirmAgentPreview({ planId: preview.planId, planHash: preview.planHash, deviceId: "different-device-123" }, 2_000), error => error.statusCode === 403);
+  await assert.rejects(() => confirmAgentPreview({ planId: preview.planId, planHash: "0".repeat(64), deviceId: valid().deviceId }, 2_000), error => error.statusCode === 409);
+  const confirmed = await confirmAgentPreview({ planId: preview.planId, planHash: preview.planHash, deviceId: valid().deviceId }, 2_000);
   assert.equal(confirmed.status, "confirmed");
   assert.equal(confirmed.executionStarted, false);
+  assert.equal(confirmed.agentEngine.status, "completed");
+  assert.equal(confirmed.agentEngine.summary.completed, 3);
+  assert.equal(confirmed.agentEngine.summary.failed, 0);
+  assert.equal(confirmed.agentEngine.tasks.every(task => task.status === "completed"), true);
+  assert.equal(confirmed.agentEngine.tasks[2].result.authorizedForAndroidExecution, false);
 });
 
-test("confirmation cannot be replayed", () => {
+test("confirmation cannot be replayed", async () => {
   const preview = createAgentPreview(valid(), 1_000);
   const args = { planId: preview.planId, planHash: preview.planHash, deviceId: valid().deviceId };
-  confirmAgentPreview(args, 2_000);
-  assert.throws(() => confirmAgentPreview(args, 2_001), error => error.statusCode === 409);
+  await confirmAgentPreview(args, 2_000);
+  await assert.rejects(() => confirmAgentPreview(args, 2_001), error => error.statusCode === 409);
 });
 
-test("expired preview cannot be confirmed", () => {
+test("expired preview cannot be confirmed", async () => {
   const preview = createAgentPreview(valid(), 1_000);
-  assert.throws(() => confirmAgentPreview({ planId: preview.planId, planHash: preview.planHash, deviceId: valid().deviceId }, 601_001), error => error.statusCode === 410);
+  await assert.rejects(() => confirmAgentPreview({ planId: preview.planId, planHash: preview.planHash, deviceId: valid().deviceId }, 601_001), error => error.statusCode === 410);
 });
 
 test("invalid or oversized preview payloads are rejected", () => {

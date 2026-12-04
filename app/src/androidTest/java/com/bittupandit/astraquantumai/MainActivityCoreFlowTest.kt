@@ -173,6 +173,7 @@ class MainActivityCoreFlowTest {
                 composeRule.onAllNodesWithText("Backend पुष्टि सफल", substring = true)
                     .fetchSemanticsNodes().isNotEmpty()
             }
+            composeRule.onNodeWithText("Agent Engine 3/3 validation tasks", substring = true).fetchSemanticsNode()
             composeRule.onNodeWithText("नोट की सामग्री सत्यापित हुई", substring = true).fetchSemanticsNode()
 
             composeRule.onNodeWithTag("main_navigation").performScrollToNode(hasTestTag("nav_Projects"))

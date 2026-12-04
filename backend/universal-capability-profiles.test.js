@@ -43,3 +43,45 @@ test("empty or unrelated prompts do not add universal profiles", () => {
   assert.deepEqual(selectUniversalCapabilityProfiles(" "), []);
   assert.equal(buildUniversalCapabilityInstructions("hello"), "");
 });
+
+
+test("recognizes research, patent, mathematics, finance and business capability areas", () => {
+  const prompt = "Prepare a research paper, preliminary patent prior-art search, calculus and differential equations, CSV data analysis, balance sheet cash flow, startup business plan and revenue model";
+  const profiles = selectUniversalCapabilityProfiles(prompt);
+  for (const id of ["scientific_research", "patent_and_feasibility", "mathematics_and_proof", "data_science_and_finance", "business_and_startup"]) {
+    assert.ok(profiles.includes(id), "missing profile: " + id);
+  }
+});
+
+test("recognizes security, chip design, embedded robotics and visual design", () => {
+  const prompt = "Perform API vulnerability assessment, design a RISC-V CPU with SystemVerilog FPGA, integrate embedded sensors for robot movement, and create a logo infographic and UI UX";
+  const profiles = selectUniversalCapabilityProfiles(prompt);
+  for (const id of ["security_engineering", "hardware_and_chip_design", "embedded_and_robotics", "creative_design_and_visuals"]) {
+    assert.ok(profiles.includes(id), "missing profile: " + id);
+  }
+});
+
+test("recognizes voice, video, latest web research and Hindi capability requests", () => {
+  const prompt = "नवीनतम जानकारी, सरकारी दस्तावेज, स्रोतों की तुलना, स्पीच टू टेक्स्ट, टेक्स्ट टू स्पीच, वीडियो विश्लेषण और उच्चारण समझाइए";
+  const profiles = selectUniversalCapabilityProfiles(prompt);
+  for (const id of ["web_and_deep_research", "voice_language_and_media", "learning_and_explanation"]) {
+    assert.ok(profiles.includes(id), "missing profile: " + id);
+  }
+});
+
+test("guidance states unavailable web, scientific and hardware validation limits", () => {
+  const guide = buildUniversalCapabilityInstructions("Deep research, scientific discovery and CPU hardware simulation");
+  assert.match(guide, /not proof of a scientific discovery/i);
+  assert.match(guide, /If no web provider is connected/i);
+  assert.match(guide, /silicon validation/i);
+  assert.match(guide, /DESIGNED, IMPLEMENTED, COMMITTED, BUILT, TESTED, DEPLOYED or INDEPENDENTLY VERIFIED/i);
+});
+
+
+test("covers general mathematics, Python calculations and Hindi speech/video wording", () => {
+  const prompt = "सामान्य गणित और Python से गणना, आवाज के माध्यम से बातचीत, बोलकर सवाल, कहानी और संवाद, वीडियो की सामग्री का विश्लेषण";
+  const profiles = selectUniversalCapabilityProfiles(prompt);
+  assert.ok(profiles.includes("mathematics_and_proof"));
+  assert.ok(profiles.includes("data_science_and_finance"));
+  assert.ok(profiles.includes("voice_language_and_media"));
+});
