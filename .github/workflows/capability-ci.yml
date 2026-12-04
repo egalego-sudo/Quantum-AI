@@ -1,0 +1,232 @@
+name: QUANTUM AI Capability CI
+
+on:
+  push:
+    branches: [feature/authenticated-agent-preview]
+    paths:
+      - "backend/**"
+      - ".github/workflows/capability-ci.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "app/**"
+      - "ApkPatchLibrary/**"
+      - "backend/**"
+      - "docs/**"
+      - "scripts/**"
+      - "*.gradle.kts"
+      - "settings.gradle.kts"
+      - ".github/workflows/capability-ci.yml"
+      - ".github/workflows/android-build.yml"
+      - ".github/workflows/knowledge-base-tests.yml"
+      - ".github/scripts/**"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: quantum-capability-ci-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  validate:
+    name: Unit tests and debug build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Install, audit and test backend
+        run: |
+          npm ci --ignore-scripts --prefix backend
+          npm audit --prefix backend --audit-level=high
+          node --check backend/server.js
+          npm test --prefix backend
+          node scripts/verify-build-inventory.mjs
+          node scripts/verify-android-navigation.mjs
+
+      - name: Live QUANTUM AI backend health smoke test
+        shell: bash
+        run: |
+          set -euo pipefail
+          response="$RUNNER_TEMP/quantum-backend-health.json"
+          curl --fail --silent --show-error \
+            --retry 8 --retry-all-errors --retry-delay 5 \
+            --connect-timeout 10 --max-time 30 \
+            "https://astraquantum-ai.onrender.com/health" \
+            --output "$response"
+          node -e 'const fs=require("node:fs"); const data=JSON.parse(fs.readFileSync(process.argv[1],"utf8")); if(data.ok!==true || data.service!=="QUANTUM AI backend") process.exit(1); process.stdout.write("Backend health endpoint returned the expected service identity.\n");' "$response"
+
+      - name: Host native patch parser smoke tests
+        shell: bash
+        run: |
+          cc -std=c11 -D_POSIX_C_SOURCE=200809L \
+            -I ApkPatchLibrary/src/main/cpp \
+            ApkPatchLibrary/src/test/cpp/bspatch_smoke_test.c \
+            ApkPatchLibrary/src/main/cpp/bspatch.c \
+            ApkPatchLibrary/src/main/cpp/bzip2/bzlib.c \
+            ApkPatchLibrary/src/main/cpp/bzip2/compress.c \
+            ApkPatchLibrary/src/main/cpp/bzip2/decompress.c \
+            ApkPatchLibrary/src/main/cpp/bzip2/crctable.c \
+            ApkPatchLibrary/src/main/cpp/bzip2/randtable.c \
+            ApkPatchLibrary/src/main/cpp/bzip2/blocksort.c \
+            ApkPatchLibrary/src/main/cpp/bzip2/huffman.c \
+            -o "$RUNNER_TEMP/bspatch-smoke-tests"
+          "$RUNNER_TEMP/bspatch-smoke-tests"
+
+      - name: Install Android NDK and CMake
+        shell: bash
+        run: |
+          SDK_ROOT="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          SDKMANAGER="$(find "$SDK_ROOT/cmdline-tools" -maxdepth 3 -type f -name sdkmanager | sort -V | tail -n 1)"
+          test -n "$SDKMANAGER"
+          yes | "$SDKMANAGER" --licenses || true
+          "$SDKMANAGER" --install "ndk;29.0.14206865" "cmake;3.31.6"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+
+      - name: Android unit tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          for attempt in 1 2 3; do
+            if gradle --no-daemon --refresh-dependencies testDebugUnitTest; then
+              exit 0
+            fi
+            if [ "$attempt" -lt 3 ]; then
+              echo "Gradle dependency resolution/build failed; retrying in 30 seconds (attempt $attempt/3)."
+              sleep 30
+            fi
+          done
+          echo "Android unit tests failed after 3 attempts."
+          exit 1
+
+      - name: Android lint
+        run: gradle --no-daemon lintDebug
+
+      - name: Build debug APK
+        run: gradle --no-daemon assembleDebug
+
+      - name: Generate APK SHA-256 checksum
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK_DIR="app/build/outputs/apk/debug"
+          mapfile -t APK_FILES < <(find "$APK_DIR" -maxdepth 1 -type f -name '*.apk' -print)
+          if [ "${#APK_FILES[@]}" -ne 1 ]; then
+            echo "Expected exactly one debug APK; found ${#APK_FILES[@]}." >&2
+            exit 1
+          fi
+          sha256sum "${APK_FILES[0]}" > "${APK_FILES[0]}.sha256"
+          cat "${APK_FILES[0]}.sha256"
+
+      - name: Upload validated debug APK and SHA-256 checksum
+        uses: actions/upload-artifact@v4
+        with:
+          name: QUANTUM-AI-PR-debug-apk
+          path: |
+            app/build/outputs/apk/debug/*.apk
+            app/build/outputs/apk/debug/*.apk.sha256
+          if-no-files-found: error
+          retention-days: 14
+
+  android-emulator:
+    name: Android emulator instrumentation tests
+    needs: validate
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js for authenticated Agent backend
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Start real authenticated Agent backend for emulator E2E
+        shell: bash
+        run: |
+          set -euo pipefail
+          npm ci --ignore-scripts --prefix backend
+          echo "AGENT_E2E_TOKEN=quantum-ci-agent-e2e-token-2026-only" >> "$GITHUB_ENV"
+          APP_ACCESS_TOKEN="quantum-ci-agent-e2e-token-2026-only" PORT=8080 nohup node backend/server.js > "$RUNNER_TEMP/agent-e2e-backend.log" 2>&1 &
+          for attempt in $(seq 1 40); do
+            if curl --fail --silent http://127.0.0.1:8080/health >/dev/null; then
+              echo "Authenticated Agent backend is healthy on the CI host."
+              exit 0
+            fi
+            sleep 1
+          done
+          cat "$RUNNER_TEMP/agent-e2e-backend.log"
+          echo "Agent E2E backend did not become healthy." >&2
+          exit 1
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+
+      - name: Enable KVM for Android emulator
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ ! -e /dev/kvm ]; then
+            echo "This runner does not expose /dev/kvm; hardware-accelerated emulator boot is unavailable." >&2
+            exit 1
+          fi
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          ls -l /dev/kvm
+
+      - name: Run Android emulator core-flow and memory persistence tests
+        timeout-minutes: 30
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_2
+          emulator-boot-timeout: 600
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -memory 3072 -cores 2
+          disable-animations: true
+          ndk: 29.0.14206865
+          cmake: 3.31.6
+          script: bash .github/scripts/run-emulator-tests.sh
+
+      - name: Upload emulator crash diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: QUANTUM-AI-PR-emulator-diagnostics
+          path: |
+            ${{ runner.temp }}/quantum-emulator-logcat.txt
+            ${{ runner.temp }}/quantum-emulator-processes.txt
+          if-no-files-found: warn
+          retention-days: 14
