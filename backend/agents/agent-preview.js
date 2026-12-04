@@ -1,5 +1,6 @@
 import { createHash, randomUUID, timingSafeEqual } from "node:crypto";
 import { AgentController, AutonomousExecutionLoop } from "./agent-engine.js";
+import { formatStructuredAgentPlan, validateStructuredAgentPlan } from "./agent-plan-schema.js";
 
 const PLAN_TTL_MS = 10 * 60 * 1000;
 const MAX_ACTIVE_PLANS = 500;
@@ -98,9 +99,14 @@ function prune(now = Date.now()) {
  * Creates a data-only preview. Device actions are described, not run, until
  * authenticated confirmation returns the immutable allowlisted descriptor.
  */
-export function createAgentPreview({ request, planText, deviceId }, now = Date.now()) {
+export function createAgentPreview({ request, planText, structuredPlan, deviceId }, now = Date.now()) {
   const safeRequest = text(request, 500, "request");
-  const safePlanText = text(planText, 12_000, "planText");
+  const validatedStructuredPlan = structuredPlan == null ? null : validateStructuredAgentPlan(structuredPlan);
+  const safePlanText = validatedStructuredPlan
+    ? (typeof planText === "string" && planText.trim()
+      ? text(planText, 12_000, "planText")
+      : text(formatStructuredAgentPlan(validatedStructuredPlan), 12_000, "structuredPlan"))
+    : text(planText, 12_000, "planText");
   const owner = text(deviceId, 80, "deviceId");
   if (!/^[a-zA-Z0-9_-]{16,80}$/.test(owner)) fail("deviceId format is invalid.");
   prune(now);
@@ -110,11 +116,11 @@ export function createAgentPreview({ request, planText, deviceId }, now = Date.n
     { id: "plan-check", agent: "plan_auditor", description: "Check the generated plan as untrusted display data.", dependsOn: ["request-check"], input: { planText: safePlanText } },
     { id: "action-policy", agent: "action_guard", description: "Validate the fixed allow-listed action descriptor.", dependsOn: ["plan-check"], input: { action } }
   ]);
-  const canonical = JSON.stringify({ request: safeRequest, action, tasks: normalizedTasks.map(({ id, agent, description, dependsOn, input }) => ({ id, agent, description, dependsOn, input })) });
+  const canonical = JSON.stringify({ request: safeRequest, action, structuredPlan: validatedStructuredPlan, tasks: normalizedTasks.map(({ id, agent, description, dependsOn, input }) => ({ id, agent, description, dependsOn, input })) });
   const planHash = hash(canonical);
   const planId = randomUUID();
   const expiresAt = now + PLAN_TTL_MS;
-  plans.set(planId, { planId, planHash, owner, request: safeRequest, planText: safePlanText, action, tasks: normalizedTasks, expiresAt, status: "preview" });
+  plans.set(planId, { planId, planHash, owner, request: safeRequest, planText: safePlanText, structuredPlan: validatedStructuredPlan, action, tasks: normalizedTasks, expiresAt, status: "preview" });
   record("preview_created");
   return {
     planId,
@@ -122,6 +128,7 @@ export function createAgentPreview({ request, planText, deviceId }, now = Date.n
     status: "preview",
     request: safeRequest,
     planText: safePlanText,
+    ...(validatedStructuredPlan ? { structuredPlan: validatedStructuredPlan } : {}),
     action,
     tasks: normalizedTasks.map(({ id, agent, description, dependsOn }) => ({ id, agent, description, dependsOn })),
     expiresAt: new Date(expiresAt).toISOString(),
