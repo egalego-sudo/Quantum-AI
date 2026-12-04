@@ -44,7 +44,7 @@ After the user explicitly confirms the exact preview hash from the same device, 
 
 The backend returns the Agent Engine task summary. Android requires a fully completed engine summary before it runs the separately allow-listed local action. Backend engine tasks have no external side effects, no shell, no arbitrary network access, and no model-controlled tool invocation. The backend confirmation still reports `executionStarted: false`; Android remains responsible for the device action after validating the response.
 
-## Remaining limitations / NOT VERIFIED
+## Versioned structured-plan validation (stage 1)\n\n`agent-plan-schema.js` validates optional schema-version-1 plans before a preview is created. It accepts only a bounded goal and up to eight data-only tasks (`id`, `title`, `description`, `dependsOn`, `expectedOutput`), rejects unknown fields, duplicate IDs, missing dependencies, cycles, control characters and oversized JSON, and normalizes the result. There are deliberately no tool, command, URL, file, permission or execution fields. The validated plan is included in the preview hash. Existing Android clients that send only `planText` remain compatible. This is schema validation only: it does not connect Groq structured output or execute plan tasks.\n\n## Remaining limitations / NOT VERIFIED
 
 - This is bounded orchestration and policy validation, not a general model-generated multi-agent task graph.
 - The planner is not yet connected to Groq structured output. The current Android client supplies a generated plan as display text; it is never parsed into executable tool calls.
