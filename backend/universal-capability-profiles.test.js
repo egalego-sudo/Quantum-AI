@@ -76,3 +76,12 @@ test("guidance states unavailable web, scientific and hardware validation limits
   assert.match(guide, /silicon validation/i);
   assert.match(guide, /DESIGNED, IMPLEMENTED, COMMITTED, BUILT, TESTED, DEPLOYED or INDEPENDENTLY VERIFIED/i);
 });
+
+
+test("covers general mathematics, Python calculations and Hindi speech/video wording", () => {
+  const prompt = "सामान्य गणित और Python से गणना, आवाज के माध्यम से बातचीत, बोलकर सवाल, कहानी और संवाद, वीडियो की सामग्री का विश्लेषण";
+  const profiles = selectUniversalCapabilityProfiles(prompt);
+  assert.ok(profiles.includes("mathematics_and_proof"));
+  assert.ok(profiles.includes("data_science_and_finance"));
+  assert.ok(profiles.includes("voice_language_and_media"));
+});
