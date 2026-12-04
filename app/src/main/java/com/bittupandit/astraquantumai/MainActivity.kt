@@ -1667,7 +1667,7 @@ internal fun postAgentJson(baseUrl: String, path: String, payload: JSONObject): 
     val connection = (URL(clean + path).openConnection() as HttpURLConnection).apply {
         requestMethod = "POST"
         connectTimeout = 12000
-        readTimeout = 20000
+        readTimeout = if (path == "/v1/agent/generate-plan") 40000 else 20000
         doOutput = true
         setRequestProperty("Content-Type", "application/json; charset=utf-8")
         setRequestProperty("Authorization", "Bearer " + token)
