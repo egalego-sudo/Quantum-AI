@@ -25,6 +25,7 @@ const APP_PROFILES = [
   { id: "database", pattern: /\bdatabase\b|\bschema\b|\bmigration\b|\bdata model\b|डेटाबेस/i, guide: "DATABASE WORKFLOW: model entities and constraints; define indexes and query patterns; use transactions and migration safety; plan backup/restore and retention; test integrity, concurrency and rollback." }
 ];
 const LEARNING_PATTERN = /\b(beginner|from scratch|step.?by.?step|learning path|learn .*from|curriculum|syllabus|expert level|advanced level|beginner to expert|beginner to advanced)\b|शुरुआती से विशेषज्ञ|शुरुआत से विशेषज्ञ|बुनियादी से उन्नत|शुरुआत से सीख|क्रमबद्ध अध्ययन|पाठ्यक्रम|सीखने का मार्ग/i;
+const EVIDENCE_PATTERN = /\\b(evidence.?based|research|literature review|systematic review|meta.?analysis|peer.?reviewed|citation|sources?|references?|fact.?check|verify|study|scientific evidence)\\b|साक्ष्य.?आधारित|प्रमाण.?आधारित|शोध|अनुसंधान|साहित्य समीक्षा|व्यवस्थित समीक्षा|मेटा.?विश्लेषण|संदर्भ|स्रोत|तथ्य.?जाँच|अध्ययन|प्रमाणों? के आधार पर/i;
 
 export function selectCapabilityProfiles(prompt) {
   const value = String(prompt || "").trim();
@@ -32,6 +33,7 @@ export function selectCapabilityProfiles(prompt) {
   const selected = LANGUAGE_PROFILES.filter(profile => profile.pattern.test(value)).map(profile => profile.id);
   selected.push(...APP_PROFILES.filter(profile => profile.pattern.test(value)).map(profile => profile.id));
   if (LEARNING_PATTERN.test(value)) selected.push("progressive_learning");
+  if (EVIDENCE_PATTERN.test(value)) selected.push("evidence_based_study");
   return [...new Set(selected)];
 }
 
@@ -42,6 +44,9 @@ export function buildCapabilityInstructions(prompt) {
   const guides = selected.map(profile => profile.guide);
   if (LEARNING_PATTERN.test(value)) {
     guides.push("PROGRESSIVE LEARNING PATH: assess prerequisites and target; organize material into foundations, core concepts, applied intermediate work and advanced/expert topics; state measurable outcomes and prerequisites per stage; teach with worked examples, exercises, feedback and cumulative projects; include misconception checks and mastery criteria; adapt pace to demonstrated understanding; never claim mastery without assessment.");
+  }
+  if (EVIDENCE_PATTERN.test(value)) {
+    guides.push("EVIDENCE-BASED STUDY: convert the topic into answerable questions; prioritize relevant primary evidence (official records, original datasets, standards, statutes or original studies) and high-quality systematic reviews/meta-analyses where appropriate; assess source authority, provenance, publication date, methods, sample size, controls, conflicts of interest and stated limitations; corroborate material claims with independent sources; distinguish established consensus, contested findings, interpretation, hypothesis and speculation; attach a citation to each material factual claim only when the source was actually retrieved or supplied; never invent citations or bibliographic details; explicitly label claims with insufficient evidence UNVERIFIED and state what evidence would resolve them.");
   }
   if (!guides.length) return "";
   return ["[CAPABILITY-SPECIFIC EXECUTION CHECKLIST — task framing, not a capability guarantee]", ...guides,
