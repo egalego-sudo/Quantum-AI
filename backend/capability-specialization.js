@@ -25,7 +25,7 @@ const APP_PROFILES = [
   { id: "database", pattern: /\bdatabase\b|\bschema\b|\bmigration\b|\bdata model\b|डेटाबेस/i, guide: "DATABASE WORKFLOW: model entities and constraints; define indexes and query patterns; use transactions and migration safety; plan backup/restore and retention; test integrity, concurrency and rollback." }
 ];
 const LEARNING_PATTERN = /\b(beginner|from scratch|step.?by.?step|learning path|learn .*from|curriculum|syllabus|expert level|advanced level|beginner to expert|beginner to advanced)\b|शुरुआती से विशेषज्ञ|शुरुआत से विशेषज्ञ|बुनियादी से उन्नत|शुरुआत से सीख|क्रमबद्ध अध्ययन|पाठ्यक्रम|सीखने का मार्ग/i;
-const EVIDENCE_PATTERN = /\\b(evidence.?based|research|literature review|systematic review|meta.?analysis|peer.?reviewed|citation|sources?|references?|fact.?check|verify|study|scientific evidence)\\b|साक्ष्य.?आधारित|प्रमाण.?आधारित|शोध|अनुसंधान|साहित्य समीक्षा|व्यवस्थित समीक्षा|मेटा.?विश्लेषण|संदर्भ|स्रोत|तथ्य.?जाँच|अध्ययन|प्रमाणों? के आधार पर/i;
+const EVIDENCE_PATTERN = /\b(evidence.?based|research|literature review|systematic review|meta.?analysis|peer.?reviewed|citation|sources?|references?|fact.?check|verify|study|scientific evidence)\b|साक्ष्य.?आधारित|प्रमाण.?आधारित|शोध|अनुसंधान|साहित्य समीक्षा|व्यवस्थित समीक्षा|मेटा.?विश्लेषण|संदर्भ|स्रोत|तथ्य.?जाँच|अध्ययन|प्रमाणों? के आधार पर/i;
 
 export function selectCapabilityProfiles(prompt) {
   const value = String(prompt || "").trim();
