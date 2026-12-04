@@ -1,10 +1,32 @@
 import { createHash, randomUUID, timingSafeEqual } from "node:crypto";
-import { TaskPlanningEngine } from "./agent-engine.js";
+import { AgentController, AutonomousExecutionLoop } from "./agent-engine.js";
 
 const PLAN_TTL_MS = 10 * 60 * 1000;
 const MAX_ACTIVE_PLANS = 500;
 const plans = new Map();
 const audit = [];
+
+// Deterministic, side-effect-free validation agents. Model text is untrusted
+// display data and is never interpreted as a tool invocation.
+const agentController = new AgentController({
+  executor: new AutonomousExecutionLoop({ maxSteps: 6, maxTaskTimeoutMs: 1_500 })
+});
+agentController.registerAgent("request_guard", async ({ task }) => {
+  const request = task.input?.request;
+  if (typeof request !== "string" || !request.trim() || request.length > 500) throw new TypeError("Agent request validation failed.");
+  return { requestLength: request.length, valid: true };
+}, { description: "Validates bounded user request data." });
+agentController.registerAgent("plan_auditor", async ({ task }) => {
+  const planText = task.input?.planText;
+  if (typeof planText !== "string" || !planText.trim() || planText.length > 12_000) throw new TypeError("Agent plan validation failed.");
+  return { planCharacters: planText.length, treatedAsUntrustedData: true };
+}, { description: "Checks plan bounds without interpreting instructions as tools." });
+agentController.registerAgent("action_guard", async ({ task }) => {
+  const action = task.input?.action;
+  const allowed = new Set(["manual_review", "open_url", "dial_number", "compose_email", "save_note"]);
+  if (!action || !allowed.has(action.type) || typeof action.value !== "string") throw new TypeError("Agent action policy rejected the preview.");
+  return { actionType: action.type, requiresSystemConfirmation: action.requiresSystemConfirmation === true, authorizedForAndroidExecution: false };
+}, { description: "Checks the fixed action allow-list; never executes device actions." });
 
 function fail(message, statusCode = 400) {
   const error = new Error(message);
@@ -82,13 +104,12 @@ export function createAgentPreview({ request, planText, deviceId }, now = Date.n
   const owner = text(deviceId, 80, "deviceId");
   if (!/^[a-zA-Z0-9_-]{16,80}$/.test(owner)) fail("deviceId format is invalid.");
   prune(now);
-  const normalizedTasks = new TaskPlanningEngine({ maxTasks: 1 }).plan([{
-    id: "human-review",
-    agent: "human-review",
-    description: safeRequest,
-    input: { planText: safePlanText }
-  }]);
   const action = resolveAllowedAction(safeRequest);
+  const normalizedTasks = agentController.planner.plan([
+    { id: "request-check", agent: "request_guard", description: "Validate the bounded user request.", input: { request: safeRequest } },
+    { id: "plan-check", agent: "plan_auditor", description: "Check the generated plan as untrusted display data.", dependsOn: ["request-check"], input: { planText: safePlanText } },
+    { id: "action-policy", agent: "action_guard", description: "Validate the fixed allow-listed action descriptor.", dependsOn: ["plan-check"], input: { action } }
+  ]);
   const canonical = JSON.stringify({ request: safeRequest, action, tasks: normalizedTasks.map(({ id, agent, description, dependsOn, input }) => ({ id, agent, description, dependsOn, input })) });
   const planHash = hash(canonical);
   const planId = randomUUID();
@@ -109,7 +130,7 @@ export function createAgentPreview({ request, planText, deviceId }, now = Date.n
   };
 }
 
-export function confirmAgentPreview({ planId, planHash, deviceId }, now = Date.now()) {
+export async function confirmAgentPreview({ planId, planHash, deviceId }, now = Date.now()) {
   const id = text(planId, 80, "planId");
   const suppliedHash = text(planHash, 128, "planHash");
   const owner = text(deviceId, 80, "deviceId");
@@ -123,10 +144,27 @@ export function confirmAgentPreview({ planId, planHash, deviceId }, now = Date.n
   }
   if (!safeEqual(plan.owner, owner)) fail("Preview belongs to another device.", 403);
   if (!safeEqual(plan.planHash, suppliedHash)) fail("Preview hash does not match.", 409);
-  if (plan.status !== "preview") fail("Preview has already been confirmed.", 409);
+  if (plan.status !== "preview") fail("Preview is already being confirmed or has been confirmed.", 409);
+  // Lock the one-time preview before awaiting the engine to prevent replay.
+  plan.status = "confirming";
+  let engineResult;
+  try {
+    engineResult = await agentController.run(plan.tasks, { maxRetriesPerTask: 0 });
+    if (engineResult.summary.completed !== plan.tasks.length || engineResult.summary.failed !== 0 ||
+        engineResult.summary.blocked !== 0 || engineResult.summary.cancelled !== 0) {
+      throw new Error("Agent Engine validation workflow did not complete.");
+    }
+  } catch {
+    plan.status = "preview";
+    record("engine_validation_failed");
+    const failure = new Error("Agent Engine validation failed; no Android action was authorized.");
+    failure.statusCode = 503;
+    throw failure;
+  }
   plan.status = "confirmed";
   plan.confirmedAt = now;
   record("preview_confirmed");
+  record("agent_engine_validation_completed");
   return {
     planId: plan.planId,
     planHash: plan.planHash,
@@ -135,7 +173,12 @@ export function confirmAgentPreview({ planId, planHash, deviceId }, now = Date.n
     confirmedAt: new Date(now).toISOString(),
     executionStarted: false,
     actionAuthorized: true,
-    message: "User confirmation recorded. Android may now execute only the returned allowlisted action."
+    agentEngine: {
+      status: "completed",
+      summary: engineResult.summary,
+      tasks: engineResult.tasks.map(task => ({ id: task.id, agent: task.agent, status: task.status, result: task.result }))
+    },
+    message: "User confirmation recorded. The backend Agent Engine completed bounded validation; Android may now execute only the returned allowlisted action."
   };
 }
 
