@@ -1122,30 +1122,33 @@ private fun AstraApp(
                         actionPlan = "QUANTUM AI सुरक्षित कार्य-योजना बना रहा है…"
                         val request = actionRequest.trim()
                         activity.lifecycleScope.launch {
-                            val generated = if (BuildConfig.DEBUG && !AgentE2ETestConfig.planText.isNullOrBlank()) {
+                            val debugPlanText = if (BuildConfig.DEBUG && !AgentE2ETestConfig.planText.isNullOrBlank()) {
                                 AgentE2ETestConfig.planText.orEmpty()
-                            } else withContext(Dispatchers.IO) {
-                                askBackend(
-                                    backend,
-                                    "इस काम के लिए हिंदी में स्पष्ट, क्रमबद्ध और व्यावहारिक कार्य-योजना बनाइए: " + request +
-                                        "\n\nआउटपुट में लक्ष्य, आवश्यक सामग्री/पूर्वशर्तें, क्रमांकित चरण, प्रत्येक चरण का अपेक्षित परिणाम, जोखिम/सुरक्षा जाँच, और अंतिम सत्यापन शामिल करें।" +
-                                        " किसी बाहरी ऐप में कार्रवाई करने, संदेश भेजने, भुगतान करने, फ़ाइल मिटाने या सेटिंग बदलने का दावा न करें। केवल योजना दें; उपयोगकर्ता स्वयं समीक्षा करेगा।"
-                                )
+                            } else null
+                            val generatedPlanResult = if (debugPlanText != null) null else runCatching {
+                                withContext(Dispatchers.IO) {
+                                    postAgentJson(agentBackendUrl(backend), "/v1/agent/generate-plan",
+                                        JSONObject().put("request", request))
+                                }
                             }
-                            val generationFailed = generated.isBlank() ||
-                                generated.startsWith("QUANTUM AI सर्वर") ||
-                                generated.startsWith("Groq सेवा") ||
-                                generated.startsWith("Private API") ||
-                                generated.startsWith("सुरक्षा के लिए") ||
-                                generated.startsWith("सर्वर से उत्तर मिला, लेकिन टेक्स्ट नहीं मिला")
+                            val generatedPlan = generatedPlanResult?.getOrNull()
+                            val generated = debugPlanText ?: generatedPlan?.optString("planText").orEmpty()
+                            val generationFailed = generated.isBlank() || generatedPlanResult?.isFailure == true
                             if (generationFailed) {
-                                actionPlan = generated
+                                actionPlan = generatedPlanResult?.exceptionOrNull()?.message
+                                    ?: "Backend से structured योजना नहीं मिली।"
                                 agentPreviewStatus = "Backend से योजना नहीं मिली; पुष्टि उपलब्ध नहीं है।"
                             } else {
                                 runCatching {
                                     withContext(Dispatchers.IO) {
-                                        postAgentJson(agentBackendUrl(backend), "/v1/agent/plan",
-                                            JSONObject().put("request", request).put("planText", generated).put("deviceId", agentDeviceId))
+                                        val previewPayload = JSONObject()
+                                            .put("request", request)
+                                            .put("planText", generated)
+                                            .put("deviceId", agentDeviceId)
+                                        generatedPlan?.optJSONObject("structuredPlan")?.let {
+                                            previewPayload.put("structuredPlan", it)
+                                        }
+                                        postAgentJson(agentBackendUrl(backend), "/v1/agent/plan", previewPayload)
                                     }
                                 }.onSuccess { preview ->
                                     agentPlanId = preview.getString("planId")
@@ -1653,7 +1656,7 @@ internal fun executeConfirmedAgentAction(context: Context, action: JSONObject?):
 }
 
 internal fun postAgentJson(baseUrl: String, path: String, payload: JSONObject): JSONObject {
-    require(path == "/v1/agent/plan" || path == "/v1/agent/confirm") { "Unsupported Agent endpoint." }
+    require(path == "/v1/agent/generate-plan" || path == "/v1/agent/plan" || path == "/v1/agent/confirm") { "Unsupported Agent endpoint." }
     val clean = baseUrl.trim().trimEnd('/')
     val isDebugLoopback = BuildConfig.DEBUG &&
         AgentE2ETestConfig.backendUrl?.trim()?.trimEnd('/') == clean &&
