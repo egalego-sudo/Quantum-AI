@@ -1,6 +1,7 @@
 import http from "node:http";
 import { readJsonBody } from "./read-json-body.js";
 import { createAgentPreview, confirmAgentPreview } from "./agents/agent-preview.js";
+import { buildStructuredAgentPlan } from "./agents/agent-plan-generator.js";
 import { timingSafeEqual } from "node:crypto";
 import { clientAddress } from "./client-address.js";
 import { searchKnowledge, validateKnowledgeCitations } from "./knowledge.js";
@@ -747,7 +748,7 @@ const server = http.createServer(async (req, res) => {
   }
   const isQuantumRoute = pathname === "/v1/quantum/backends" ||
     pathname === "/v1/quantum/demo" || pathname.startsWith("/v1/quantum/jobs/");
-  const isAgentRoute = pathname === "/v1/agent/plan" || pathname === "/v1/agent/confirm";
+  const isAgentRoute = ["/v1/agent/plan", "/v1/agent/confirm", "/v1/agent/generate-plan"].includes(pathname);
   if (!isQuantumRoute && !isAgentRoute && !(req.method === "POST" && ["/v1/generate", "/v1/analyze", "/v1/research"].includes(pathname))) {
     return send(res, 404, { error: "Not found" }, requestOrigin);
   }
@@ -774,6 +775,9 @@ const server = http.createServer(async (req, res) => {
       return send(res, 200, await quantumJob(jobId), requestOrigin);
     }
     const input = await readJsonBody(req, { maxBytes: isAgentRoute ? 32 * 1024 : 12 * 1024 * 1024 });
+    if (pathname === "/v1/agent/generate-plan") {
+      return send(res, 200, await buildStructuredAgentPlan({ request: input.request, apiKey: API_KEY, model: MODEL }), requestOrigin);
+    }
     if (pathname === "/v1/agent/plan") {
       return send(res, 201, createAgentPreview(input), requestOrigin);
     }
