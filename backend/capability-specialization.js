@@ -2,6 +2,7 @@
  * Capability-specific engineering and progressive-learning checklists.
  * These are task-framing aids, not guarantees of model competence.
  */
+import { buildUniversalCapabilityInstructions, selectUniversalCapabilityProfiles } from "./universal-capability-profiles.js";
 const LANGUAGE_PROFILES = [
   { id: "python", pattern: /\bpython\b/i, guide: "PYTHON: target the stated Python version; use type hints where useful, pathlib/context managers, explicit exceptions, deterministic tests, dependency pinning and safe subprocess/file handling." },
   { id: "javascript_typescript", pattern: /\bjavascript\b|\btypescript\b|\bnode(?:\.js)?\b|\breact\b|\bnext\.js\b/i, guide: "JAVASCRIPT/TYPESCRIPT: state runtime and module system; prefer TypeScript strictness when requested; validate untrusted input; handle async failures and cancellation; avoid unsafe HTML/eval; test browser and server behavior separately." },
@@ -34,6 +35,7 @@ export function selectCapabilityProfiles(prompt) {
   selected.push(...APP_PROFILES.filter(profile => profile.pattern.test(value)).map(profile => profile.id));
   if (LEARNING_PATTERN.test(value)) selected.push("progressive_learning");
   if (EVIDENCE_PATTERN.test(value)) selected.push("evidence_based_study");
+  selected.push(...selectUniversalCapabilityProfiles(value));
   return [...new Set(selected)];
 }
 
@@ -48,6 +50,8 @@ export function buildCapabilityInstructions(prompt) {
   if (EVIDENCE_PATTERN.test(value)) {
     guides.push("EVIDENCE-BASED STUDY: convert the topic into answerable questions; prioritize relevant primary evidence (official records, original datasets, standards, statutes or original studies) and high-quality systematic reviews/meta-analyses where appropriate; assess source authority, provenance, publication date, methods, sample size, controls, conflicts of interest and stated limitations; corroborate material claims with independent sources; distinguish established consensus, contested findings, interpretation, hypothesis and speculation; attach a citation to each material factual claim only when the source was actually retrieved or supplied; never invent citations or bibliographic details; explicitly label claims with insufficient evidence UNVERIFIED and state what evidence would resolve them.");
   }
+  const universalGuidance = buildUniversalCapabilityInstructions(value);
+  if (universalGuidance) guides.push(universalGuidance);
   if (!guides.length) return "";
   return ["[CAPABILITY-SPECIFIC EXECUTION CHECKLIST — task framing, not a capability guarantee]", ...guides,
     "IMPLEMENTATION EVIDENCE GATE: distinguish code drafted, code committed, build executed, tests executed and results independently verified. Name exact versions/environment. If a tool, compiler, hardware device, account or source is unavailable, state the limitation; do not imply it was used."
