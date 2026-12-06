@@ -50,6 +50,7 @@ class PrepareParquetTests(unittest.TestCase):
             self.assertTrue(all(item["usage"] == "not_permitted" for item in manifest["datasets"]))
             self.assertTrue(all(item["review_status"] == "pending" for item in manifest["datasets"]))
             self.assertEqual(report["approval_status"].split(":")[0], "NOT APPROVED")
+            self.assertEqual(report["unique_documents"], 80)
 
     def test_split_is_deterministic_across_batch_sizes(self):
         with tempfile.TemporaryDirectory() as first, tempfile.TemporaryDirectory() as second:
