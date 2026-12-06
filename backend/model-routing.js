@@ -31,7 +31,7 @@ export function createGroqModelRouter({
 
   function route({ taskType = "chat", modality = "text" } = {}) {
     if (!TASK_TYPES.has(taskType)) throw new TypeError("taskType must be chat, reasoning, coding, or research.");
-    if (modality !== "text" && modality !== "image") throw new TypeError("Only text and image model routes are currently supported.");
+    if (modality !== "text" && modality !== "image") throw new TypeError("modality must be text or image; video and audio routes are not implemented.");
     if (modality === "image") {
       if (!vision) {
         const error = new Error("An image-capable model route is not configured.");
