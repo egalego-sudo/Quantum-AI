@@ -1563,7 +1563,7 @@ private fun AccountScreen(
     }
 
     SimplePage("QUANTUM AI ACCOUNT & CLOUD DATABASE", "Supabase Auth और PostgreSQL user profile. पासवर्ड QUANTUM AI में संग्रहित नहीं होता; email verification और recovery Supabase Auth संभालता है।") {
-        if (accessToken.isBlank()) {
+        if (accessToken.count { it == '.' } != 2) {
             OutlinedTextField(email, { email = it }, Modifier.fillMaxWidth(), label = { Text("Email") }, singleLine = true)
             OutlinedTextField(displayName, { displayName = it }, Modifier.fillMaxWidth(), label = { Text("Display name") }, singleLine = true)
             OutlinedTextField(password, { password = it }, Modifier.fillMaxWidth(), label = { Text("Password · कम-से-कम 12 अक्षर") }, singleLine = true, visualTransformation = PasswordVisualTransformation())
