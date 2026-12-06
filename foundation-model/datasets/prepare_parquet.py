@@ -46,8 +46,9 @@ def prepare_parquet(
 ) -> dict:
     """Read Parquet in bounded Arrow batches and hash-assign stable data splits.
 
-    Exact duplicate documents are removed. The split assignment is deterministic
-    per document and seed, so it does not require holding the full corpus in RAM.
+    Exact duplicate hashes are stored in a temporary disk-backed SQLite index
+    with an 8 MiB page cache, rather than a Python in-memory set. The split
+    assignment is deterministic per document and seed.
     The generated manifest is always pending/not_permitted; human review is required.
     """
     if not 0.01 <= validation_fraction <= 0.5:
