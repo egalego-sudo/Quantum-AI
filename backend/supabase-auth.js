@@ -201,6 +201,7 @@ export function createSupabaseAuth({
         "&select=id,email,display_name,role,created_at,updated_at", {
           method: "PATCH",
           body: { role, updated_at: new Date().toISOString() },
+          prefer: "return=representation",
           service: true
         });
       if (!Array.isArray(rows) || !rows[0]) {
