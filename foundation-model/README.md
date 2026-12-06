@@ -190,3 +190,13 @@ python foundation-model/quantize.py \
   --checkpoint ./quantum-small.pt \
   --output ./quantum-small-int8.ts
 ```
+
+## Preference alignment objectives (DPO/PPO)
+
+`alignment.py` implements numerically checked DPO loss and PPO clipped
+policy/value objectives, with unit tests for gradients, finite outputs and
+invalid inputs. These are reusable objective primitives—not an end-to-end
+RLHF pipeline. The repository does not yet contain an independently trained
+reward model, trusted human preference labels, rollout collection, PPO
+optimizer orchestration, or safety evaluation. Do not describe the model as
+RLHF-trained until those stages have been run and independently evaluated.
