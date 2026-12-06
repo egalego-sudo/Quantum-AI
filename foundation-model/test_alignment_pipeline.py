@@ -27,6 +27,13 @@ def write_approved(path: Path, manifest: Path, dataset_id: str):
             "languages": ["en"], "sha256": hashlib.sha256(path.read_bytes()).hexdigest(),
             "usage": "train", "split": "train", "attribution": "Synthetic test fixture",
             "review_status": "approved"
+                    "source_revision": "0123456789abcdef0123456789abcdef01234567",
+                    "source_files": ["synthetic-test-fixture.txt"],
+                    "reviewed_by": "automated-test-fixture",
+                    "reviewed_at": "2026-12-06",
+                    "review_evidence": "synthetic fixture; no external corpus rights implied",
+                    "privacy_review": True,
+                    "commercial_use_approved": True,
         }]
     }), encoding="utf-8")
 
