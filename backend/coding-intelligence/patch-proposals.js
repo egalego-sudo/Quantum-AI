@@ -1,0 +1,97 @@
+import { createHash, randomUUID } from "node:crypto";
+import path from "node:path";
+import { extname, posix } from "node:path";
+
+const MAX_PATCH_BYTES = 64 * 1024;
+const MAX_FILES = 24;
+const ALLOWED_EXTENSIONS = new Set([".kt", ".java", ".py", ".js", ".mjs", ".ts", ".tsx", ".jsx", ".gradle", ".kts", ".yml", ".yaml"]);
+const MAX_SUMMARY_CHARS = 1000;
+const HASH = /^[a-f0-9]{40,64}$/i;
+
+function fail(message) {
+  const error = new TypeError(message);
+  error.statusCode = 400;
+  throw error;
+}
+
+function safePath(value) {
+  if (typeof value !== "string" || !value || value.length > 300 || value.includes("\\") || value.includes("\0")) fail("Patch path is invalid.");
+  const normalized = posix.normalize(value);
+  if (posix.isAbsolute(value) || normalized === ".." || normalized.startsWith("../") || normalized !== value || value.split("/").some(part => !part || part === "." || part === "..")) fail("Patch path must be a normalized repository-relative path.");
+  if (value.split("/").some(part => part.startsWith(".")) || /(^|\/)(?:node_modules|build|dist|target|\.git)(?:\/|$)/i.test(value)) fail("Patch path targets a restricted or hidden location.");
+  if (!ALLOWED_EXTENSIONS.has(extname(value).toLowerCase())) fail("Patch path extension is not supported for review proposals.");
+  return value;
+}
+
+function parseUnifiedDiff(diffText) {
+  if (typeof diffText !== "string" || !diffText.trim() || Buffer.byteLength(diffText, "utf8") > MAX_PATCH_BYTES) fail("Patch diff must be non-empty and within the size limit.");
+  if (/^(?:diff --git|GIT binary patch|Binary files |index [0-9a-f]{6,})/m.test(diffText)) fail("Patch must be a text-only unified diff without git metadata or binary content.");
+  const lines = diffText.replace(/\r\n/g, "\n").split("\n");
+  const files = [];
+  let current = null;
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    if (line.startsWith("--- ")) {
+      if (current) files.push(current);
+      const oldPath = line.slice(4).split("\t")[0];
+      const next = lines[i + 1];
+      if (!next?.startsWith("+++ ")) fail("Each patch file must contain paired --- and +++ headers.");
+      const newPath = next.slice(4).split("\t")[0];
+      i++;
+      if (oldPath === "/dev/null" || newPath === "/dev/null") fail("File creation and deletion proposals are not accepted; review existing files only.");
+      const oldSafe = safePath(oldPath.replace(/^a\//, ""));
+      const newSafe = safePath(newPath.replace(/^b\//, ""));
+      if (oldSafe !== newSafe) fail("Renames and path changes are not accepted.");
+      current = { path: newSafe, hunks: 0, additions: 0, deletions: 0 };
+      continue;
+    }
+    if (/^\+\+\+|^---/.test(line)) continue;
+    const hunk = line.match(/^@@ -\d+(?:,(\d+))? \+\d+(?:,(\d+))? @@/);
+    if (hunk) {
+      if (!current) fail("Patch hunk is missing a file header.");
+      current.hunks++;
+      continue;
+    }
+    if (line.startsWith("+") && !line.startsWith("+++")) {
+      if (!current) fail("Patch content is missing a file header.");
+      current.additions++;
+    } else if (line.startsWith("-") && !line.startsWith("---")) {
+      if (!current) fail("Patch content is missing a file header.");
+      current.deletions++;
+    } else if (line.startsWith(" ") || line === "\\ No newline at end of file") {
+      continue;
+    } else if (line && current && !line.startsWith("@@")) {
+      fail("Patch contains malformed unified-diff content.");
+    }
+  }
+  if (current) files.push(current);
+  if (!files.length || files.length > MAX_FILES) fail("Patch must modify between one and the configured maximum number of existing files.");
+  if (files.some(file => file.hunks < 1 || (file.additions + file.deletions) < 1)) fail("Each patch file must contain at least one valid hunk and a textual change.");
+  if (new Set(files.map(file => file.path)).size !== files.length) fail("Patch contains duplicate file headers.");
+  return files;
+}
+
+/** Validate a data-only patch proposal. It deliberately does not write or apply files. */
+export function createPatchProposal({ diff, summary, expectedHeadSha, evidence = [] } = {}) {
+  const cleanSummary = typeof summary === "string" ? summary.trim() : "";
+  if (!cleanSummary || cleanSummary.length > MAX_SUMMARY_CHARS || /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/.test(cleanSummary)) fail("Patch summary is empty, too long, or contains control characters.");
+  if (typeof expectedHeadSha !== "string" || !HASH.test(expectedHeadSha)) fail("A valid base commit SHA is required for review.");
+  if (!Array.isArray(evidence) || evidence.length > 50 || evidence.some(item => typeof item !== "string" || !item.trim() || item.length > 300)) fail("Evidence must be a bounded list of non-empty references.");
+  const fileSummaries = parseUnifiedDiff(diff);
+  const canonicalDiff = diff.replace(/\r\n/g, "\n");
+  return {
+    proposalId: randomUUID(), status: "pending_review", summary: cleanSummary,
+    expectedHeadSha: expectedHeadSha.toLowerCase(), diffSha256: createHash("sha256").update(canonicalDiff).digest("hex"),
+    files: fileSummaries, evidence: evidence.map(item => item.trim()),
+    diff: canonicalDiff, createdAt: new Date().toISOString(), approvalRequired: true,
+    applicationStatus: "not-applied"
+  };
+}
+
+export function publicPatchProposal(proposal) {
+  if (!proposal || typeof proposal !== "object") fail("Proposal is invalid.");
+  const { diff, ...metadata } = proposal;
+  return { ...metadata, diffIncluded: Boolean(diff) };
+}
+
+export const PATCH_PROPOSAL_LIMITS = Object.freeze({ maxPatchBytes: MAX_PATCH_BYTES, maxFiles: MAX_FILES });
