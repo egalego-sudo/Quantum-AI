@@ -67,7 +67,7 @@ The adapter currently emits `usage=not_permitted` and `review_status=pending`. D
 ## Final disposition
 
 **NO-GO for training at this time.**  
-**GO for a separately authorized, cost-approved download and source-level audit only.**  
+**GO only for bounded, no-cost metadata/sample inspection; NO full-corpus download or training approval.**  
 This file records candidate provenance; it does not grant rights, approve the corpus, or claim that pretraining has occurred.
 
 
