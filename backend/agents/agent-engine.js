@@ -21,7 +21,7 @@ function searchTerms(value) {
   return [...new Set(String(value ?? "")
     .normalize("NFKC")
     .toLocaleLowerCase()
-    .match(/[\\p{L}\\p{M}\\p{N}]+/gu) || [])];
+    .match(/[\p{L}\p{M}\p{N}]+/gu) || [])];
 }
 
 function clone(value) {
