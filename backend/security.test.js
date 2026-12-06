@@ -105,3 +105,51 @@ test("private API fails closed when APP_ACCESS_TOKEN is not configured", async t
   });
   assert.equal(response.status, 503, "missing private API token must fail closed");
 });
+
+test("cloud account routes fail closed until Supabase Auth and database are configured", async t => {
+  const port = 18000 + Math.floor(Math.random() * 20000);
+  const child = spawn(process.execPath, ["server.js"], {
+    cwd: backendDir,
+    env: {
+      ...process.env,
+      PORT: String(port),
+      APP_ACCESS_TOKEN: "",
+      SUPABASE_URL: "",
+      SUPABASE_ANON_KEY: "",
+      SUPABASE_SERVICE_ROLE_KEY: "",
+      GROQ_API_KEY: "test-placeholder"
+    },
+    stdio: ["ignore", "pipe", "pipe"]
+  });
+  let stderr = "";
+  child.stderr.setEncoding("utf8");
+  child.stderr.on("data", chunk => { stderr += chunk; });
+  t.after(() => { if (!child.killed) child.kill("SIGTERM"); });
+
+  const base = "http://127.0.0.1:" + port;
+  let ready = false;
+  for (let attempt = 0; attempt < 60; attempt++) {
+    try {
+      const response = await fetch(base + "/health");
+      if (response.ok) { ready = true; break; }
+    } catch {}
+    if (child.exitCode !== null) break;
+    await sleep(100);
+  }
+  assert.equal(ready, true, "server should start without cloud account credentials; stderr: " + stderr);
+
+  const signup = await fetch(base + "/v1/auth/signup", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ email: "user@example.com", password: "a-long-test-password" })
+  });
+  assert.equal(signup.status, 503);
+  assert.match((await signup.json()).error, /not configured/i);
+
+  const privateRoute = await fetch(base + "/v1/generate", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ prompt: "test" })
+  });
+  assert.equal(privateRoute.status, 503);
+});
