@@ -34,6 +34,8 @@ class PrepareParquetTests(unittest.TestCase):
             "https://example.org/dataset-card", "CC-BY-4.0",
             "https://creativecommons.org/licenses/by/4.0/", ["hi", "en"],
             validation_fraction=0.2, seed=seed, batch_size=7,
+            source_revision="0123456789abcdef0123456789abcdef01234567",
+            source_files=["train-00000.parquet"],
         )
         return report, train, validation, manifest
 
@@ -52,6 +54,9 @@ class PrepareParquetTests(unittest.TestCase):
             self.assertTrue(all(item["review_status"] == "pending" for item in manifest["datasets"]))
             self.assertEqual(report["approval_status"].split(":")[0], "NOT APPROVED")
             self.assertEqual(report["unique_documents"], 80)
+            self.assertTrue(all(item["source_revision"] == "0123456789abcdef0123456789abcdef01234567" for item in manifest["datasets"]))
+            self.assertTrue(all(item["source_files"] == ["train-00000.parquet"] for item in manifest["datasets"]))
+            self.assertTrue(all(item["source_sha256"] == report["source_sha256"] for item in manifest["datasets"]))
 
     def test_split_is_deterministic_across_batch_sizes(self):
         with tempfile.TemporaryDirectory() as first, tempfile.TemporaryDirectory() as second:
