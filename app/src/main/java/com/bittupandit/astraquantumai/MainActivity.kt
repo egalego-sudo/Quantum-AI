@@ -1485,8 +1485,6 @@ private fun HomeCosmicArtwork(modifier: Modifier = Modifier) {
 }
 
 @Composable
-
-@Composable
 private fun AccountScreen(
     activity: MainActivity,
     backend: String,
@@ -1701,6 +1699,7 @@ private fun accountApiRequest(
     }
 }
 
+@Composable
 private fun ColumnScope.SimplePage(title: String, description: String, content: @Composable ColumnScope.() -> Unit) {
     Column(Modifier.weight(1f).fillMaxWidth().background(ink).verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(13.dp)) {
         Text(title, color = white, fontSize = 18.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
