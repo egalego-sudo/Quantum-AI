@@ -44,3 +44,8 @@ python foundation-model/datasets/test_manifest.py
 
 The validator checks registry integrity only. It does not provide legal advice or
 prove that a license grants the proposed use; human review remains mandatory.
+
+
+## Parquet preparation
+
+`prepare_parquet.py` streams selected text columns in bounded Arrow batches and stores exact-document hashes in a temporary disk-backed SQLite index (with a bounded SQLite page cache), rather than retaining every hash in Python memory. It emits train/validation text files and a pending manifest draft. The helper does not fetch or approve sources. Review the exact revision, file/split provenance, underlying rights, attribution, privacy/consent, quality and contamination before any use. Install `pyarrow` to run it; see the foundation-model README for the command.
