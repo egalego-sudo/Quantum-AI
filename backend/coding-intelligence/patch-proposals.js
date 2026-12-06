@@ -47,12 +47,23 @@ function parseUnifiedDiff(diffText) {
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i];
 
-    // Only treat --- as a file header once the preceding hunk is complete.
-    // Removed source lines may themselves begin with three dashes.
-    if (hunkComplete(current)) finishHunk(current);
+    // A completed hunk may still be followed by its no-newline marker.
+    // Only structural headers may end it; any further body line is an overrun.
+    if (hunkComplete(current)) {
+      if (line === "\\ No newline at end of file") continue;
+      if (!line) {
+        finishHunk(current);
+        continue;
+      }
+      const nextIsFileHeader = line.startsWith("--- ") && lines[i + 1]?.startsWith("+++ ");
+      if (!line.startsWith("@@ ") && !nextIsFileHeader) {
+        fail("Patch hunk contains more lines than declared in its header.");
+      }
+      finishHunk(current);
+    }
 
-    if (line.startsWith("--- ")) {
-      if (current?.hunk) finishHunk(current);
+    // While a hunk is incomplete, --- is parsed as a deletion line, not a file header.
+    if (!current?.hunk && line.startsWith("--- ")) {
       if (current) files.push(current);
       const oldPath = line.slice(4).split("\t")[0];
       const next = lines[i + 1];
