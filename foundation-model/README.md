@@ -312,13 +312,17 @@ python foundation-model/datasets/prepare_parquet.py \\
   --manifest-output ./prepared/manifest-draft.json \\
   --dataset-prefix reviewed-corpus \\
   --source-url https://example.org/dataset-card \\
+  --source-revision YOUR_PINNED_COMMIT_SHA \\
+  --source-file train-00000.parquet \\
   --license-id CC-BY-4.0 \\
   --license-url https://creativecommons.org/licenses/by/4.0/ \\
   --languages hi,en --batch-size 1024 --max-input-mb 4096
 \`\`\`
 
-The adapter never downloads data, infers license rights, or approves a
-dataset. Its manifest records remain \`usage=not_permitted\` and
+Pass the immutable upstream revision with `--source-revision` and repeat
+`--source-file` for each exact upstream file. These values and the original
+Parquet file SHA-256 are copied into each draft manifest record. The adapter
+never downloads data, infers license rights, or approves a dataset. Its manifest records remain \`usage=not_permitted\` and
 \`review_status=pending\`. A maintainer must separately verify the exact
 source revision/files, terms and intended-use compatibility, attribution,
 privacy/consent, sensitive data, quality, contamination, and train/test
