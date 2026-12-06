@@ -78,7 +78,7 @@ A passing CI run verifies the tested software contracts only. It does not prove 
 The backend now includes an optional Supabase Auth/PostgreSQL integration:
 - Supabase Auth handles password verification, email confirmation, JWT/session lifecycle, logout and password-recovery email delivery. QUANTUM AI does not store plaintext passwords or mint its own JWTs.
 - SQL migration `backend/migrations/001_user_profiles.sql` creates user profiles, a server-controlled `user/admin` role, an Auth-user trigger, and row-level security. It also creates opt-in per-user JSONB memory with owner-scoped RLS, indexes, bounded key/tag sizes, and deletion cascade on account deletion.
-- Auth API routes: signup, login, current profile, logout, password update and password-reset request.
+- Auth API routes: signup, login, current profile, logout, password update, password-reset request, and password-reauthenticated account deletion (profile and memory rows cascade on delete).
 - An administrator-only role update route reads the caller's role from the database; signup metadata cannot assign admin.
 - Cloud memory API requires a verified account JWT and explicit `consent: true`; read/search/delete operations are scoped by the authenticated user ID. Lexical ranking is bounded and does not claim vector semantics.
 - Automated tests cover Supabase Auth request routing, email-verification response, user-profile loading, token verification, password recovery, administrator-only role changes, cloud memory opt-in, owner scoping, bounds and fail-closed configuration.
