@@ -49,7 +49,7 @@ export function createSupabaseAuth({
     if (parsed.protocol !== "https:") throw new Error("SUPABASE_URL must use HTTPS.");
   }
 
-  async function call(path, { method = "GET", body, accessToken, service = false } = {}) {
+  async function call(path, { method = "GET", body, accessToken, service = false, prefer } = {}) {
     if (!configured) {
       const error = new Error("Cloud account service is not configured.");
       error.statusCode = 503;
@@ -58,6 +58,7 @@ export function createSupabaseAuth({
     const key = service ? serviceRoleKey : anonKey;
     const headers = { apikey: key, accept: "application/json" };
     if (body !== undefined) headers["content-type"] = "application/json";
+    if (prefer) headers.prefer = prefer;
     if (accessToken) headers.authorization = "Bearer " + accessToken;
     else if (service) headers.authorization = "Bearer " + serviceRoleKey;
     const response = await fetchImpl(baseUrl + path, {
