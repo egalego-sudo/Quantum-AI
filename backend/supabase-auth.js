@@ -180,5 +180,35 @@ export function createSupabaseAuth({
       const identity = await this.authenticate(accessToken);
       return identity?.profile ?? null;
     }
+
+    async setRole(actor, targetUserId, role) {
+      if (actor?.role !== "admin") {
+        const error = new Error("Administrator role is required.");
+        error.statusCode = 403;
+        throw error;
+      }
+      if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(String(targetUserId))) {
+        const error = new Error("Target account ID is invalid.");
+        error.statusCode = 400;
+        throw error;
+      }
+      if (!["user", "admin"].includes(role)) {
+        const error = new Error("Role must be user or admin.");
+        error.statusCode = 400;
+        throw error;
+      }
+      const rows = await call("/rest/v1/user_profiles?id=eq." + encodeURIComponent(targetUserId) +
+        "&select=id,email,display_name,role,created_at,updated_at", {
+          method: "PATCH",
+          body: { role, updated_at: new Date().toISOString() },
+          service: true
+        });
+      if (!Array.isArray(rows) || !rows[0]) {
+        const error = new Error("Target account was not found.");
+        error.statusCode = 404;
+        throw error;
+      }
+      return rows[0];
+    }
   });
 }
