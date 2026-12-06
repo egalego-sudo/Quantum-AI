@@ -14,6 +14,7 @@ import { readLimitedResponseJson, readLimitedResponseText } from "./response-lim
 import { fetchWithSafeRedirects } from "./safe-fetch.js";
 import { extractAtomTag } from "./arxiv-atom.js";
 import { createSupabaseAuth } from "./supabase-auth.js";
+import { createSupabaseMemory } from "./supabase-memory.js";
 import {
   INTELLIGENCE_ENGINE_INSTRUCTIONS,
   MAX_COMPLETION_CONTINUATIONS,
@@ -32,6 +33,10 @@ const APP_ACCESS_TOKEN = String(process.env.APP_ACCESS_TOKEN || "");
 const supabaseAuth = createSupabaseAuth({
   url: process.env.SUPABASE_URL,
   anonKey: process.env.SUPABASE_ANON_KEY,
+  serviceRoleKey: process.env.SUPABASE_SERVICE_ROLE_KEY
+});
+const supabaseMemory = createSupabaseMemory({
+  url: process.env.SUPABASE_URL,
   serviceRoleKey: process.env.SUPABASE_SERVICE_ROLE_KEY
 });
 const WINDOW_MS = 60_000;
@@ -759,11 +764,16 @@ const server = http.createServer(async (req, res) => {
     "/v1/auth/signup", "/v1/auth/login", "/v1/auth/logout",
     "/v1/auth/me", "/v1/auth/password", "/v1/auth/password-reset"
   ].includes(pathname);
-  if (!isQuantumRoute && !isAgentRoute && !isAuthRoute && !(req.method === "POST" && ["/v1/generate", "/v1/analyze", "/v1/research"].includes(pathname))) {
+  const isMemoryRoute = pathname === "/v1/memory" || /^\/v1\/memory\/[0-9a-f-]{36}$/i.test(pathname);
+  if (!isQuantumRoute && !isAgentRoute && !isAuthRoute && !isMemoryRoute && !(req.method === "POST" && ["/v1/generate", "/v1/analyze", "/v1/research"].includes(pathname))) {
     return send(res, 404, { error: "Not found" }, requestOrigin);
   }
   if (isAuthRoute) {
     const allowed = pathname === "/v1/auth/me" ? req.method === "GET" : req.method === "POST";
+    if (!allowed) return send(res, 405, { error: "Method not allowed" }, requestOrigin);
+  }
+  if (isMemoryRoute) {
+    const allowed = pathname === "/v1/memory" ? ["GET", "POST"].includes(req.method) : req.method === "DELETE";
     if (!allowed) return send(res, 405, { error: "Method not allowed" }, requestOrigin);
   }
   if (isQuantumRoute && !(
@@ -814,16 +824,43 @@ const server = http.createServer(async (req, res) => {
   const expected = Buffer.from(APP_ACCESS_TOKEN, "utf8");
   const supplied = Buffer.from(suppliedToken, "utf8");
   const legacyTokenValid = expected.length > 0 && expected.length === supplied.length && timingSafeEqual(expected, supplied);
+  let accountIdentity = null;
   if (!legacyTokenValid) {
     if (!supabaseAuth.configured) {
       return send(res, 401, { error: "Unauthorized. Sign in to QUANTUM AI or configure the private app access token." }, requestOrigin);
     }
     try {
-      const identity = await supabaseAuth.authenticate(suppliedToken);
-      if (!identity) return send(res, 401, { error: "Unauthorized. Sign in to QUANTUM AI." }, requestOrigin);
+      accountIdentity = await supabaseAuth.authenticate(suppliedToken);
+      if (!accountIdentity) return send(res, 401, { error: "Unauthorized. Sign in to QUANTUM AI." }, requestOrigin);
     } catch (error) {
       const status = Number.isInteger(error?.statusCode) ? error.statusCode : 503;
       return send(res, status, { error: error?.message || "Account authentication is unavailable." }, requestOrigin);
+    }
+  }
+  if (isMemoryRoute) {
+    if (!accountIdentity) return send(res, 403, { error: "Personal cloud memory requires a signed-in QUANTUM AI account." }, requestOrigin);
+    try {
+      if (req.method === "GET") {
+        const url = new URL(req.url || "/", "http://localhost");
+        const result = await supabaseMemory.search(accountIdentity.id, {
+          namespace: url.searchParams.get("namespace") || undefined,
+          query: url.searchParams.get("q") || "",
+          limit: Number(url.searchParams.get("limit") || 10)
+        });
+        return send(res, 200, { entries: result }, requestOrigin);
+      }
+      if (req.method === "POST") {
+        const input = await readJsonBody(req, { maxBytes: 40 * 1024 });
+        const result = await supabaseMemory.save(accountIdentity.id, input);
+        return send(res, 201, { entry: result }, requestOrigin);
+      }
+      const memoryId = pathname.slice("/v1/memory/".length);
+      const removed = await supabaseMemory.remove(accountIdentity.id, memoryId);
+      return send(res, removed ? 200 : 404, { ok: removed }, requestOrigin);
+    } catch (error) {
+      const status = Number.isInteger(error?.statusCode) ? error.statusCode : 502;
+      console.error("QUANTUM AI cloud memory request failed:", error?.message || "unknown error");
+      return send(res, status, { error: error?.message || "Cloud memory request failed." }, requestOrigin);
     }
   }
   try {
