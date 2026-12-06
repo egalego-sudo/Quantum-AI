@@ -82,3 +82,11 @@ The owner has explicitly prohibited paid resources. Therefore:
 - If a no-cost environment cannot hold or process the required sample, keep the audit at metadata-only status.
 
 **Free-only disposition remains:** no training approval, no paid spend, and no full-corpus download. Any future compute/storage action must remain within a genuinely free tier and must not trigger automatic billing.
+
+
+## Free Dataset Viewer probe result (2026-12-06)
+
+- Official Hugging Face documentation confirms `/splits` discovers configs/splits and `/rows` returns up to 100 rows per request for supported Parquet-backed datasets.
+- Attempted to access the live `/splits?dataset=ai4bharat/sangraha` endpoint from the available browsing environment; the endpoint response was inaccessible in this session. Therefore the actual viewer support, config/split identifiers, and sample rows remain **unverified**.
+- No full dataset file was downloaded, no paid service was used, and no sample contents are claimed to have been inspected.
+- Next safe step is a small `/splits` probe from a no-cost network environment; only if it returns a usable Verified Hindi split should a 20–50 row `/rows` sample be inspected. Stop on API error or unsupported dataset; never fall back to the 37.3 GB download.
