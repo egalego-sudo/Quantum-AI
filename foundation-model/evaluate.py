@@ -11,7 +11,7 @@ from pathlib import Path
 import torch
 import torch.nn.functional as F
 
-from core import ByteTokenizer, load_checkpoint
+from core import load_checkpoint, load_tokenizer
 from datasets.validate_manifest import verify_evaluation_corpus
 
 
@@ -40,12 +40,12 @@ def evaluate_checkpoint(
     if digest != record["sha256"]:
         raise ValueError("evaluation corpus changed after manifest verification")
     text = raw.decode("utf-8")
-    tokenizer = ByteTokenizer()
+    model, checkpoint_metadata = load_checkpoint(checkpoint_path, map_location=device)
+    tokenizer = load_tokenizer({"tokenizer": checkpoint_metadata.get("tokenizer", "utf8-byte-v1"),
+                                "tokenizer_config": checkpoint_metadata.get("tokenizer_config")})
     tokens = torch.tensor(tokenizer.encode(text), dtype=torch.long)
     if tokens.numel() < 3:
-        raise ValueError("evaluation corpus must contain at least two UTF-8 bytes")
-
-    model, checkpoint_metadata = load_checkpoint(checkpoint_path, map_location=device)
+        raise ValueError("evaluation corpus must contain at least two tokenizer IDs")
     model.to(device)
     model.eval()
     block_size = model.config.block_size
@@ -83,7 +83,7 @@ def evaluate_checkpoint(
     dataset_meta = checkpoint_metadata.get("dataset", {})
     checkpoint_dataset_id = dataset_meta.get("id") if isinstance(dataset_meta, dict) else None
     return {
-        "benchmark": "quantum-heldout-byte-lm-v1",
+        "benchmark": "quantum-heldout-tokenizer-aware-lm-v2",
         "model": {
             "parameters": model.parameter_count(),
             "config": model.config_dict(),
