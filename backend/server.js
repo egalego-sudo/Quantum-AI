@@ -1,5 +1,6 @@
 import http from "node:http";
 import { readJsonBody } from "./read-json-body.js";
+import { createGroqModelRouterFromEnv } from "./model-routing.js";
 import { createAgentPreview, confirmAgentPreview } from "./agents/agent-preview.js";
 import { buildStructuredAgentPlan } from "./agents/agent-plan-generator.js";
 import { timingSafeEqual } from "node:crypto";
@@ -28,6 +29,7 @@ const PORT = Number(process.env.PORT || 8080);
 const API_KEY = process.env.GROQ_API_KEY;
 const MODEL = process.env.GROQ_MODEL || "openai/gpt-oss-20b";
 const VISION_MODEL = process.env.GROQ_VISION_MODEL || "qwen/qwen3.8-27b";
+const modelRouter = createGroqModelRouterFromEnv(process.env);
 const ALLOWED_ORIGINS = new Set(String(process.env.ALLOWED_ORIGINS || "").split(",").map(value => value.trim()).filter(Boolean));
 const APP_ACCESS_TOKEN = String(process.env.APP_ACCESS_TOKEN || "");
 const supabaseAuth = createSupabaseAuth({
@@ -113,7 +115,9 @@ async function generate(input) {
   const knowledgeHits = input.skipKnowledgeRetrieval ? [] : await searchKnowledge(prompt, 4);
 
   const content = [];
-  let model = MODEL;
+  const taskType = input.taskType || "chat";
+  const selectedTextRoute = modelRouter.route({ taskType });
+  let model = selectedTextRoute.model;
   if (input.base64 && input.mimeType) {
     const mimeType = String(input.mimeType).toLowerCase();
     const base64 = String(input.base64).replace(/^data:[^;]+;base64,/, "");
@@ -138,7 +142,7 @@ async function generate(input) {
       const clipped = extracted.slice(0, 80000);
       content.push({ type: "input_text", text: (extracted.length > 80000 ? "PDF का टेक्स्ट 80,000 अक्षरों तक सीमित किया गया है; विश्लेषण इसी उपलब्ध अंश पर आधारित रखें।\n\n" : "PDF दस्तावेज़ से निकाला गया टेक्स्ट:\n\n") + clipped });
     } else if (["image/jpeg", "image/png", "image/webp"].includes(mimeType)) {
-      model = VISION_MODEL;
+      model = modelRouter.route({ taskType, modality: "image" }).model;
       content.push({
         type: "input_image",
         image_url: `data:${mimeType};base64,${base64}`,
