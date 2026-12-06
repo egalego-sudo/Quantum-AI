@@ -84,8 +84,8 @@ def train_reward_model(args) -> Path:
     if hashlib.sha256(raw).hexdigest() != record["sha256"]:
         raise ValueError("preference dataset changed after manifest approval")
     rows = load_preferences(dataset, args.max_pairs)
-    if args.steps < 1 or args.batch_size < 1 or args.learning_rate <= 0:
-        raise ValueError("steps, batch_size and learning_rate must be positive")
+    if args.steps < 1 or args.batch_size < 1 or args.eval_interval < 1 or args.max_pairs < 2 or not math.isfinite(args.learning_rate) or args.learning_rate <= 0:
+        raise ValueError("steps, batch_size, eval_interval, max_pairs or learning_rate are invalid")
     if args.seed < 0:
         raise ValueError("seed must be non-negative")
     torch.manual_seed(args.seed)
