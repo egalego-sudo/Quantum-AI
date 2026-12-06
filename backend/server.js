@@ -765,7 +765,8 @@ const server = http.createServer(async (req, res) => {
     "/v1/auth/me", "/v1/auth/password", "/v1/auth/password-reset"
   ].includes(pathname);
   const isMemoryRoute = pathname === "/v1/memory" || /^\/v1\/memory\/[0-9a-f-]{36}$/i.test(pathname);
-  if (!isQuantumRoute && !isAgentRoute && !isAuthRoute && !isMemoryRoute && !(req.method === "POST" && ["/v1/generate", "/v1/analyze", "/v1/research"].includes(pathname))) {
+  const isAdminRoleRoute = /^\/v1\/admin\/users\/[0-9a-f-]{36}\/role$/i.test(pathname);
+  if (!isQuantumRoute && !isAgentRoute && !isAuthRoute && !isMemoryRoute && !isAdminRoleRoute && !(req.method === "POST" && ["/v1/generate", "/v1/analyze", "/v1/research"].includes(pathname))) {
     return send(res, 404, { error: "Not found" }, requestOrigin);
   }
   if (isAuthRoute) {
@@ -775,6 +776,9 @@ const server = http.createServer(async (req, res) => {
   if (isMemoryRoute) {
     const allowed = pathname === "/v1/memory" ? ["GET", "POST"].includes(req.method) : req.method === "DELETE";
     if (!allowed) return send(res, 405, { error: "Method not allowed" }, requestOrigin);
+  }
+  if (isAdminRoleRoute && req.method !== "PATCH") {
+    return send(res, 405, { error: "Method not allowed" }, requestOrigin);
   }
   if (isQuantumRoute && !(
     (req.method === "GET" && (pathname === "/v1/quantum/backends" || pathname.startsWith("/v1/quantum/jobs/"))) ||
@@ -835,6 +839,18 @@ const server = http.createServer(async (req, res) => {
     } catch (error) {
       const status = Number.isInteger(error?.statusCode) ? error.statusCode : 503;
       return send(res, status, { error: error?.message || "Account authentication is unavailable." }, requestOrigin);
+    }
+  }
+  if (isAdminRoleRoute) {
+    if (!accountIdentity) return send(res, 403, { error: "Administrator account sign-in is required." }, requestOrigin);
+    try {
+      const input = await readJsonBody(req, { maxBytes: 8 * 1024 });
+      const targetUserId = pathname.split("/")[4];
+      const profile = await supabaseAuth.setRole(accountIdentity, targetUserId, input.role);
+      return send(res, 200, { user: profile }, requestOrigin);
+    } catch (error) {
+      const status = Number.isInteger(error?.statusCode) ? error.statusCode : 502;
+      return send(res, status, { error: error?.message || "Role update failed." }, requestOrigin);
     }
   }
   if (isMemoryRoute) {
