@@ -114,6 +114,9 @@ def _to_cpu_tree(value):
 def train(args: argparse.Namespace) -> Path:
     warmup_steps = getattr(args, "warmup_steps", 0)
     resume_path = getattr(args, "resume", None)
+    init_checkpoint_path = getattr(args, "init_checkpoint", None)
+    if resume_path and init_checkpoint_path:
+        raise ValueError("resume and init_checkpoint cannot be used together")
     if args.steps < 1 or args.batch_size < 1 or args.block_size < 8:
         raise ValueError("steps and batch size must be positive; block size must be at least 8")
     if args.eval_interval < 1 or args.learning_rate <= 0:
@@ -178,6 +181,15 @@ def train(args: argparse.Namespace) -> Path:
         vocab_size=tokenizer.vocab_size,
     )
     model = QuantumGPT(config).to(device)
+    initialized_from_sha256 = None
+    if init_checkpoint_path:
+        source_model, source_metadata = load_checkpoint(init_checkpoint_path, map_location=device)
+        if source_model.config_dict() != model.config_dict():
+            raise ValueError("initial checkpoint model configuration does not match requested fine-tuning configuration")
+        if source_metadata.get("tokenizer", "utf8-byte-v1") != tokenizer_name or source_metadata.get("tokenizer_config") != tokenizer_config:
+            raise ValueError("initial checkpoint tokenizer does not match fine-tuning tokenizer")
+        model.load_state_dict(source_model.state_dict(), strict=True)
+        initialized_from_sha256 = hashlib.sha256(Path(init_checkpoint_path).read_bytes()).hexdigest()
     optimizer = torch.optim.AdamW(model.parameters(), lr=args.learning_rate)
 
     start_step = 0
@@ -301,6 +313,8 @@ def train(args: argparse.Namespace) -> Path:
         "max_corpus_mb": args.max_corpus_mb,
         "resumed_from": str(resume_path) if resume_path else None,
         "device_type": device.type,
+        "mode": "supervised-fine-tuning" if init_checkpoint_path else "pretraining",
+        "initialized_from_checkpoint_sha256": initialized_from_sha256,
     }
     payload = {
         "format": "quantum-gpt-research-v1",
@@ -355,6 +369,7 @@ def parse_args():
     parser.add_argument("--tokenizer-min-frequency", type=int, default=2)
     parser.add_argument("--warmup-steps", type=int, default=0)
     parser.add_argument("--resume", default=None, help="resume from a validated checkpoint with matching corpus/config")
+    parser.add_argument("--init-checkpoint", default=None, help="initialize weights from a validated checkpoint for supervised fine-tuning")
     parser.add_argument("--cpu", action="store_true")
     return parser.parse_args()
 
