@@ -80,7 +80,7 @@ def train_dpo(args) -> Path:
     best_validation = math.inf
     best_state = None
     for step in range(1, args.steps + 1):
-        policy.train()
+        policy.eval()  # Disable dropout for a stable policy/reference likelihood ratio.
         batch = [training[rng.randrange(len(training))] for _ in range(min(args.batch_size, len(training)))]
         loss, metrics = batch_loss(batch, True)
         optimizer.zero_grad(set_to_none=True)
