@@ -1625,7 +1625,7 @@ private fun AccountScreen(
                     FilterChip(selected = targetRole == "admin", onClick = { targetRole = "admin" }, label = { Text("Admin") })
                 }
                 Button(enabled = !busy && targetUserId.isNotBlank(), onClick = {
-                    runRequest("/v1/admin/users/$targetUserId/role", "PATCH", JSONObject().put("role", targetRole)) {
+                    runRequest("/v1/admin/users/$targetUserId/role", "POST", JSONObject().put("role", targetRole)) {
                         status = "Role update server द्वारा स्वीकार हुआ।"
                     }
                 }, modifier = Modifier.fillMaxWidth()) { Text("Account Role बदलें") }
