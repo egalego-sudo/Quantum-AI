@@ -9,7 +9,7 @@
 - Declared dataset license shown on the Hugging Face dataset page: CC-BY-4.0.
 - Intended language coverage: Indic languages and English. Hindi and English subsets must be explicitly located and verified in the pinned dataset revision before any download or use.
 - The dataset page exposes multiple subsets, including a `synthetic` subset. Do not silently mix synthetic material with naturally sourced text. Exclude synthetic data from the initial base-pretraining corpus unless its generation provenance and intended use are separately reviewed and documented.
-- The corpus is large and distributed as Parquet. The current QUANTUM AI trainer expects a local UTF-8 text artifact and the corpus-preparation helper has conservative input-size limits. A pinned, bounded Parquet-to-text streaming/sharding adapter is required before training; do not download or concatenate the entire corpus into a single in-memory string.
+- The corpus is large and distributed as Parquet. The current QUANTUM AI trainer expects a local UTF-8 text artifact and the corpus-preparation helper has conservative input-size limits. A bounded Parquet-to-text preparation adapter is now implemented in `prepare_parquet.py`. It streams Arrow batches, writes deterministic UTF-8 train/validation artifacts, records hashes, and uses a disk-backed SQLite exact-dedup index. It does not download, pin, or approve the source corpus; the maintainer must still choose and audit exact files/splits and run it locally.
 
 ## Required approval gates
 
