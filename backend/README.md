@@ -119,3 +119,14 @@ Account API:
 Supabase Auth owns password hashing, email verification settings, JWT issuance, session expiry and recovery delivery. QUANTUM AI does not store raw passwords or create its own JWTs. New accounts receive the `user` role. Promote an administrator only through a trusted database-owner operation after verifying the person's identity; never accept a role from signup/profile input. The server validates each Supabase bearer token with Auth and loads the role from the protected profile table. Existing `APP_ACCESS_TOKEN` authentication remains available for backward compatibility during migration.
 
 The database integration is **optional and fails closed** when any Supabase setting is absent. A configured Supabase project, applied migration, valid secrets, email provider settings, SMTP/recovery templates and live end-to-end signup/login/recovery must be verified before calling cloud accounts production-ready. This PR does not provision a paid cloud project, configure DNS/SMTP, or add Android account screens; those are separate deployment/client steps. Do not paste service-role secrets into ChatGPT or commit them.
+
+Additional account controls:
+- `PATCH /v1/admin/users/{user-id}/role` — administrator-only JSON `{ "role": "user" | "admin" }`. The caller's role is loaded from the protected profile row; a request body cannot grant its own role.
+- Admin bootstrap is deliberately a database-owner operation. After verifying the first administrator out-of-band, run a one-time SQL update in the Supabase SQL editor: `update public.user_profiles set role = 'admin' where email = lower('verified-admin@example.com');`. Replace the address with the verified account. Do not expose service-role credentials or create a public admin signup.
+
+Opt-in cloud memory API (requires a signed-in account JWT; the legacy shared app token is not sufficient):
+- `POST /v1/memory` — JSON `{ "key", "value", "namespace", "tags", "consent": true }`. Explicit `consent: true` is mandatory; content is capped at 32 KiB.
+- `GET /v1/memory?namespace=default&q=optional%20terms&limit=10` — searches only the authenticated account's records, with deterministic lexical ranking (key > tags > content).
+- `DELETE /v1/memory/{entry-uuid}` — deletes only an entry owned by the authenticated account.
+
+Cloud memory is durable PostgreSQL JSONB storage with per-user row-level security, owner indexes and bounded tags/content. Retrieval is lexical, not embeddings/vector search. The app must present a clear opt-in and controls to inspect/delete memory before exposing these endpoints in its UI.
