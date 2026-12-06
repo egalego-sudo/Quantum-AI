@@ -326,3 +326,18 @@ separation before changing any approval fields. A hash proves artifact
 identity, not permission. The Parquet input itself must be retained and
 audited by the maintainer; its source hash is included in the preparation
 report.
+
+
+## Strict dataset approval evidence
+
+A manifest record marked `approved` for training or evaluation must now include
+`source_revision`, `source_files`, `reviewed_by`, `reviewed_at`, and
+`review_evidence`, plus `privacy_review: true`. This ties approval to a
+specific immutable source revision and file list and makes the human review
+record explicit. Approved training records additionally require
+`commercial_use_approved: true`, because this app may be distributed or
+monetized. A public license badge or a matching SHA-256 alone is not sufficient.
+Evaluation records must use a held-out `validation` or `test` split; training
+records must use `split=train`. Drafts remain pending and are not trainable.
+The repository's production manifest remains intentionally empty until a
+maintainer has actual artifact bytes and the required review evidence.
