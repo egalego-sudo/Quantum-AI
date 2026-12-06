@@ -23,15 +23,34 @@ function safePath(value) {
   return value;
 }
 
+function finishHunk(file) {
+  if (!file?.hunk) return;
+  const { expectedOld, expectedNew, actualOld, actualNew } = file.hunk;
+  if (actualOld !== expectedOld || actualNew !== expectedNew) {
+    fail("Patch hunk line counts do not match the declared unified-diff header.");
+  }
+  file.hunk = null;
+}
+
 function parseUnifiedDiff(diffText) {
   if (typeof diffText !== "string" || !diffText.trim() || Buffer.byteLength(diffText, "utf8") > MAX_PATCH_BYTES) fail("Patch diff must be non-empty and within the size limit.");
   if (/^(?:diff --git|GIT binary patch|Binary files |index [0-9a-f]{6,})/m.test(diffText)) fail("Patch must be a text-only unified diff without git metadata or binary content.");
+
   const lines = diffText.replace(/\r\n/g, "\n").split("\n");
   const files = [];
   let current = null;
+
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i];
+
+    // A hunk is complete only when its declared old/new line counts are met.
+    // This also disambiguates removed source lines that happen to begin with "--- ".
+    if (current?.hunk && current.hunk.actualOld === current.hunk.expectedOld && current.hunk.actualNew === current.hunk.expectedNew) {
+      finishHunk(current);
+    }
+
     if (line.startsWith("--- ")) {
+      if (current?.hunk) finishHunk(current);
       if (current) files.push(current);
       const oldPath = line.slice(4).split("\t")[0];
       const next = lines[i + 1];
@@ -42,28 +61,53 @@ function parseUnifiedDiff(diffText) {
       const oldSafe = safePath(oldPath.replace(/^a\//, ""));
       const newSafe = safePath(newPath.replace(/^b\//, ""));
       if (oldSafe !== newSafe) fail("Renames and path changes are not accepted.");
-      current = { path: newSafe, hunks: 0, additions: 0, deletions: 0 };
+      current = { path: newSafe, hunks: 0, additions: 0, deletions: 0, hunk: null };
       continue;
     }
-    if (/^\+\+\+|^---/.test(line)) continue;
-    const hunk = line.match(/^@@ -\d+(?:,(\d+))? \+\d+(?:,(\d+))? @@/);
+
+    const hunk = line.match(/^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@(?:.*)$/);
     if (hunk) {
       if (!current) fail("Patch hunk is missing a file header.");
+      if (current.hunk) finishHunk(current);
       current.hunks++;
+      current.hunk = {
+        expectedOld: hunk[2] === undefined ? 1 : Number(hunk[2]),
+        expectedNew: hunk[4] === undefined ? 1 : Number(hunk[4]),
+        actualOld: 0,
+        actualNew: 0
+      };
       continue;
     }
-    if (line.startsWith("+") && !line.startsWith("+++")) {
-      if (!current) fail("Patch content is missing a file header.");
+
+    if (!current) {
+      if (!line) continue;
+      fail("Patch contains content before its first file header.");
+    }
+    if (!current.hunk) {
+      if (!line) continue;
+      fail("Patch contains content outside a unified-diff hunk.");
+    }
+
+    if (line === "\\ No newline at end of file") continue;
+    if (line.startsWith(" ")) {
+      current.hunk.actualOld++;
+      current.hunk.actualNew++;
+    } else if (line.startsWith("+")) {
+      current.hunk.actualNew++;
       current.additions++;
-    } else if (line.startsWith("-") && !line.startsWith("---")) {
-      if (!current) fail("Patch content is missing a file header.");
+    } else if (line.startsWith("-")) {
+      current.hunk.actualOld++;
       current.deletions++;
-    } else if (line.startsWith(" ") || line === "\\ No newline at end of file") {
-      continue;
-    } else if (line && current && !line.startsWith("@@")) {
+    } else {
       fail("Patch contains malformed unified-diff content.");
     }
+
+    if (current.hunk.actualOld > current.hunk.expectedOld || current.hunk.actualNew > current.hunk.expectedNew) {
+      fail("Patch hunk contains more lines than declared in its header.");
+    }
   }
+
+  if (current?.hunk) finishHunk(current);
   if (current) files.push(current);
   if (!files.length || files.length > MAX_FILES) fail("Patch must modify between one and the configured maximum number of existing files.");
   if (files.some(file => file.hunks < 1 || (file.additions + file.deletions) < 1)) fail("Each patch file must contain at least one valid hunk and a textual change.");
@@ -82,7 +126,7 @@ export function createPatchProposal({ diff, summary, expectedHeadSha, evidence =
   return {
     proposalId: randomUUID(), status: "pending_review", summary: cleanSummary,
     expectedHeadSha: expectedHeadSha.toLowerCase(), diffSha256: createHash("sha256").update(canonicalDiff).digest("hex"),
-    files: fileSummaries, evidence: evidence.map(item => item.trim()),
+    files: fileSummaries.map(({ hunk, ...file }) => file), evidence: evidence.map(item => item.trim()),
     diff: canonicalDiff, createdAt: new Date().toISOString(), approvalRequired: true,
     applicationStatus: "not-applied"
   };
