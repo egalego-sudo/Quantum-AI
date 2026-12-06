@@ -1688,7 +1688,7 @@ private fun accountApiRequest(
         }
         val code = connection.responseCode
         val stream = if (code in 200..299) connection.inputStream else connection.errorStream
-        val body = BoundedInputReader.readText(stream, 64 * 1024, "Account response is too large.")
+        val body = BoundedInputReader.readText(stream, 1024 * 1024, "Account response is too large.")
         val json = if (body.isBlank()) JSONObject() else runCatching { JSONObject(body) }.getOrElse {
             throw IllegalStateException("Account API ने अमान्य JSON response दिया (HTTP $code).")
         }
