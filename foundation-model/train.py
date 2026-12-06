@@ -153,7 +153,7 @@ def train(args: argparse.Namespace) -> Path:
         tokenizer_config = {"format": "quantum-bpe-v1", "merges": [list(pair) for pair in tokenizer.merges]}
     elif tokenizer_kind == "byte":
         tokenizer = ByteTokenizer()
-        tokens = tokenizer.encode(text)
+        tokens = torch.tensor(tokenizer.encode(text), dtype=torch.long)
         split = int(tokens.numel() * 0.9)
         train_tokens, val_tokens = tokens[:split], tokens[split:]
         tokenizer_name = "utf8-byte-v1"
