@@ -177,8 +177,8 @@ def train(args: argparse.Namespace) -> Path:
         pass
     else:
         raise ValueError("tokenizer must be 'byte' or 'bpe'")
-    train_data = torch.tensor(train_tokens, dtype=torch.long)
-    val_data = torch.tensor(val_tokens, dtype=torch.long)
+    train_data = torch.as_tensor(train_tokens, dtype=torch.long)
+    val_data = torch.as_tensor(val_tokens, dtype=torch.long)
     if train_data.numel() <= args.block_size + 1 or val_data.numel() <= args.block_size + 1:
         raise ValueError("corpus is too small for the selected context length and 90/10 split")
 
