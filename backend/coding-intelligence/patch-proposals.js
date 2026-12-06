@@ -36,6 +36,13 @@ function hunkComplete(file) {
   return file?.hunk && file.hunk.actualOld === file.hunk.expectedOld && file.hunk.actualNew === file.hunk.expectedNew;
 }
 
+function acceptNoNewlineMarker(file) {
+  if (!file?.hunk || !file.hunk.lastBodyLine) {
+    fail("No-newline marker must immediately follow a unified-diff body line.");
+  }
+  file.hunk.lastBodyLine = false;
+}
+
 function parseUnifiedDiff(diffText) {
   if (typeof diffText !== "string" || !diffText.trim() || Buffer.byteLength(diffText, "utf8") > MAX_PATCH_BYTES) fail("Patch diff must be non-empty and within the size limit.");
   if (/^(?:diff --git|GIT binary patch|Binary files |index [0-9a-f]{6,})/m.test(diffText)) fail("Patch must be a text-only unified diff without git metadata or binary content.");
@@ -50,7 +57,10 @@ function parseUnifiedDiff(diffText) {
     // A completed hunk may still be followed by its no-newline marker.
     // Only structural headers may end it; any further body line is an overrun.
     if (hunkComplete(current)) {
-      if (line === "\\ No newline at end of file") continue;
+      if (line === "\\ No newline at end of file") {
+        acceptNoNewlineMarker(current);
+        continue;
+      }
       if (!line) {
         finishHunk(current);
         continue;
@@ -87,7 +97,8 @@ function parseUnifiedDiff(diffText) {
         expectedOld: hunk[2] === undefined ? 1 : Number(hunk[2]),
         expectedNew: hunk[4] === undefined ? 1 : Number(hunk[4]),
         actualOld: 0,
-        actualNew: 0
+        actualNew: 0,
+        lastBodyLine: false
       };
       continue;
     }
@@ -101,9 +112,16 @@ function parseUnifiedDiff(diffText) {
       fail("Patch contains content outside a unified-diff hunk.");
     }
 
-    // Empty separators may appear at EOF; context-empty lines are represented by " ".
-    if (!line) continue;
-    if (line === "\\ No newline at end of file") continue;
+    // Empty separators are not body lines; a no-newline marker must directly
+    // follow an actual context/addition/deletion line and cannot be duplicated.
+    if (!line) {
+      current.hunk.lastBodyLine = false;
+      continue;
+    }
+    if (line === "\\ No newline at end of file") {
+      acceptNoNewlineMarker(current);
+      continue;
+    }
     if (line.startsWith(" ")) {
       current.hunk.actualOld++;
       current.hunk.actualNew++;
@@ -116,6 +134,8 @@ function parseUnifiedDiff(diffText) {
     } else {
       fail("Patch contains malformed unified-diff content.");
     }
+
+    current.hunk.lastBodyLine = true;
 
     if (current.hunk.actualOld > current.hunk.expectedOld || current.hunk.actualNew > current.hunk.expectedNew) {
       fail("Patch hunk contains more lines than declared in its header.");
