@@ -82,7 +82,8 @@ function findingsIn(pathname, source, maxFindings) {
   const findings = [];
   for (const rule of RISK_PATTERNS) {
     rule.pattern.lastIndex = 0;
-    for (const match of source.matchAll(rule.pattern)) {
+    const globalPattern = new RegExp(rule.pattern.source, rule.pattern.flags.includes("g") ? rule.pattern.flags : `${rule.pattern.flags}g`);
+    for (const match of source.matchAll(globalPattern)) {
       findings.push({ rule: rule.id, severity: rule.severity, path: pathname, line: source.slice(0, match.index).split("\n").length, description: rule.description });
       if (findings.length >= maxFindings) return findings;
     }
