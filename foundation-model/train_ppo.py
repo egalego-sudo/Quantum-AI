@@ -101,6 +101,9 @@ def train_ppo(args) -> Path:
     reward_model.to(device)
     value_head = nn.Linear(policy.config.n_embd, 1).to(device)
     optimizer = torch.optim.AdamW(list(policy.parameters()) + list(value_head.parameters()), lr=args.learning_rate)
+    torch.manual_seed(args.seed)
+    if torch.cuda.is_available():
+        torch.cuda.manual_seed_all(args.seed)
     rng = random.Random(args.seed)
     best_reward = -math.inf
     best_policy = None
