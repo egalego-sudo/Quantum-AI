@@ -60,6 +60,39 @@ test("shared memory is namespaced, replaceable and bounded", () => {
   assert.equal(memory.forget({ key: "profile", namespace: "user" }), true);
 });
 
+test("memory text retrieval ranks key and tag matches above value-only matches", () => {
+  const memory = new SharedMemory();
+  memory.remember({ key: "project: QUANTUM AI", namespace: "projects", value: "Android application", tags: ["assistant", "mobile"] });
+  memory.remember({ key: "notes: ideas", namespace: "projects", value: "QUANTUM AI Android assistant roadmap" });
+  memory.remember({ key: "private profile", namespace: "users", value: "QUANTUM AI assistant" });
+
+  const results = memory.searchText({ query: "QUANTUM AI assistant", namespace: "projects", limit: 5 });
+  assert.equal(results.length, 2);
+  assert.equal(results[0].key, "project: QUANTUM AI");
+  assert.ok(results.every(entry => entry.namespace === "projects"));
+});
+
+test("memory text retrieval supports Hindi Unicode and enforces result bounds", () => {
+  const memory = new SharedMemory();
+  memory.remember({ key: "विज्ञान परियोजना", value: "प्रकाश की गति", namespace: "hi" });
+  memory.remember({ key: "दूसरी परियोजना", value: "जीव विज्ञान", namespace: "hi" });
+  memory.remember({ key: "science project", value: "speed of light", namespace: "en" });
+
+  const results = memory.searchText({ query: "प्रकाश की गति", namespace: "hi", limit: 1000 });
+  assert.equal(results.length, 1);
+  assert.equal(results[0].key, "विज्ञान परियोजना");
+  assert.deepEqual(memory.searchText({ query: "   " }), []);
+  assert.deepEqual(memory.searchText({ query: "unmatched-token" }), []);
+});
+
+test("memory text retrieval returns cloned records and does not mutate stored values", () => {
+  const memory = new SharedMemory();
+  memory.remember({ key: "settings", value: { language: "Hindi" }, tags: ["preference"] });
+  const [result] = memory.searchText({ query: "Hindi preference" });
+  result.value.language = "changed";
+  assert.equal(memory.recall({ key: "settings" }).value.language, "Hindi");
+});
+
 test("message bus delivers cloned messages and rejects unknown recipients", async () => {
   const bus = new MultiAgentCommunication();
   bus.register("critic", async message => ({ accepted: message.payload.ok }));

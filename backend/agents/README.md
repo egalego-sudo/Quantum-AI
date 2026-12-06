@@ -68,3 +68,10 @@ Next stages:
 The authenticated `POST /v1/agent/generate-plan` endpoint asks the configured Groq chat-completions model for JSON-only schema-v1 task data. The backend validates the returned JSON locally with `parseStructuredAgentPlanJson` before the Android Action screen can create a preview. Invalid, oversized, malformed, or schema-incompatible model output is rejected; it is never retried as executable text. Android sends the validated structured plan to `/v1/agent/plan`, displays the preview, and still requires explicit user confirmation before running the fixed local allow-list (`open_url`, `dial_number`, `compose_email`, `save_note`, or manual review).
 
 This is model-generated planning plus a narrow Android action bridge, not unrestricted autonomous execution. Task descriptions remain data; they cannot invoke tools, access files/contacts/SMS, make calls, send email, submit payments, or change system settings. Real-device acceptance and signed release installation must be performed separately with a physical test device and an authorized signing keystore; CI emulator/debug success does not prove either.
+
+
+## Bounded memory retrieval (PR #81)
+
+`SharedMemory` now exposes `searchText({ query, namespace, limit })` for deterministic lexical retrieval over its bounded in-process records. Key matches rank above tag matches, which rank above value-text matches. Queries are Unicode-normalized (including Hindi), namespace filters are applied before ranking, results are capped, and returned entries are cloned.
+
+This remains process-local lexical retrieval. It is not an embedding model, vector database, durable cross-session store, or account-scoped cloud memory. Hosts must not place secrets or sensitive records in this experimental shared memory; persistent storage requires a separately reviewed adapter with encryption, retention, access control, and deletion semantics.
