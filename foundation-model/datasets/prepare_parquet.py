@@ -141,8 +141,8 @@ def prepare_parquet(
             raise ValueError(
                 "deterministic split produced an empty side; increase corpus size or adjust validation_fraction/seed"
             )
-        os.replace(temporary_paths[0], train_output)
-        os.replace(temporary_paths[1], validation_output)
+        os.replace(temporary_paths[1], train_output)
+        os.replace(temporary_paths[2], validation_output)
         # Keep temporary paths registered so the SQLite dedup database is removed in finally.
 
         records = []
