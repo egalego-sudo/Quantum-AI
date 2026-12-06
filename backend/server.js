@@ -13,6 +13,7 @@ import { classifyCrossrefDoiResult } from "./doi-verification.js";
 import { readLimitedResponseJson, readLimitedResponseText } from "./response-limits.js";
 import { fetchWithSafeRedirects } from "./safe-fetch.js";
 import { extractAtomTag } from "./arxiv-atom.js";
+import { createSupabaseAuth } from "./supabase-auth.js";
 import {
   INTELLIGENCE_ENGINE_INSTRUCTIONS,
   MAX_COMPLETION_CONTINUATIONS,
@@ -28,6 +29,11 @@ const MODEL = process.env.GROQ_MODEL || "openai/gpt-oss-20b";
 const VISION_MODEL = process.env.GROQ_VISION_MODEL || "qwen/qwen3.8-27b";
 const ALLOWED_ORIGINS = new Set(String(process.env.ALLOWED_ORIGINS || "").split(",").map(value => value.trim()).filter(Boolean));
 const APP_ACCESS_TOKEN = String(process.env.APP_ACCESS_TOKEN || "");
+const supabaseAuth = createSupabaseAuth({
+  url: process.env.SUPABASE_URL,
+  anonKey: process.env.SUPABASE_ANON_KEY,
+  serviceRoleKey: process.env.SUPABASE_SERVICE_ROLE_KEY
+});
 const WINDOW_MS = 60_000;
 const configuredMaxRequests = Number(process.env.API_MAX_REQUESTS_PER_MINUTE ?? 20);
 const MAX_REQUESTS = Number.isFinite(configuredMaxRequests)
@@ -749,8 +755,16 @@ const server = http.createServer(async (req, res) => {
   const isQuantumRoute = pathname === "/v1/quantum/backends" ||
     pathname === "/v1/quantum/demo" || pathname.startsWith("/v1/quantum/jobs/");
   const isAgentRoute = ["/v1/agent/plan", "/v1/agent/confirm", "/v1/agent/generate-plan"].includes(pathname);
-  if (!isQuantumRoute && !isAgentRoute && !(req.method === "POST" && ["/v1/generate", "/v1/analyze", "/v1/research"].includes(pathname))) {
+  const isAuthRoute = [
+    "/v1/auth/signup", "/v1/auth/login", "/v1/auth/logout",
+    "/v1/auth/me", "/v1/auth/password", "/v1/auth/password-reset"
+  ].includes(pathname);
+  if (!isQuantumRoute && !isAgentRoute && !isAuthRoute && !(req.method === "POST" && ["/v1/generate", "/v1/analyze", "/v1/research"].includes(pathname))) {
     return send(res, 404, { error: "Not found" }, requestOrigin);
+  }
+  if (isAuthRoute) {
+    const allowed = pathname === "/v1/auth/me" ? req.method === "GET" : req.method === "POST";
+    if (!allowed) return send(res, 405, { error: "Method not allowed" }, requestOrigin);
   }
   if (isQuantumRoute && !(
     (req.method === "GET" && (pathname === "/v1/quantum/backends" || pathname.startsWith("/v1/quantum/jobs/"))) ||
@@ -758,13 +772,59 @@ const server = http.createServer(async (req, res) => {
   )) return send(res, 405, { error: "Method not allowed" }, requestOrigin);
   const ip = clientAddress(req);
   if (isRateLimited(ip)) return send(res, 429, { error: "Rate limit reached. Try again in a minute." }, requestOrigin);
-  if (!APP_ACCESS_TOKEN) return send(res, 503, { error: "Private API authentication is not configured." }, requestOrigin);
   const authorization = String(req.headers.authorization || "");
   const suppliedToken = authorization.startsWith("Bearer ") ? authorization.slice(7).trim() : "";
+  if (isAuthRoute) {
+    try {
+      const input = req.method === "POST" ? await readJsonBody(req, { maxBytes: 32 * 1024 }) : {};
+      if (pathname === "/v1/auth/signup") {
+        const result = await supabaseAuth.signUp(input);
+        return send(res, result.needsEmailVerification ? 202 : 201, result, requestOrigin);
+      }
+      if (pathname === "/v1/auth/login") {
+        return send(res, 200, await supabaseAuth.signIn(input), requestOrigin);
+      }
+      if (pathname === "/v1/auth/me") {
+        const identity = await supabaseAuth.authenticate(suppliedToken);
+        if (!identity) return send(res, 401, { error: "Authentication session is invalid or expired." }, requestOrigin);
+        return send(res, 200, { user: identity.profile }, requestOrigin);
+      }
+      if (pathname === "/v1/auth/logout") {
+        const identity = await supabaseAuth.authenticate(suppliedToken);
+        if (!identity) return send(res, 401, { error: "Authentication session is invalid or expired." }, requestOrigin);
+        return send(res, 200, await supabaseAuth.signOut(suppliedToken), requestOrigin);
+      }
+      if (pathname === "/v1/auth/password") {
+        await supabaseAuth.updatePassword(suppliedToken, input.password);
+        return send(res, 200, { ok: true }, requestOrigin);
+      }
+      if (pathname === "/v1/auth/password-reset") {
+        await supabaseAuth.requestPasswordReset(input.email);
+        return send(res, 202, { ok: true, message: "If the account exists, password recovery instructions have been sent." }, requestOrigin);
+      }
+    } catch (error) {
+      const status = Number.isInteger(error?.statusCode) ? error.statusCode : 502;
+      console.error("QUANTUM AI account request failed:", error?.message || "unknown error");
+      return send(res, status, { error: error?.message || "Account request failed." }, requestOrigin);
+    }
+  }
+  if (!APP_ACCESS_TOKEN && !supabaseAuth.configured) {
+    return send(res, 503, { error: "Private API authentication is not configured." }, requestOrigin);
+  }
   const expected = Buffer.from(APP_ACCESS_TOKEN, "utf8");
   const supplied = Buffer.from(suppliedToken, "utf8");
-  if (expected.length !== supplied.length || !timingSafeEqual(expected, supplied)) {
-    return send(res, 401, { error: "Unauthorized. Configure the private app access token in QUANTUM AI Settings." }, requestOrigin);
+  const legacyTokenValid = expected.length > 0 && expected.length === supplied.length && timingSafeEqual(expected, supplied);
+  if (!legacyTokenValid) {
+    if (!supabaseAuth.configured) {
+      return send(res, 401, { error: "Unauthorized. Sign in to QUANTUM AI or configure the private app access token." }, requestOrigin);
+    }
+    try {
+      const identity = await supabaseAuth.authenticate(suppliedToken);
+      if (!identity) return send(res, 401, { error: "Unauthorized. Sign in to QUANTUM AI." }, requestOrigin);
+    } catch (error) {
+      const status = Number.isInteger(error?.statusCode) ? error.statusCode : 503;
+      return send(res, status, { error: error?.message || "Account authentication is unavailable." }, requestOrigin);
+    }
   }
   try {
     if (req.method === "GET" && pathname === "/v1/quantum/backends") {
