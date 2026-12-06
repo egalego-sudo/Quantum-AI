@@ -129,3 +129,39 @@ test("only an authenticated administrator can change a target account role", asy
   assert.equal(JSON.parse(request.options.body).role, "admin");
   assert.equal(request.options.headers.prefer, "return=representation");
 });
+
+test("account deletion requires a valid session and current-password reauthentication", async () => {
+  const calls = [];
+  const auth = createSupabaseAuth({
+    url: URL, anonKey: ANON, serviceRoleKey: SERVICE,
+    fetchImpl: async (url, options) => {
+      calls.push({ url, options });
+      if (url.endsWith("/auth/v1/user")) return response(200, { id: USER_ID, email: PROFILE.email });
+      if (url.includes("/auth/v1/token")) return response(200, { access_token: "r".repeat(40), expires_in: 3600, user: { id: USER_ID } });
+      if (url.includes("/rest/v1/user_profiles")) return response(200, [PROFILE]);
+      if (url.includes("/auth/v1/admin/users/")) return response(204, null);
+      throw new Error("Unexpected test request: " + url);
+    }
+  });
+  assert.deepEqual(await auth.deleteAccount("s".repeat(40), "current-password"), { ok: true });
+  const deletion = calls.find(call => call.url.includes("/auth/v1/admin/users/"));
+  assert.equal(deletion.options.method, "DELETE");
+  assert.equal(deletion.options.headers.authorization, "Bearer " + SERVICE);
+  assert.ok(calls.some(call => call.url.includes("/auth/v1/token?grant_type=password")));
+});
+
+test("wrong current password prevents account deletion", async () => {
+  const calls = [];
+  const auth = createSupabaseAuth({
+    url: URL, anonKey: ANON, serviceRoleKey: SERVICE,
+    fetchImpl: async (url, options) => {
+      calls.push(url);
+      if (url.endsWith("/auth/v1/user")) return response(200, { id: USER_ID, email: PROFILE.email });
+      if (url.includes("/rest/v1/user_profiles")) return response(200, [PROFILE]);
+      if (url.includes("/auth/v1/token")) return response(401, { message: "invalid credentials" });
+      throw new Error("Unexpected test request: " + url);
+    }
+  });
+  await assert.rejects(auth.deleteAccount("s".repeat(40), "wrong-password"), { statusCode: 401 });
+  assert.equal(calls.some(url => url.includes("/auth/v1/admin/users/")), false);
+});
