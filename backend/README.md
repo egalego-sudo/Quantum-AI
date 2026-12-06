@@ -110,7 +110,8 @@ Configure these backend-only secrets in the hosting provider:
 
 Account API:
 - `POST /v1/auth/signup` — JSON `{ "email", "password", "displayName" }`; passwords must be 12–128 characters. Returns HTTP 202 when email verification is required by Supabase, otherwise 201 with a session.
-- `POST /v1/auth/login` — JSON `{ "email", "password" }`; returns a Supabase access token and the caller's profile.
+- `POST /v1/auth/login` — JSON `{ "email", "password" }`; returns Supabase access/refresh tokens and the caller's profile.
+- `POST /v1/auth/refresh` — JSON `{ "refreshToken" }`; rotates the Supabase access and refresh tokens.
 - `GET /v1/auth/me` — bearer session; returns the current profile and role.
 - `POST /v1/auth/logout` — bearer session; revokes the provider session.
 - `POST /v1/auth/password` — bearer session and JSON `{ "password" }`; updates the password.
@@ -118,7 +119,7 @@ Account API:
 
 Supabase Auth owns password hashing, email verification settings, JWT issuance, session expiry and recovery delivery. QUANTUM AI does not store raw passwords or create its own JWTs. New accounts receive the `user` role. Promote an administrator only through a trusted database-owner operation after verifying the person's identity; never accept a role from signup/profile input. The server validates each Supabase bearer token with Auth and loads the role from the protected profile table. Existing `APP_ACCESS_TOKEN` authentication remains available for backward compatibility during migration.
 
-The database integration is **optional and fails closed** when any Supabase setting is absent. A configured Supabase project, applied migration, valid secrets, email provider settings, SMTP/recovery templates and live end-to-end signup/login/recovery must be verified before calling cloud accounts production-ready. This PR does not provision a paid cloud project, configure DNS/SMTP, or add Android account screens; those are separate deployment/client steps. Do not paste service-role secrets into ChatGPT or commit them.
+The database integration is **optional and fails closed** when any Supabase setting is absent. A configured Supabase project, applied migration, valid secrets, email provider settings, SMTP/recovery templates and live end-to-end signup/login/recovery must be verified before calling cloud accounts production-ready. This PR does not provision a paid cloud project or configure DNS/SMTP; those are separate deployment steps. The Android Account screen now exposes signup/login, profile, manual session refresh, password recovery/update, role management and account deletion. The Android Memory screen exposes a separate default-off Cloud Memory opt-in, save, search and per-entry delete controls. Do not paste service-role secrets into ChatGPT or commit them.
 
 Additional account controls:
 - `PATCH /v1/admin/users/{user-id}/role` — administrator-only JSON `{ "role": "user" | "admin" }`. The caller's role is loaded from the protected profile row; a request body cannot grant its own role.
