@@ -143,7 +143,7 @@ def prepare_parquet(
             )
         os.replace(temporary_paths[0], train_output)
         os.replace(temporary_paths[1], validation_output)
-        temporary_paths.clear()
+        # Keep temporary paths registered so the SQLite dedup database is removed in finally.
 
         records = []
         for suffix, path, split in (
