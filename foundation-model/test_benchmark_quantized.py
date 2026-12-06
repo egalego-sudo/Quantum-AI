@@ -44,7 +44,7 @@ class QuantizedBenchmarkTests(unittest.TestCase):
                     "usage": "evaluate",
                     "split": "test",
                     "attribution": "Synthetic held-out test fixture",
-                    "review_status": "approved"
+                    "review_status": "approved",
                     "source_revision": "0123456789abcdef0123456789abcdef01234567",
                     "source_files": ["synthetic-test-fixture.txt"],
                     "reviewed_by": "automated-test-fixture",
