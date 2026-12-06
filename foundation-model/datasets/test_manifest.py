@@ -61,7 +61,7 @@ class DatasetManifestTests(unittest.TestCase):
             "manifest_version": 1,
             "datasets": [valid_record(usage="train", split="test")],
         })
-        self.assertTrue(any("validation/test" in error for error in errors))
+        self.assertTrue(any("requires split=train" in error for error in errors))
 
     def test_approved_training_requires_provenance_privacy_and_commercial_review(self):
         record = valid_record(usage="train", split="train")
