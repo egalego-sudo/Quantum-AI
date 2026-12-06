@@ -310,6 +310,11 @@ private fun AstraApp(
     var memories by remember { mutableStateOf(prefs.getString("memories", "") ?: "") }
     var memoryDraft by remember { mutableStateOf(prefs.getString("memories", "") ?: "") }
     var useMemoryInChat by remember { mutableStateOf(prefs.getBoolean("use_memory_in_chat", false)) }
+    var cloudMemoryOptIn by remember { mutableStateOf(prefs.getBoolean("cloud_memory_opt_in", false)) }
+    var cloudMemoryQuery by remember { mutableStateOf("") }
+    var cloudMemoryEntries by remember { mutableStateOf(emptyList<JSONObject>()) }
+    var cloudMemoryStatus by remember { mutableStateOf("Cloud Memory डिफ़ॉल्ट रूप से बंद है।") }
+    var cloudMemoryBusy by remember { mutableStateOf(false) }
     var projectInput by remember { mutableStateOf("") }
     var projects by remember { mutableStateOf(prefs.getString("projects", "") ?: "") }
     var chat by remember { mutableStateOf(restoreChatHistory(prefs.getString("chat_history", null))) }
@@ -375,6 +380,49 @@ private fun AstraApp(
         memoryDraft = memories
         memoryInput = ""
         Toast.makeText(context, "Memory सुरक्षित हो गई", Toast.LENGTH_SHORT).show()
+    }
+    fun saveCloudMemory() {
+        val note = memoryInput.trim()
+        if (!cloudMemoryOptIn) { cloudMemoryStatus = "पहले Cloud Memory के लिए स्पष्ट opt-in चालू करें।"; return }
+        if (note.isBlank() || AppSecurity.accessToken.isBlank()) { cloudMemoryStatus = "नोट लिखें और Account स्क्रीन में login करें।"; return }
+        cloudMemoryBusy = true
+        activity.lifecycleScope.launch {
+            try {
+                val payload = JSONObject().put("key", "note-" + java.util.UUID.randomUUID().toString())
+                    .put("namespace", "personal").put("value", JSONObject().put("text", note))
+                    .put("tags", JSONArray().put("personal-note")).put("consent", true)
+                withContext(Dispatchers.IO) { accountApiRequest(backend, "/v1/memory", "POST", payload, AppSecurity.accessToken) }
+                memoryInput = ""
+                cloudMemoryStatus = "निजी Cloud Memory सुरक्षित हो गई।"
+            } catch (error: Exception) { cloudMemoryStatus = error.message ?: "Cloud Memory सेव नहीं हो पाई।" }
+            finally { cloudMemoryBusy = false }
+        }
+    }
+    fun loadCloudMemory() {
+        if (!cloudMemoryOptIn || AppSecurity.accessToken.isBlank()) { cloudMemoryStatus = "Cloud Memory चालू करें और Account में login करें।"; return }
+        cloudMemoryBusy = true
+        activity.lifecycleScope.launch {
+            try {
+                val query = URLEncoder.encode(cloudMemoryQuery.trim(), "UTF-8")
+                val result = withContext(Dispatchers.IO) { accountApiRequest(backend, "/v1/memory?namespace=personal&q=$query&limit=20", "GET", null, AppSecurity.accessToken) }
+                val entries = result.optJSONArray("entries") ?: JSONArray()
+                cloudMemoryEntries = List(entries.length()) { entries.getJSONObject(it) }
+                cloudMemoryStatus = "${cloudMemoryEntries.size} निजी Cloud Memory entries मिलीं।"
+            } catch (error: Exception) { cloudMemoryStatus = error.message ?: "Cloud Memory पढ़ी नहीं जा सकी।" }
+            finally { cloudMemoryBusy = false }
+        }
+    }
+    fun deleteCloudMemory(id: String) {
+        if (id.isBlank() || cloudMemoryBusy) return
+        cloudMemoryBusy = true
+        activity.lifecycleScope.launch {
+            try {
+                withContext(Dispatchers.IO) { accountApiRequest(backend, "/v1/memory/$id", "DELETE", null, AppSecurity.accessToken) }
+                cloudMemoryEntries = cloudMemoryEntries.filterNot { it.optString("id") == id }
+                cloudMemoryStatus = "Cloud Memory entry मिटा दी गई।"
+            } catch (error: Exception) { cloudMemoryStatus = error.message ?: "Cloud Memory delete नहीं हुई।" }
+            finally { cloudMemoryBusy = false }
+        }
     }
     fun addProject(value: String) {
         val note = value.trim()
@@ -879,6 +927,32 @@ private fun AstraApp(
             "Memory" -> SimplePage("ADVANCED PRIVATE MEMORY", "QUANTUM AI आपकी लिखी हुई यादें इसी फोन में सुरक्षित रखता है। Memory को AI चैट में भेजना अलग से आपकी अनुमति पर निर्भर है।") {
                 OutlinedTextField(memoryInput, { memoryInput = it }, Modifier.fillMaxWidth(), label = { Text("व्यक्तिगत तथ्य, पसंद या प्रोजेक्ट नोट") }, minLines = 2)
                 Button(enabled = memoryInput.isNotBlank(), onClick = { addMemory(memoryInput) }, colors = ButtonDefaults.buttonColors(containerColor = white, contentColor = ink)) { Text("Memory में सेव करें") }
+                HorizontalDivider(color = line)
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Cloud Memory · Account Sync", color = white, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                        Text("स्पष्ट अनुमति पर नोट Supabase PostgreSQL में आपके Account के साथ सेव होंगे। यह स्थानीय Memory से अलग है।", color = muted, fontSize = 10.sp)
+                    }
+                    Switch(checked = cloudMemoryOptIn, onCheckedChange = {
+                        cloudMemoryOptIn = it
+                        prefs.edit().putBoolean("cloud_memory_opt_in", it).commit()
+                        cloudMemoryStatus = if (it) "Cloud Memory opt-in चालू है; नया नोट भेजने के लिए अलग Save बटन दबाएँ।" else "Cloud Memory में नए Save/Read बंद हैं; पुराने नोट वहीं रहेंगे।"
+                    })
+                }
+                OutlinedButton(enabled = cloudMemoryOptIn && !cloudMemoryBusy && memoryInput.isNotBlank(), onClick = { saveCloudMemory() }, modifier = Modifier.fillMaxWidth()) {
+                    Text(if (cloudMemoryBusy) "Cloud Memory…" else "वर्तमान नोट Cloud Memory में सेव करें")
+                }
+                OutlinedTextField(cloudMemoryQuery, { cloudMemoryQuery = it }, Modifier.fillMaxWidth(), label = { Text("Cloud Memory खोजें") }, singleLine = true)
+                OutlinedButton(enabled = cloudMemoryOptIn && !cloudMemoryBusy, onClick = { loadCloudMemory() }, modifier = Modifier.fillMaxWidth()) { Text("Cloud Memory पढ़ें / खोजें") }
+                Text("Cloud स्थिति: $cloudMemoryStatus", color = mint, fontSize = 10.sp)
+                cloudMemoryEntries.forEach { entry ->
+                    Column(Modifier.fillMaxWidth().background(charcoal, RoundedCornerShape(10.dp)).padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(entry.optString("entry_key"), color = white, fontWeight = FontWeight.Bold, fontSize = 11.sp)
+                        Text(entry.optJSONObject("content")?.optString("text") ?: entry.optString("content"), color = muted, fontSize = 11.sp)
+                        TextButton(enabled = !cloudMemoryBusy, onClick = { deleteCloudMemory(entry.optString("id")) }) { Text("यह Cloud Memory मिटाएँ", color = Color(0xFFFF8A80)) }
+                    }
+                }
+                Text("Cloud opt-in बंद करने से पहले सेव हुए नोट अपने-आप नहीं मिटते। उन्हें ऊपर से अलग-अलग हटाएँ या Account deletion करें।", color = muted, fontSize = 10.sp)
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Column(Modifier.weight(1f)) {
                         Text("AI चैट में Personal Context इस्तेमाल करें", color = white, fontSize = 12.sp, fontWeight = FontWeight.Bold)
@@ -1591,7 +1665,7 @@ private fun accountApiRequest(
     payload: JSONObject? = null,
     bearerToken: String = ""
 ): JSONObject {
-    require(path.startsWith("/v1/auth/") || path.startsWith("/v1/admin/users/")) { "Unsupported account endpoint." }
+    require(path.startsWith("/v1/auth/") || path.startsWith("/v1/admin/users/") || path == "/v1/memory" || path.startsWith("/v1/memory/")) { "Unsupported account endpoint." }
     val clean = baseUrl.trim().trimEnd('/')
     require(isTrustedBackend(clean)) { "केवल आधिकारिक QUANTUM AI backend स्वीकार है।" }
     val connection = (URL(clean + path).openConnection() as HttpURLConnection).apply {
