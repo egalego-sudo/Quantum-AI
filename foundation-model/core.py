@@ -224,7 +224,15 @@ def load_checkpoint(
         raise ValueError("checkpoint root must be a dictionary")
     if payload.get("format") != "quantum-gpt-research-v1":
         raise ValueError("unsupported checkpoint format")
-    if payload.get("tokenizer") != "utf8-byte-v1":
+    tokenizer_kind = payload.get("tokenizer")
+    tokenizer_config = payload.get("tokenizer_config")
+    if tokenizer_kind == "utf8-byte-v1":
+        if tokenizer_config is not None:
+            raise ValueError("byte-tokenizer checkpoint must not contain a BPE configuration")
+    elif tokenizer_kind == "quantum-bpe-v1":
+        if not isinstance(tokenizer_config, dict) or tokenizer_config.get("format") != "quantum-bpe-v1":
+            raise ValueError("BPE checkpoint is missing its tokenizer configuration")
+    else:
         raise ValueError("unsupported checkpoint tokenizer")
 
     config_data = payload.get("config")
@@ -235,6 +243,15 @@ def load_checkpoint(
         config = ModelConfig(**config_data)
     except (TypeError, ValueError) as exc:
         raise ValueError("checkpoint model configuration is invalid") from exc
+
+    if tokenizer_kind == "quantum-bpe-v1":
+        from bpe_tokenizer import BytePairTokenizer
+        try:
+            tokenizer = BytePairTokenizer(tokenizer_config.get("merges"))
+        except (TypeError, ValueError) as exc:
+            raise ValueError("checkpoint BPE tokenizer configuration is invalid") from exc
+        if tokenizer.vocab_size != config.vocab_size:
+            raise ValueError("checkpoint BPE vocabulary does not match model configuration")
 
     state = payload.get("state_dict")
     if not isinstance(state, dict) or not all(
@@ -265,6 +282,21 @@ def load_checkpoint(
     metadata = {
         key: value
         for key, value in payload.items()
-        if key not in {"format", "tokenizer", "config", "state_dict"}
+        if key not in {"format", "tokenizer", "tokenizer_config", "config", "state_dict"}
     }
     return model, metadata
+
+
+
+def load_tokenizer(metadata: dict[str, object]):
+    """Reconstruct the exact tokenizer recorded by a validated checkpoint."""
+    kind = metadata.get("tokenizer", "utf8-byte-v1")
+    if kind == "utf8-byte-v1":
+        return ByteTokenizer()
+    if kind == "quantum-bpe-v1":
+        from bpe_tokenizer import BytePairTokenizer
+        config = metadata.get("tokenizer_config")
+        if not isinstance(config, dict) or config.get("format") != "quantum-bpe-v1":
+            raise ValueError("checkpoint BPE tokenizer metadata is invalid")
+        return BytePairTokenizer(config.get("merges"))
+    raise ValueError("unsupported checkpoint tokenizer")
