@@ -132,3 +132,22 @@ permissions and approval decision. The current utility performs exact
 deduplication only; it does not detect paraphrases, benchmark leakage,
 personal information, or harmful content. Keep the original source and
 document your review.
+
+## Experimental byte-pair tokenizer
+
+Alongside the backwards-compatible UTF-8 byte tokenizer used by existing
+checkpoints, `bpe_tokenizer.py` provides a deterministic byte-pair tokenizer.
+It begins with all 256 byte values, learns frequent adjacent merges from
+reviewed local text, and therefore round-trips Hindi, English and emoji
+without an unknown-token fallback. Its JSON vocabulary is versioned and
+validated on load.
+
+```bash
+python foundation-model/bpe_tokenizer.py
+python -m unittest foundation-model/test_bpe_tokenizer.py -v
+```
+
+This tokenizer is a separately tested research component; existing model
+checkpoints and the current training CLI still use the byte tokenizer.
+Switching a checkpoint to BPE requires a model vocabulary matching the saved
+tokenizer and is intentionally not done implicitly.
