@@ -135,7 +135,7 @@ def train_ppo(args) -> Path:
         if advantages.numel() > 1:
             advantages = (advantages - advantages.mean()) / advantages.std(unbiased=False).clamp_min(1e-6)
 
-        policy.train()
+        policy.eval()  # Keep rollout and updated-policy log probabilities on the same dropout-free path.
         for _ in range(args.ppo_epochs):
             new_logps_all, old_logps_all, adv_all = [], [], []
             new_values, old_values_batch, returns = [], [], []
