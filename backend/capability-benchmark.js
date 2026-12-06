@@ -45,6 +45,8 @@ function cleanText(value, maxBytes, label) {
 function safeMessage(error) {
   return String(error?.message || error || "Unknown benchmark error")
     .replace(/[\r\n\t]+/g, " ")
+    .replace(/Bearer\s+[A-Za-z0-9._~+\/-]+=*/gi, "Bearer [REDACTED]")
+    .replace(/(api[_-]?key|access[_-]?token|password|secret)(\s*[:=]\s*)[^\s,;]+/gi, "$1$2[REDACTED]")
     .slice(0, 500);
 }
 
@@ -93,13 +95,13 @@ function normalizeEvaluation(value) {
   };
 }
 
-async function invokeWithTimeout(invoke, input, timeoutMs) {
+async function invokeWithTimeout(invoke, input, timeoutMs, { code = "BENCHMARK_TIMEOUT", message = "Benchmark invocation timed out." } = {}) {
   const controller = new AbortController();
   let timer;
   const timeout = new Promise((_, reject) => {
     timer = setTimeout(() => {
-      const error = new Error("Benchmark invocation timed out.");
-      error.code = "BENCHMARK_TIMEOUT";
+      const error = new Error(message);
+      error.code = code;
       controller.abort(error);
       reject(error);
     }, timeoutMs);
@@ -198,16 +200,24 @@ export async function runCapabilityBenchmark({
         throw new TypeError("Model adapter returned no text response.");
       }
       const responseDigest = digest(responseText);
-      const evaluation = normalizeEvaluation(await evaluator.evaluate({
-        case: { ...testCase },
-        response: responseText,
-        responseMetadata: typeof raw === "object" && raw !== null ? {
-          provider: String(raw.provider || providerId).slice(0, 80),
-          model: String(raw.model || modelId).slice(0, 150),
-          inputTokens: Number.isSafeInteger(raw.inputTokens) && raw.inputTokens >= 0 ? raw.inputTokens : null,
-          outputTokens: Number.isSafeInteger(raw.outputTokens) && raw.outputTokens >= 0 ? raw.outputTokens : null
-        } : { provider: providerId, model: modelId, inputTokens: null, outputTokens: null }
-      }));
+      const responseMetadata = typeof raw === "object" && raw !== null ? {
+        provider: String(raw.provider || providerId).slice(0, 80),
+        model: String(raw.model || modelId).slice(0, 150),
+        inputTokens: Number.isSafeInteger(raw.inputTokens) && raw.inputTokens >= 0 ? raw.inputTokens : null,
+        outputTokens: Number.isSafeInteger(raw.outputTokens) && raw.outputTokens >= 0 ? raw.outputTokens : null
+      } : { provider: providerId, model: modelId, inputTokens: null, outputTokens: null };
+      const evaluated = await invokeWithTimeout(
+        ({ signal }) => evaluator.evaluate({
+          case: { ...testCase },
+          response: responseText,
+          responseMetadata,
+          signal
+        }),
+        {},
+        boundedTimeout,
+        { code: "BENCHMARK_EVALUATOR_TIMEOUT", message: "Benchmark evaluator timed out." }
+      );
+      const evaluation = normalizeEvaluation(evaluated);
       results.push({
         caseId: testCase.id,
         capability: testCase.capability,
