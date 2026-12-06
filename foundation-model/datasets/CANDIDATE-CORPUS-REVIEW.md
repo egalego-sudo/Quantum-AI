@@ -49,3 +49,14 @@ python foundation-model/train.py \
 ```
 
 Tune steps, batch size, context length, model width/layers and corpus size only after measuring the available training hardware. The command above is a reproducible starting template, not evidence that training has already run or that the resulting small research model will be production-capable.
+
+
+## Additional machine-enforced approval evidence
+
+The manifest validator also requires a pinned `source_revision`, exact
+`source_files`, reviewer identity, review date, durable review evidence and
+an explicit privacy review for any approved train/evaluation record. Training
+requires `commercial_use_approved: true` and `split=train`; evaluation
+requires a held-out validation/test split. These fields are not populated in
+this candidate review because no actual corpus artifact has been downloaded
+and audited. The production manifest therefore remains empty by design.
