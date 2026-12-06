@@ -1,6 +1,12 @@
 const TASK_TYPES = new Set(["chat", "reasoning", "coding", "research"]);
 const MODEL_ID = /^[A-Za-z0-9][A-Za-z0-9._/-]{0,149}$/;
 
+function invalidRoute(message) {
+  const error = new TypeError(message);
+  error.statusCode = 400;
+  return error;
+}
+
 function configuredModel(value, name) {
   const model = String(value ?? "").trim();
   if (!model || !MODEL_ID.test(model) || model.includes("..")) {
@@ -30,12 +36,17 @@ export function createGroqModelRouter({
   const vision = visionModel ? configuredModel(visionModel, "visionModel") : null;
 
   function route({ taskType = "chat", modality = "text" } = {}) {
-    if (!TASK_TYPES.has(taskType)) throw new TypeError("taskType must be chat, reasoning, coding, or research.");
-    if (modality !== "text" && modality !== "image") throw new TypeError("modality must be text or image; video and audio routes are not implemented.");
+    if (typeof taskType !== "string" || !TASK_TYPES.has(taskType)) {
+      throw invalidRoute("taskType must be chat, reasoning, coding, or research.");
+    }
+    if (typeof modality !== "string" || (modality !== "text" && modality !== "image")) {
+      throw invalidRoute("modality must be text or image; video and audio routes are not implemented.");
+    }
     if (modality === "image") {
       if (!vision) {
         const error = new Error("An image-capable model route is not configured.");
         error.code = "MODEL_ROUTE_UNAVAILABLE";
+        error.statusCode = 503;
         throw error;
       }
       return { provider: "groq", model: vision, taskType, modality, fallbackUsed: false };

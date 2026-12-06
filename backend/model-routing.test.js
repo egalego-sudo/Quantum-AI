@@ -21,13 +21,15 @@ test("routes text tasks to explicitly configured models and falls back transpare
 test("images never silently fall back to a text-only route", () => {
   assert.equal(createGroqModelRouter(defaults).route({ modality: "image" }).model, defaults.visionModel);
   const noVision = createGroqModelRouter({ ...defaults, visionModel: "" });
-  assert.throws(() => noVision.route({ modality: "image" }), error => error.code === "MODEL_ROUTE_UNAVAILABLE");
+  assert.throws(() => noVision.route({ modality: "image" }), error => error.code === "MODEL_ROUTE_UNAVAILABLE" && error.statusCode === 503);
 });
 
-test("only known task and modality identifiers are accepted", () => {
+test("only known task and modality identifiers are accepted as client errors", () => {
   const router = createGroqModelRouter(defaults);
-  assert.throws(() => router.route({ taskType: "shell" }), /taskType/);
-  assert.throws(() => router.route({ modality: "video" }), /modality/);
+  assert.throws(() => router.route({ taskType: "shell" }), error => /taskType/.test(error.message) && error.statusCode === 400);
+  assert.throws(() => router.route({ modality: "video" }), error => /modality/.test(error.message) && error.statusCode === 400);
+  assert.throws(() => router.route({ taskType: 1 }), error => error.statusCode === 400);
+  assert.throws(() => router.route({ modality: null }), error => error.statusCode === 400);
 });
 
 test("model identifiers are validated and environment routing is deterministic", () => {

@@ -83,6 +83,14 @@ test("private API requires bearer token and keeps health response minimal", asyn
   });
   assert.equal(authorizedButInvalid.status, 400, "valid token should pass authentication and reach input validation");
 
+  const invalidTaskRoute = await fetch(base + "/v1/generate", {
+    method: "POST",
+    headers: { "content-type": "application/json", authorization: "Bearer test-only-secret-token" },
+    body: JSON.stringify({ prompt: "test", taskType: "execute-command" })
+  });
+  assert.equal(invalidTaskRoute.status, 400, "unknown task types must be rejected before provider calls");
+  assert.match((await invalidTaskRoute.json()).error, /taskType/);
+
   const disallowedOrigin = await fetch(base + "/health", { headers: { origin: "https://evil.example" } });
   assert.equal(disallowedOrigin.headers.get("access-control-allow-origin"), null);
 
