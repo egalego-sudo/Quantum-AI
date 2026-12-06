@@ -143,11 +143,50 @@ without an unknown-token fallback. Its JSON vocabulary is versioned and
 validated on load.
 
 ```bash
-python foundation-model/bpe_tokenizer.py
-python -m unittest foundation-model/test_bpe_tokenizer.py -v
+python -m unittest discover -s foundation-model -p 'test_*.py' -v
 ```
 
 This tokenizer is a separately tested research component; existing model
 checkpoints and the current training CLI still use the byte tokenizer.
 Switching a checkpoint to BPE requires a model vocabulary matching the saved
 tokenizer and is intentionally not done implicitly.
+
+## Instruction-tuning data preparation
+
+`prepare_instructions.py` validates a JSONL file of reviewed
+`prompt`/`response` pairs and creates a deterministic text corpus in a
+simple instruction/response format. It emits a manifest draft with
+`usage=not_permitted` and `review_status=pending`; it does not grant data
+rights or approve training. After a human verifies provenance, consent,
+privacy, license and quality, the approved corpus can be passed to the
+existing next-token training CLI as a small supervised fine-tuning run.
+
+```bash
+python foundation-model/prepare_instructions.py \
+  --input ./reviewed-instructions.jsonl \
+  --output ./prepared/instructions.txt \
+  --manifest-output ./prepared/instructions-manifest.json \
+  --dataset-id reviewed-instructions-v1 \
+  --source-url https://example.org/dataset-card \
+  --license-id CC-BY-4.0
+```
+
+This is supervised instruction-corpus preparation, not RLHF. No reward
+model, human preference collection, PPO/DPO run, or safety alignment result
+is claimed by this utility.
+
+## CPU dynamic INT8 inference export
+
+`quantize.py` safely loads a validated research checkpoint, dynamically
+quantizes eligible linear layers to INT8 on CPU, traces a logits-only
+TorchScript inference module, and writes a JSON provenance sidecar with the
+source checkpoint SHA-256 and model configuration. Quantization is an
+inference artifact; it does not modify the original checkpoint or guarantee
+a speedup on every CPU. Benchmark latency and quality on the target hardware
+before deployment.
+
+```bash
+python foundation-model/quantize.py \
+  --checkpoint ./quantum-small.pt \
+  --output ./quantum-small-int8.ts
+```
