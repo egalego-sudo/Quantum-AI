@@ -17,6 +17,13 @@ function boundedText(value, max = 4_000) {
   return String(value ?? "").trim().slice(0, max);
 }
 
+function searchTerms(value) {
+  return [...new Set(String(value ?? "")
+    .normalize("NFKC")
+    .toLocaleLowerCase()
+    .match(/[\\p{L}\\p{M}\\p{N}]+/gu) || [])];
+}
+
 function clone(value) {
   return value === undefined ? undefined : structuredClone(value);
 }
@@ -83,6 +90,49 @@ export class SharedMemory {
     const before = this.#entries.length;
     this.#entries = this.#entries.filter(item => !(item.key === key && item.namespace === namespace));
     return before !== this.#entries.length;
+  }
+
+  /**
+   * Bounded lexical retrieval over this process-local memory. This is not
+   * embedding-based semantic search and never crosses an explicit namespace.
+   */
+  searchText({ query, namespace, limit = 10 } = {}) {
+    const queryTerms = searchTerms(query);
+    if (!queryTerms.length) return [];
+    const safeLimit = Number.isFinite(Number(limit))
+      ? Math.max(1, Math.min(100, Math.floor(Number(limit))))
+      : 10;
+    const phrase = String(query ?? "").normalize("NFKC").toLocaleLowerCase().trim();
+    const ranked = this.#entries
+      .filter(entry => !namespace || entry.namespace === namespace)
+      .map(entry => {
+        let valueText = "";
+        try {
+          valueText = typeof entry.value === "string" ? entry.value : JSON.stringify(entry.value ?? "");
+        } catch {
+          valueText = "";
+        }
+        const keyTerms = new Set(searchTerms(entry.key));
+        const tagTerms = new Set(searchTerms(entry.tags.join(" ")));
+        const valueTerms = new Set(searchTerms(valueText));
+        let score = 0;
+        let matched = 0;
+        for (const term of queryTerms) {
+          const weight = (keyTerms.has(term) ? 6 : 0) +
+            (tagTerms.has(term) ? 4 : 0) +
+            (valueTerms.has(term) ? 1 : 0);
+          if (weight > 0) matched++;
+          score += weight;
+        }
+        if (phrase.length >= 3 && (entry.key.normalize("NFKC").toLocaleLowerCase().includes(phrase) ||
+            valueText.normalize("NFKC").toLocaleLowerCase().includes(phrase))) score += 2;
+        const coverage = matched / queryTerms.length;
+        return { entry, score: score * (0.5 + coverage / 2), coverage };
+      })
+      .filter(item => item.score > 0)
+      .sort((a, b) => b.score - a.score || b.coverage - a.coverage ||
+        b.entry.updatedAt.localeCompare(a.entry.updatedAt) || a.entry.key.localeCompare(b.entry.key));
+    return ranked.slice(0, safeLimit).map(item => clone(item.entry));
   }
 
   snapshot() {
