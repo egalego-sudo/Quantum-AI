@@ -110,13 +110,21 @@ begin
   end if;
   if tg_op = 'INSERT' then
     -- Serialize inserts for this account so concurrent requests cannot race
-    -- past the per-user entry cap.
+    -- past the per-user entry cap. An UPSERT of an existing key is an update
+    -- semantically and must remain possible when the account is at the cap.
     perform pg_advisory_xact_lock(hashtext(new.user_id::text));
-    select count(*) into existing_count
-    from public.user_memory_entries
-    where user_id = new.user_id;
-    if existing_count >= 100 then
-      raise exception 'QUANTUM memory entry limit reached' using errcode = '54000';
+    if not exists (
+      select 1 from public.user_memory_entries
+      where user_id = new.user_id
+        and namespace = new.namespace
+        and entry_key = new.entry_key
+    ) then
+      select count(*) into existing_count
+      from public.user_memory_entries
+      where user_id = new.user_id;
+      if existing_count >= 100 then
+        raise exception 'QUANTUM memory entry limit reached' using errcode = '54000';
+      end if;
     end if;
   end if;
   return new;
