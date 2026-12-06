@@ -130,3 +130,5 @@ Opt-in cloud memory API (requires a signed-in account JWT; the legacy shared app
 - `DELETE /v1/memory/{entry-uuid}` — deletes only an entry owned by the authenticated account.
 
 Cloud memory is durable PostgreSQL JSONB storage with per-user row-level security, owner indexes and bounded tags/content. Retrieval is lexical, not embeddings/vector search. The app must present a clear opt-in and controls to inspect/delete memory before exposing these endpoints in its UI.
+
+- `POST /v1/auth/delete-account` — bearer session plus JSON `{ "password" }`; requires current-password reauthentication and deletes the Supabase Auth user. The database foreign-key cascades remove the profile and that account's cloud memory. Treat this as an irreversible user-requested operation.
