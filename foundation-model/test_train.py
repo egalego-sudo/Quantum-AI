@@ -96,7 +96,7 @@ class TrainingTests(unittest.TestCase):
                     "languages": ["en", "hi"],
                     "sha256": hashlib.sha256(corpus.read_bytes()).hexdigest(),
                     "usage": "train", "split": "train",
-                    "attribution": "Local test fixture", "review_status": "approved"
+                    "attribution": "Local test fixture", "review_status": "approved",
                     "source_revision": "0123456789abcdef0123456789abcdef01234567",
                     "source_files": ["synthetic-test-fixture.txt"],
                     "reviewed_by": "automated-test-fixture",
@@ -221,7 +221,7 @@ class TrainingTests(unittest.TestCase):
                     "languages": ["en"],
                     "sha256": "a" * 64,
                     "usage": "train", "split": "train",
-                    "attribution": "Test", "review_status": "approved"
+                    "attribution": "Test", "review_status": "approved",
                     "source_revision": "0123456789abcdef0123456789abcdef01234567",
                     "source_files": ["synthetic-test-fixture.txt"],
                     "reviewed_by": "automated-test-fixture",
@@ -257,7 +257,7 @@ class TrainingTests(unittest.TestCase):
                     "languages": ["en"],
                     "sha256": hashlib.sha256(corpus.read_bytes()).hexdigest(),
                     "usage": "train", "split": "train",
-                    "attribution": "Test", "review_status": "approved"
+                    "attribution": "Test", "review_status": "approved",
                     "source_revision": "0123456789abcdef0123456789abcdef01234567",
                     "source_files": ["synthetic-test-fixture.txt"],
                     "reviewed_by": "automated-test-fixture",
