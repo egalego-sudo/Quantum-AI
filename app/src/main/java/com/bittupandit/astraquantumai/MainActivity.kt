@@ -1665,7 +1665,7 @@ private fun accountApiRequest(
     payload: JSONObject? = null,
     bearerToken: String = ""
 ): JSONObject {
-    require(path.startsWith("/v1/auth/") || path.startsWith("/v1/admin/users/") || path == "/v1/memory" || path.startsWith("/v1/memory/")) { "Unsupported account endpoint." }
+    require(path.startsWith("/v1/auth/") || path.startsWith("/v1/admin/users/") || path == "/v1/memory" || path.startsWith("/v1/memory?") || path.startsWith("/v1/memory/")) { "Unsupported account endpoint." }
     val clean = baseUrl.trim().trimEnd('/')
     require(isTrustedBackend(clean)) { "केवल आधिकारिक QUANTUM AI backend स्वीकार है।" }
     val connection = (URL(clean + path).openConnection() as HttpURLConnection).apply {
