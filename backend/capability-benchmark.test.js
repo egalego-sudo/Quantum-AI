@@ -37,8 +37,9 @@ test("benchmark records adapter identity, response digest and evaluator evidence
   });
   assert.equal(report.summary.totalCases, 1);
   assert.equal(report.summary.evaluatedCases, 1);
-  assert.equal(report.summary.overallScore, 1);
-  assert.equal(report.summary.scoreStatus, "complete");
+  assert.equal(report.summary.overallScore, null);
+  assert.equal(report.summary.scoreStatus, "incomplete_dimension_coverage");
+  assert.equal(report.summary.dimensions.find(item => item.capability === "complex_reasoning").score, 1);
   assert.match(report.results[0].responseSha256, /^[a-f0-9]{64}$/);
   assert.deepEqual(report.results[0].evidence, ["Test evaluator inspected the literal verification marker."]);
   assert.equal("response" in report.results[0], false);
@@ -53,7 +54,7 @@ test("incomplete evaluation never emits an overall score", async () => {
     model: "test-model"
   });
   assert.equal(report.summary.overallScore, null);
-  assert.equal(report.summary.scoreStatus, "incomplete_no_overall_score");
+  assert.equal(report.summary.scoreStatus, "incomplete_dimension_coverage");
   assert.equal(report.summary.dimensions.find(item => item.capability === "complex_reasoning").score, null);
 });
 
