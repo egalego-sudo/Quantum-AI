@@ -98,3 +98,37 @@ The selector is exercised by backend unit tests and is wired into `POST /v1/gene
 ### IBM Quantum job submission safety
 
 IBM Quantum hardware job submission is disabled by default. The backend may list available backends when IBM credentials are configured, but it will reject actual job submissions unless the operator explicitly sets `IBM_QUANTUM_SUBMISSIONS_ENABLED=true` in the server environment. Enable this only after reviewing the selected IBM Quantum plan, instance allocation, and usage quota. Keep `IBM_QUANTUM_API_KEY` and `IBM_QUANTUM_SERVICE_CRN` server-side; never place them in the Android app or source repository.
+
+## Cloud accounts, database profiles and roles
+
+The optional cloud account service uses **Supabase Auth + PostgreSQL**. Apply `backend/migrations/001_user_profiles.sql` to the Supabase project's SQL editor before enabling the service. The migration creates a profile for each Auth user, enables row-level security, permits authenticated users to read only their own profile, and keeps profile writes/role assignment on the trusted server side.
+
+Configure these backend-only secrets in the hosting provider:
+- `SUPABASE_URL`: HTTPS project URL.
+- `SUPABASE_ANON_KEY`: public Auth client key, used only by the backend Auth REST calls.
+- `SUPABASE_SERVICE_ROLE_KEY`: privileged database key. This is a server secret and must never be included in the APK, source control, logs, or client responses.
+
+Account API:
+- `POST /v1/auth/signup` — JSON `{ "email", "password", "displayName" }`; passwords must be 12–128 characters. Returns HTTP 202 when email verification is required by Supabase, otherwise 201 with a session.
+- `POST /v1/auth/login` — JSON `{ "email", "password" }`; returns a Supabase access token and the caller's profile.
+- `GET /v1/auth/me` — bearer session; returns the current profile and role.
+- `POST /v1/auth/logout` — bearer session; revokes the provider session.
+- `POST /v1/auth/password` — bearer session and JSON `{ "password" }`; updates the password.
+- `POST /v1/auth/password-reset` — JSON `{ "email" }`; delegates recovery email delivery to Supabase Auth.
+
+Supabase Auth owns password hashing, email verification settings, JWT issuance, session expiry and recovery delivery. QUANTUM AI does not store raw passwords or create its own JWTs. New accounts receive the `user` role. Promote an administrator only through a trusted database-owner operation after verifying the person's identity; never accept a role from signup/profile input. The server validates each Supabase bearer token with Auth and loads the role from the protected profile table. Existing `APP_ACCESS_TOKEN` authentication remains available for backward compatibility during migration.
+
+The database integration is **optional and fails closed** when any Supabase setting is absent. A configured Supabase project, applied migration, valid secrets, email provider settings, SMTP/recovery templates and live end-to-end signup/login/recovery must be verified before calling cloud accounts production-ready. This PR does not provision a paid cloud project, configure DNS/SMTP, or add Android account screens; those are separate deployment/client steps. Do not paste service-role secrets into ChatGPT or commit them.
+
+Additional account controls:
+- `PATCH /v1/admin/users/{user-id}/role` — administrator-only JSON `{ "role": "user" | "admin" }`. The caller's role is loaded from the protected profile row; a request body cannot grant its own role.
+- Admin bootstrap is deliberately a database-owner operation. After verifying the first administrator out-of-band, run a one-time SQL update in the Supabase SQL editor: `update public.user_profiles set role = 'admin' where email = lower('verified-admin@example.com');`. Replace the address with the verified account. Do not expose service-role credentials or create a public admin signup.
+
+Opt-in cloud memory API (requires a signed-in account JWT; the legacy shared app token is not sufficient):
+- `POST /v1/memory` — JSON `{ "key", "value", "namespace", "tags", "consent": true }`. Explicit `consent: true` is mandatory; content is capped at 32 KiB.
+- `GET /v1/memory?namespace=default&q=optional%20terms&limit=10` — searches only the authenticated account's records, with deterministic lexical ranking (key > tags > content).
+- `DELETE /v1/memory/{entry-uuid}` — deletes only an entry owned by the authenticated account.
+
+Cloud memory is durable PostgreSQL JSONB storage with per-user row-level security, owner indexes and bounded tags/content. Retrieval is lexical, not embeddings/vector search. The app must present a clear opt-in and controls to inspect/delete memory before exposing these endpoints in its UI.
+
+- `POST /v1/auth/delete-account` — bearer session plus JSON `{ "password" }`; requires current-password reauthentication and deletes the Supabase Auth user. The database foreign-key cascades remove the profile and that account's cloud memory. Treat this as an irreversible user-requested operation.
