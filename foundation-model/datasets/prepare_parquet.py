@@ -5,6 +5,7 @@ import argparse
 import hashlib
 import json
 import os
+import sqlite3
 import tempfile
 import unicodedata
 from pathlib import Path
@@ -80,9 +81,18 @@ def prepare_parquet(
         output.parent.mkdir(parents=True, exist_ok=True)
 
     temporary_paths: list[Path] = []
-    seen: set[str] = set()
     train_count = validation_count = blank_count = duplicate_count = scanned_count = 0
     seed_bytes = str(seed).encode("ascii")
+    fd, dedup_name = tempfile.mkstemp(prefix="quantum-corpus-dedup-", suffix=".sqlite3")
+    os.close(fd)
+    dedup_path = Path(dedup_name)
+    temporary_paths.append(dedup_path)
+    dedup_db = sqlite3.connect(dedup_path)
+    dedup_db.execute("PRAGMA journal_mode=OFF")
+    dedup_db.execute("PRAGMA synchronous=OFF")
+    dedup_db.execute("PRAGMA temp_store=FILE")
+    dedup_db.execute("PRAGMA cache_size=-8192")
+    dedup_db.execute("CREATE TABLE seen_documents (sha256 TEXT PRIMARY KEY) WITHOUT ROWID")
     try:
         handles = []
         for destination in (train_output, validation_output):
@@ -108,10 +118,11 @@ def prepare_parquet(
                     if len(document) > max_document_chars:
                         raise ValueError(f"document at row {scanned_count} exceeds {max_document_chars} characters")
                     digest = hashlib.sha256(document.encode("utf-8")).hexdigest()
-                    if digest in seen:
+                    try:
+                        dedup_db.execute("INSERT INTO seen_documents (sha256) VALUES (?)", (digest,))
+                    except sqlite3.IntegrityError:
                         duplicate_count += 1
                         continue
-                    seen.add(digest)
                     assignment = hashlib.sha256(seed_bytes + b":" + digest.encode("ascii")).digest()
                     fraction = int.from_bytes(assignment[:8], "big") / float(2**64)
                     if fraction < validation_fraction:
@@ -123,6 +134,7 @@ def prepare_parquet(
         finally:
             train_stream.close()
             validation_stream.close()
+        dedup_db.commit()
 
         if train_count < 1 or validation_count < 1:
             raise ValueError(
@@ -156,6 +168,7 @@ def prepare_parquet(
         manifest_tmp.write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
         os.replace(manifest_tmp, manifest_output)
     finally:
+        dedup_db.close()
         for path in temporary_paths:
             path.unlink(missing_ok=True)
 
