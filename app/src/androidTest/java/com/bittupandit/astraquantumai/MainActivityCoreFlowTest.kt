@@ -99,7 +99,6 @@ class MainActivityCoreFlowTest {
         composeRule.waitUntil(timeoutMillis = 15_000) {
             composeRule.onAllNodesWithText("Settings", substring = false).fetchSemanticsNodes().isNotEmpty()
         }
-        repeat(4) { composeRule.onNodeWithTag("main_navigation").performTouchInput { swipeLeft() } }
         composeRule.onNodeWithTag("main_navigation").performScrollToNode(hasTestTag("nav_Projects"))
         composeRule.onNodeWithTag("nav_Projects").performClick()
         composeRule.onNodeWithText("QUANTUM-AI project persistence check", substring = true).fetchSemanticsNode()
