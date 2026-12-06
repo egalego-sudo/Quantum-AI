@@ -32,6 +32,10 @@ function finishHunk(file) {
   file.hunk = null;
 }
 
+function hunkComplete(file) {
+  return file?.hunk && file.hunk.actualOld === file.hunk.expectedOld && file.hunk.actualNew === file.hunk.expectedNew;
+}
+
 function parseUnifiedDiff(diffText) {
   if (typeof diffText !== "string" || !diffText.trim() || Buffer.byteLength(diffText, "utf8") > MAX_PATCH_BYTES) fail("Patch diff must be non-empty and within the size limit.");
   if (/^(?:diff --git|GIT binary patch|Binary files |index [0-9a-f]{6,})/m.test(diffText)) fail("Patch must be a text-only unified diff without git metadata or binary content.");
@@ -43,11 +47,9 @@ function parseUnifiedDiff(diffText) {
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i];
 
-    // A hunk is complete only when its declared old/new line counts are met.
-    // This also disambiguates removed source lines that happen to begin with "--- ".
-    if (current?.hunk && current.hunk.actualOld === current.hunk.expectedOld && current.hunk.actualNew === current.hunk.expectedNew) {
-      finishHunk(current);
-    }
+    // Only treat --- as a file header once the preceding hunk is complete.
+    // Removed source lines may themselves begin with three dashes.
+    if (hunkComplete(current)) finishHunk(current);
 
     if (line.startsWith("--- ")) {
       if (current?.hunk) finishHunk(current);
@@ -88,6 +90,8 @@ function parseUnifiedDiff(diffText) {
       fail("Patch contains content outside a unified-diff hunk.");
     }
 
+    // Empty separators may appear at EOF; context-empty lines are represented by " ".
+    if (!line) continue;
     if (line === "\\ No newline at end of file") continue;
     if (line.startsWith(" ")) {
       current.hunk.actualOld++;
