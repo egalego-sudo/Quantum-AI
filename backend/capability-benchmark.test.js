@@ -120,3 +120,30 @@ test("marks a timed-out model adapter as an error", async () => {
   assert.equal(report.results[0].errorCode, "BENCHMARK_TIMEOUT");
   assert.equal(report.summary.overallScore, null);
 });
+
+
+test("bounds evaluator execution and records evaluator timeout separately", async () => {
+  const report = await runCapabilityBenchmark({
+    cases: [CAPABILITY_BENCHMARK_CASES[0]],
+    invoke: async () => "response",
+    evaluator: { id: "hanging-evaluator", evaluate: async () => await new Promise(() => {}) },
+    provider: "test-provider",
+    model: "test-model",
+    timeoutMs: 100
+  });
+  assert.equal(report.results[0].status, "error");
+  assert.equal(report.results[0].errorCode, "BENCHMARK_EVALUATOR_TIMEOUT");
+  assert.equal(report.summary.overallScore, null);
+});
+
+test("redacts credential-like strings from adapter errors", async () => {
+  const report = await runCapabilityBenchmark({
+    cases: [CAPABILITY_BENCHMARK_CASES[0]],
+    invoke: async () => { throw new Error("request failed Bearer abc.def token=secret-value"); },
+    evaluator,
+    provider: "test-provider",
+    model: "test-model"
+  });
+  assert.doesNotMatch(report.results[0].error, /abc\.def|secret-value/);
+  assert.match(report.results[0].error, /REDACTED/);
+});
