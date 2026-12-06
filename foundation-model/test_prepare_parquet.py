@@ -2,6 +2,7 @@ import json
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 from pathlib import Path
 
 try:
@@ -66,6 +67,23 @@ class PrepareParquetTests(unittest.TestCase):
             prepare_parquet(source_b, *outputs_b, *common, seed=5, batch_size=19)
             self.assertEqual(outputs_a[0].read_bytes(), outputs_b[0].read_bytes())
             self.assertEqual(outputs_a[1].read_bytes(), outputs_b[1].read_bytes())
+
+    def test_temporary_disk_dedup_index_is_removed(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            created = []
+            real_mkstemp = tempfile.mkstemp
+
+            def track_dedup_file(*args, **kwargs):
+                result = real_mkstemp(*args, **kwargs)
+                if kwargs.get("prefix") == "quantum-corpus-dedup-":
+                    created.append(Path(result[1]))
+                return result
+
+            with patch("datasets.prepare_parquet.tempfile.mkstemp", side_effect=track_dedup_file):
+                self._run(root)
+            self.assertEqual(len(created), 1)
+            self.assertFalse(created[0].exists())
 
     def test_rejects_missing_text_column(self):
         with tempfile.TemporaryDirectory() as directory:
