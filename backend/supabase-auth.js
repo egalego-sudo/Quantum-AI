@@ -108,9 +108,30 @@ export function createSupabaseAuth({
       return {
         needsEmailVerification: false,
         accessToken: payload.access_token,
+        refreshToken: payload.refresh_token,
         expiresIn: payload.expires_in,
         user: profile
       };
+    },
+
+    async refreshSession(refreshToken) {
+      const token = String(refreshToken ?? "").trim();
+      if (token.length < 20 || token.length > 8192) {
+        const error = new Error("Refresh session is invalid or expired.");
+        error.statusCode = 401;
+        throw error;
+      }
+      const payload = await call("/auth/v1/token?grant_type=refresh_token", {
+        method: "POST",
+        body: { refresh_token: token }
+      });
+      if (!payload?.access_token || !payload?.refresh_token || !payload?.user?.id) {
+        const error = new Error("Refresh session is invalid or expired.");
+        error.statusCode = 401;
+        throw error;
+      }
+      const profile = await profileFor(payload.user.id);
+      return { accessToken: payload.access_token, refreshToken: payload.refresh_token, expiresIn: payload.expires_in, user: profile };
     },
 
     async signIn({ email, password } = {}) {
@@ -131,7 +152,7 @@ export function createSupabaseAuth({
         throw error;
       }
       const profile = await profileFor(payload.user.id);
-      return { accessToken: payload.access_token, expiresIn: payload.expires_in, user: profile };
+      return { accessToken: payload.access_token, refreshToken: payload.refresh_token, expiresIn: payload.expires_in, user: profile };
     },
 
     async authenticate(accessToken) {
