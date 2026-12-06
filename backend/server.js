@@ -777,7 +777,7 @@ const server = http.createServer(async (req, res) => {
     const allowed = pathname === "/v1/memory" ? ["GET", "POST"].includes(req.method) : req.method === "DELETE";
     if (!allowed) return send(res, 405, { error: "Method not allowed" }, requestOrigin);
   }
-  if (isAdminRoleRoute && req.method !== "PATCH") {
+  if (isAdminRoleRoute && !["PATCH", "POST"].includes(req.method)) {
     return send(res, 405, { error: "Method not allowed" }, requestOrigin);
   }
   if (isQuantumRoute && !(
