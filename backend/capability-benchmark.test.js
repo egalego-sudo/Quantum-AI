@@ -96,12 +96,15 @@ test("enforces suite, prompt and evaluator score bounds", async () => {
     cases: [{ ...base, prompt: "x".repeat(BENCHMARK_LIMITS.maxPromptBytes + 1) }],
     invoke: async () => "x", evaluator, provider: "p", model: "m"
   }), /byte limit/);
-  await assert.rejects(() => runCapabilityBenchmark({
+  const invalidScoreReport = await runCapabilityBenchmark({
     cases: [base],
     invoke: async () => "x",
     evaluator: { id: "bad-score", evaluate: async () => ({ passed: true, score: 2 }) },
     provider: "p", model: "m"
-  }), /between 0 and 1/);
+  });
+  assert.equal(invalidScoreReport.results[0].status, "error");
+  assert.match(invalidScoreReport.results[0].error, /between 0 and 1/);
+  assert.equal(invalidScoreReport.summary.overallScore, null);
 });
 
 test("marks a timed-out model adapter as an error", async () => {
