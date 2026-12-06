@@ -141,8 +141,20 @@ def train(args: argparse.Namespace) -> Path:
     if hashlib.sha256(corpus_bytes).hexdigest() != approved_record["sha256"]:
         raise ValueError("corpus changed after approval verification; refusing to train")
     text = corpus_bytes.decode("utf-8")
-    tokenizer_kind = getattr(args, "tokenizer", "byte")
-    if tokenizer_kind == "bpe":
+    source_model = None
+    source_metadata = None
+    if init_checkpoint_path:
+        source_model, source_metadata = load_checkpoint(init_checkpoint_path, map_location="cpu")
+        from core import load_tokenizer
+        tokenizer = load_tokenizer(source_metadata)
+        tokenizer_name = source_metadata.get("tokenizer", "utf8-byte-v1")
+        tokenizer_config = source_metadata.get("tokenizer_config")
+        train_tokens_all = tokenizer.encode(text)
+        split = int(len(train_tokens_all) * 0.9)
+        train_tokens, val_tokens = train_tokens_all[:split], train_tokens_all[split:]
+    else:
+        tokenizer_kind = getattr(args, "tokenizer", "byte")
+    if not init_checkpoint_path and tokenizer_kind == "bpe":
         split_char = int(len(text) * 0.9)
         training_text, validation_text = text[:split_char], text[split_char:]
         tokenizer = BytePairTokenizer.train(
@@ -154,13 +166,15 @@ def train(args: argparse.Namespace) -> Path:
         val_tokens = tokenizer.encode(validation_text, add_bos=False)
         tokenizer_name = "quantum-bpe-v1"
         tokenizer_config = {"format": "quantum-bpe-v1", "merges": [list(pair) for pair in tokenizer.merges]}
-    elif tokenizer_kind == "byte":
+    elif not init_checkpoint_path and tokenizer_kind == "byte":
         tokenizer = ByteTokenizer()
         tokens = torch.tensor(tokenizer.encode(text), dtype=torch.long)
         split = int(tokens.numel() * 0.9)
         train_tokens, val_tokens = tokens[:split], tokens[split:]
         tokenizer_name = "utf8-byte-v1"
         tokenizer_config = None
+    elif init_checkpoint_path:
+        pass
     else:
         raise ValueError("tokenizer must be 'byte' or 'bpe'")
     train_data = torch.tensor(train_tokens, dtype=torch.long)
@@ -183,7 +197,7 @@ def train(args: argparse.Namespace) -> Path:
     model = QuantumGPT(config).to(device)
     initialized_from_sha256 = None
     if init_checkpoint_path:
-        source_model, source_metadata = load_checkpoint(init_checkpoint_path, map_location=device)
+        source_model = source_model.to(device)
         if source_model.config_dict() != model.config_dict():
             raise ValueError("initial checkpoint model configuration does not match requested fine-tuning configuration")
         if source_metadata.get("tokenizer", "utf8-byte-v1") != tokenizer_name or source_metadata.get("tokenizer_config") != tokenizer_config:
