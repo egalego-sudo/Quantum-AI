@@ -67,8 +67,8 @@ class MainActivityCoreFlowTest {
         composeRule.onNodeWithText("AI CONVERSATION").fetchSemanticsNode()
         composeRule.onNodeWithTag("chat_message_QUANTUM-AI chat restore smoke check").fetchSemanticsNode()
 
-        repeat(4) { composeRule.onNodeWithTag("main_navigation").performTouchInput { swipeLeft() } }
-        composeRule.onNodeWithText("Memory", useUnmergedTree = true).performClick()
+        composeRule.onNodeWithTag("main_navigation").performScrollToNode(hasTestTag("nav_Memory"))
+        composeRule.onNodeWithTag("nav_Memory").performClick()
         composeRule.onNodeWithText("ADVANCED PRIVATE MEMORY").fetchSemanticsNode()
 
         // Personal context must be opt-in, not silently enabled by default.
@@ -82,16 +82,17 @@ class MainActivityCoreFlowTest {
         composeRule.waitUntil(timeoutMillis = 15_000) {
             composeRule.onAllNodesWithText("Memory", substring = false).fetchSemanticsNodes().isNotEmpty()
         }
-        repeat(4) { composeRule.onNodeWithTag("main_navigation").performTouchInput { swipeRight() } }
-        composeRule.onNodeWithText("AI Chat", useUnmergedTree = true).performClick()
+        composeRule.onNodeWithTag("main_navigation").performScrollToNode(hasTestTag("nav_AI Chat"))
+        composeRule.onNodeWithTag("nav_AI Chat").performClick()
         composeRule.onNodeWithTag("chat_message_QUANTUM-AI chat restore smoke check").fetchSemanticsNode()
-        repeat(4) { composeRule.onNodeWithTag("main_navigation").performTouchInput { swipeLeft() } }
-        composeRule.onNodeWithText("Memory", useUnmergedTree = true).performClick()
+        composeRule.onNodeWithTag("main_navigation").performScrollToNode(hasTestTag("nav_Memory"))
+        composeRule.onNodeWithTag("nav_Memory").performClick()
         composeRule.onNodeWithText("ADVANCED PRIVATE MEMORY").fetchSemanticsNode()
         composeRule.onNodeWithText("QUANTUM-AI emulator persistence check", substring = true).fetchSemanticsNode()
 
         // Project notes are private local data and should survive Activity recreation too.
-        composeRule.onNodeWithText("Projects", useUnmergedTree = true).performClick()
+        composeRule.onNodeWithTag("main_navigation").performScrollToNode(hasTestTag("nav_Projects"))
+        composeRule.onNodeWithTag("nav_Projects").performClick()
         composeRule.onNodeWithText("PROJECT WORKSPACE").fetchSemanticsNode()
         composeRule.onNodeWithTag("project_input").performTextInput("QUANTUM-AI project persistence check")
         composeRule.onNodeWithText("प्रोजेक्ट / नोट सेव करें").performClick()
@@ -102,17 +103,21 @@ class MainActivityCoreFlowTest {
             composeRule.onAllNodesWithText("Settings", substring = false).fetchSemanticsNodes().isNotEmpty()
         }
         repeat(4) { composeRule.onNodeWithTag("main_navigation").performTouchInput { swipeLeft() } }
-        composeRule.onNodeWithText("Projects", useUnmergedTree = true).performClick()
+        composeRule.onNodeWithTag("main_navigation").performScrollToNode(hasTestTag("nav_Projects"))
+        composeRule.onNodeWithTag("nav_Projects").performClick()
         composeRule.onNodeWithText("QUANTUM-AI project persistence check", substring = true).fetchSemanticsNode()
 
-        composeRule.onNodeWithText("Settings", useUnmergedTree = true).performClick()
+        composeRule.onNodeWithTag("main_navigation").performScrollToNode(hasTestTag("nav_Settings"))
+        composeRule.onNodeWithTag("nav_Settings").performClick()
         composeRule.onNodeWithText("CONNECTION & SECURITY SETTINGS").fetchSemanticsNode()
         composeRule.onNodeWithText("App Lock").fetchSemanticsNode()
 
         // Leave the emulator's app data clean for any following tests.
-        composeRule.onNodeWithText("Projects", useUnmergedTree = true).performClick()
+        composeRule.onNodeWithTag("main_navigation").performScrollToNode(hasTestTag("nav_Projects"))
+        composeRule.onNodeWithTag("nav_Projects").performClick()
         composeRule.onNodeWithText("सभी प्रोजेक्ट नोट मिटाएँ").performClick()
-        composeRule.onNodeWithText("Memory", useUnmergedTree = true).performClick()
+        composeRule.onNodeWithTag("main_navigation").performScrollToNode(hasTestTag("nav_Memory"))
+        composeRule.onNodeWithTag("nav_Memory").performClick()
         composeRule.onNodeWithText("सभी Memory मिटाएँ और उपयोग बंद करें").performClick()
     }
 
