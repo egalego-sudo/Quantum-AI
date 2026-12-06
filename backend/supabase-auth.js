@@ -179,7 +179,7 @@ export function createSupabaseAuth({
     async getProfile(accessToken) {
       const identity = await this.authenticate(accessToken);
       return identity?.profile ?? null;
-    }
+    },
 
     async setRole(actor, targetUserId, role) {
       if (actor?.role !== "admin") {
