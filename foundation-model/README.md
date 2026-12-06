@@ -146,10 +146,13 @@ validated on load.
 python -m unittest discover -s foundation-model -p 'test_*.py' -v
 ```
 
-This tokenizer is a separately tested research component; existing model
-checkpoints and the current training CLI still use the byte tokenizer.
-Switching a checkpoint to BPE requires a model vocabulary matching the saved
-tokenizer and is intentionally not done implicitly.
+The training CLI supports `--tokenizer bpe`. It learns merges from the
+training-side text only, sets the Transformer vocabulary to the exact BPE
+vocabulary, and embeds the versioned merge table in the checkpoint.
+`load_checkpoint`, held-out evaluation, and reasoning evaluation reconstruct
+the tokenizer from that checkpoint. Existing `utf8-byte-v1` checkpoints
+remain backward compatible. BPE models and their tokenizer must be trained
+together; never substitute a different tokenizer after training.
 
 ## Instruction-tuning data preparation
 
@@ -171,9 +174,12 @@ python foundation-model/prepare_instructions.py \
   --license-id CC-BY-4.0
 ```
 
-This is supervised instruction-corpus preparation, not RLHF. No reward
-model, human preference collection, PPO/DPO run, or safety alignment result
-is claimed by this utility.
+This preparation utility does not itself perform RLHF. Separate
+`reward_model.py`, `train_dpo.py`, and `train_ppo.py` scripts provide
+research-scale pairwise reward training, offline DPO, and episodic PPO
+rollout/optimization. Their existence does not imply that any real human
+preference corpus has been collected or any production safety alignment run
+has been completed.
 
 ## CPU dynamic INT8 inference export
 
