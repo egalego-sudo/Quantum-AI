@@ -82,16 +82,34 @@ def validate_manifest(data: object) -> list[str]:
         else:
             seen_hashes.add(digest)
 
-        if not isinstance(record["usage"], str) or record["usage"] not in ALLOWED_USAGE:
+        usage = record["usage"]
+        split = record["split"]
+        review_status = record["review_status"]
+        if not isinstance(usage, str) or usage not in ALLOWED_USAGE:
             errors.append(f"{prefix}.usage is not an allowed explicit permission")
-        if not isinstance(record["split"], str) or record["split"] not in ALLOWED_SPLITS:
+        if not isinstance(split, str) or split not in ALLOWED_SPLITS:
             errors.append(f"{prefix}.split is invalid")
-        if not isinstance(record["review_status"], str) or record["review_status"] not in ALLOWED_REVIEW:
+        if not isinstance(review_status, str) or review_status not in ALLOWED_REVIEW:
             errors.append(f"{prefix}.review_status is invalid")
-        if record["usage"] == "train" and record["review_status"] != "approved":
+        if usage == "train" and split != "train":
+            errors.append(f"{prefix}: training use requires split=train")
+        if usage == "evaluate" and split not in {"validation", "test"}:
+            errors.append(f"{prefix}: evaluation use requires split=validation or split=test")
+        if usage == "train" and review_status != "approved":
             errors.append(f"{prefix}: training use requires approved review_status")
-        if isinstance(record["split"], str) and record["split"] in {"validation", "test"} and record["usage"] == "train":
-            errors.append(f"{prefix}: validation/test data cannot be marked for training")
+        if review_status == "approved" and usage in {"train", "evaluate"}:
+            for field in ("source_revision", "reviewed_by", "reviewed_at", "review_evidence"):
+                if not isinstance(record.get(field), str) or not record[field].strip():
+                    errors.append(f"{prefix}: approved {usage} record requires non-empty {field}")
+            source_files = record.get("source_files")
+            if not isinstance(source_files, list) or not source_files or any(
+                not isinstance(item, str) or not item.strip() for item in source_files
+            ):
+                errors.append(f"{prefix}: approved {usage} record requires non-empty source_files")
+            if record.get("privacy_review") is not True:
+                errors.append(f"{prefix}: approved {usage} record requires privacy_review=true")
+            if usage == "train" and record.get("commercial_use_approved") is not True:
+                errors.append(f"{prefix}: training requires explicit commercial_use_approved=true")
         if "size_bytes" in record and (
             not isinstance(record["size_bytes"], int)
             or isinstance(record["size_bytes"], bool)
