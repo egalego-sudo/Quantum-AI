@@ -199,6 +199,19 @@ class QuantumGPT(nn.Module):
         finally:
             self.train(was_training)
 
+    def hidden_states(self, input_ids: torch.Tensor) -> torch.Tensor:
+        """Return final normalized causal hidden states for reward-model heads."""
+        if input_ids.ndim != 2 or input_ids.dtype != torch.long:
+            raise ValueError("input_ids must be a rank-2 torch.long tensor")
+        batch, steps = input_ids.shape
+        if steps < 1 or steps > self.config.block_size:
+            raise ValueError("sequence length is outside the configured context window")
+        if torch.any(input_ids < 0) or torch.any(input_ids >= self.config.vocab_size):
+            raise ValueError("input token id is outside the vocabulary")
+        positions = torch.arange(steps, device=input_ids.device)
+        x = self.embedding_dropout(self.token_embedding(input_ids) + self.position_embedding(positions))
+        return self.final_norm(self.blocks(x))
+
     def parameter_count(self) -> int:
         return sum(parameter.numel() for parameter in self.parameters())
 
