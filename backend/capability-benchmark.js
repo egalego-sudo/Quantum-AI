@@ -132,17 +132,20 @@ function aggregate(results) {
   });
   const evaluated = results.filter(item => item.status === "evaluated");
   const scored = evaluated.filter(item => typeof item.score === "number");
-  const complete = results.length > 0 && evaluated.length === results.length && scored.length === results.length;
+  const allDimensionsCovered = dimensions.every(item => item.status === "complete");
+  const allCasesEvaluated = results.length > 0 && evaluated.length === results.length && scored.length === results.length;
+  const complete = allDimensionsCovered && allCasesEvaluated;
   return {
     dimensions,
     totalCases: results.length,
     evaluatedCases: evaluated.length,
     failedCases: results.filter(item => item.status === "error").length,
     passedCases: evaluated.filter(item => item.passed).length,
+    coverageComplete: allDimensionsCovered,
     overallScore: complete
       ? Number((scored.reduce((sum, item) => sum + item.score, 0) / scored.length).toFixed(4))
       : null,
-    scoreStatus: complete ? "complete" : "incomplete_no_overall_score"
+    scoreStatus: complete ? "complete" : allDimensionsCovered ? "incomplete_case_evaluation" : "incomplete_dimension_coverage"
   };
 }
 
