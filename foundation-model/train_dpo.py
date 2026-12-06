@@ -52,7 +52,10 @@ def train_dpo(args) -> Path:
     if metadata.get("tokenizer") != ref_metadata.get("tokenizer") or metadata.get("tokenizer_config") != ref_metadata.get("tokenizer_config"):
         raise ValueError("policy and reference tokenizer metadata do not match")
     device = torch.device("cuda" if torch.cuda.is_available() and not args.cpu else "cpu")
-    policy.to(device)
+    torch.manual_seed(args.seed)
+    if torch.cuda.is_available():
+        torch.cuda.manual_seed_all(args.seed)
+    policy.to(device).eval()
     reference.to(device).eval()
     for parameter in reference.parameters():
         parameter.requires_grad_(False)
