@@ -97,7 +97,7 @@ def validate_manifest(data: object) -> list[str]:
             errors.append(f"{prefix}: evaluation use requires split=validation or split=test")
         if usage == "train" and review_status != "approved":
             errors.append(f"{prefix}: training use requires approved review_status")
-        if review_status == "approved" and usage in {"train", "evaluate"}:
+        if review_status == "approved" and isinstance(usage, str) and usage in {"train", "evaluate"}:
             for field in ("source_revision", "reviewed_by", "reviewed_at", "review_evidence"):
                 if not isinstance(record.get(field), str) or not record[field].strip():
                     errors.append(f"{prefix}: approved {usage} record requires non-empty {field}")
