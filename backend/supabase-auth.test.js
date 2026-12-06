@@ -110,3 +110,22 @@ test("fails closed when Supabase configuration is absent", async () => {
   assert.equal(auth.configured, false);
   await assert.rejects(auth.signIn({ email: "user@example.com", password: "valid-password" }), { statusCode: 503 });
 });
+
+test("only an authenticated administrator can change a target account role", async () => {
+  let request;
+  const auth = createSupabaseAuth({
+    url: URL, anonKey: ANON, serviceRoleKey: SERVICE,
+    fetchImpl: async (url, options) => {
+      request = { url, options };
+      return response(200, [{ ...PROFILE, role: "admin" }]);
+    }
+  });
+  await assert.rejects(auth.setRole({ role: "user" }, USER_ID, "admin"), { statusCode: 403 });
+  await assert.rejects(auth.setRole({ role: "admin" }, USER_ID, "owner"), { statusCode: 400 });
+  const profile = await auth.setRole({ role: "admin" }, USER_ID, "admin");
+  assert.equal(profile.role, "admin");
+  assert.equal(request.options.method, "PATCH");
+  assert.equal(request.options.headers.authorization, "Bearer " + SERVICE);
+  assert.equal(JSON.parse(request.options.body).role, "admin");
+  assert.equal(request.options.headers.prefer, "return=representation");
+});
