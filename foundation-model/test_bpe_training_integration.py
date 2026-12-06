@@ -71,8 +71,12 @@ class BPETrainingIntegrationTests(unittest.TestCase):
             base = root / "base.pt"
             train(args_for(corpus, manifest, base, "approved-sft-fixture"))
             source_hash = hashlib.sha256(base.read_bytes()).hexdigest()
+            instruction_corpus = root / "instruction-corpus.txt"
+            instruction_corpus.write_text(("### Instruction: greet the user\n### Response: नमस्ते! Quantum AI आपकी सहायता के लिए तैयार है।\n" * 300), encoding="utf-8")
+            instruction_manifest = root / "instruction-manifest.json"
+            approved_manifest(instruction_corpus, instruction_manifest, "approved-sft-fixture")
             output = root / "sft.pt"
-            train(args_for(corpus, manifest, output, "approved-sft-fixture", init_checkpoint=str(base)))
+            train(args_for(instruction_corpus, instruction_manifest, output, "approved-sft-fixture", init_checkpoint=str(base)))
             model, metadata = load_checkpoint(output)
             self.assertEqual(model.config.vocab_size, load_tokenizer(metadata).vocab_size)
             self.assertEqual(metadata["training"]["mode"], "supervised-fine-tuning")
