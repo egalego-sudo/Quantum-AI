@@ -60,9 +60,9 @@ test("accepts unified-diff headers with omitted counts and no-newline markers", 
 
 test("rejects no-newline markers that are misplaced or duplicated", () => {
   const misplaced = [
-    "--- a/backend/sample.js\\n+++ b/backend/sample.js\\n@@ -1 +1 @@\\n\\\\ No newline at end of file\\n-old\\n+new\\n",
-    "--- a/backend/sample.js\\n+++ b/backend/sample.js\\n@@ -1 +1 @@\\n-old\\n+new\\n\\\\ No newline at end of file\\n\\\\ No newline at end of file\\n",
-    "--- a/backend/sample.js\\n+++ b/backend/sample.js\\n@@ -1 +1 @@\\n-old\\n+new\\n\\n\\\\ No newline at end of file\\n"
+    "--- a/backend/sample.js\n+++ b/backend/sample.js\n@@ -1 +1 @@\n\\ No newline at end of file\n-old\n+new\n",
+    "--- a/backend/sample.js\n+++ b/backend/sample.js\n@@ -1 +1 @@\n-old\n+new\n\\ No newline at end of file\n\\ No newline at end of file\n",
+    "--- a/backend/sample.js\n+++ b/backend/sample.js\n@@ -1 +1 @@\n-old\n+new\n\n\\ No newline at end of file\n"
   ];
   for (const diff of misplaced) {
     assert.throws(() => createPatchProposal({ diff, summary: "review marker placement", expectedHeadSha: sha }), /No-newline marker|outside a unified-diff hunk/);
@@ -70,7 +70,7 @@ test("rejects no-newline markers that are misplaced or duplicated", () => {
 });
 
 test("accepts separate no-newline markers after both changed lines", () => {
-  const diff = "--- a/backend/sample.js\\n+++ b/backend/sample.js\\n@@ -1 +1 @@\\n-old\\n\\\\ No newline at end of file\\n+new\\n\\\\ No newline at end of file\\n";
+  const diff = "--- a/backend/sample.js\n+++ b/backend/sample.js\n@@ -1 +1 @@\n-old\n\\ No newline at end of file\n+new\n\\ No newline at end of file\n";
   const proposal = createPatchProposal({ diff, summary: "replace final line without newline", expectedHeadSha: sha });
   assert.equal(proposal.files[0].additions, 1);
   assert.equal(proposal.files[0].deletions, 1);
