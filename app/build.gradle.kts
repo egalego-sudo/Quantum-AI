@@ -13,8 +13,11 @@ android {
         minSdk = 24
         targetSdk = 35
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-        versionCode = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 1
-        versionName = "1.0.${System.getenv("GITHUB_RUN_NUMBER") ?: "0"}"
+        // Keep Android's monotonically increasing versionCode tied to the CI run.
+        // The local fallback is 256; CI builds use their run number (currently > 418).
+        versionCode = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 256
+        // Public app version requested for this QUANTUM AI release line.
+        versionName = "2.5.6"
     }
 
     signingConfigs {
