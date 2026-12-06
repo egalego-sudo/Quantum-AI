@@ -95,10 +95,13 @@ def prepare_parquet(
     dedup_db.execute("PRAGMA cache_size=-8192")
     dedup_db.execute("CREATE TABLE seen_documents (sha256 TEXT PRIMARY KEY) WITHOUT ROWID")
     try:
+        output_temp_paths = []
         handles = []
         for destination in (train_output, validation_output):
             fd, name = tempfile.mkstemp(prefix=destination.name + ".", suffix=".tmp", dir=destination.parent)
-            temporary_paths.append(Path(name))
+            temp_path = Path(name)
+            temporary_paths.append(temp_path)
+            output_temp_paths.append(temp_path)
             handles.append(os.fdopen(fd, "w", encoding="utf-8", newline="\n"))
         train_stream, validation_stream = handles
         try:
@@ -141,8 +144,8 @@ def prepare_parquet(
             raise ValueError(
                 "deterministic split produced an empty side; increase corpus size or adjust validation_fraction/seed"
             )
-        os.replace(temporary_paths[1], train_output)
-        os.replace(temporary_paths[2], validation_output)
+        os.replace(output_temp_paths[0], train_output)
+        os.replace(output_temp_paths[1], validation_output)
         # Keep temporary paths registered so the SQLite dedup database is removed in finally.
 
         records = []
@@ -165,8 +168,13 @@ def prepare_parquet(
                 "size_bytes": path.stat().st_size,
             })
         manifest = {"manifest_version": 1, "datasets": records}
-        manifest_tmp = manifest_output.with_suffix(manifest_output.suffix + ".tmp")
-        manifest_tmp.write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        fd, manifest_tmp_name = tempfile.mkstemp(
+            prefix=manifest_output.name + ".", suffix=".tmp", dir=manifest_output.parent
+        )
+        manifest_tmp = Path(manifest_tmp_name)
+        temporary_paths.append(manifest_tmp)
+        with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as manifest_stream:
+            manifest_stream.write(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n")
         os.replace(manifest_tmp, manifest_output)
     finally:
         dedup_db.close()
