@@ -89,7 +89,7 @@ class PrepareParquetTests(unittest.TestCase):
                 )
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
-            source = self._source(root, ["one", 42, "three"])
+            source = self._source(root, [11, 42, 37])
             with self.assertRaisesRegex(ValueError, "not a string"):
                 prepare_parquet(
                     source, root / "train", root / "validation", root / "manifest",
