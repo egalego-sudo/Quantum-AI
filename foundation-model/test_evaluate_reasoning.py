@@ -31,7 +31,14 @@ class ReasoningBenchmarkTests(unittest.TestCase):
                 "license_id": "CC0-1.0", "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
                 "languages": ["en"], "sha256": hashlib.sha256(raw).hexdigest(),
                 "usage": usage, "split": split, "attribution": "Synthetic unit-test data",
-                "review_status": "approved"
+                "review_status": "approved",
+                    "source_revision": "0123456789abcdef0123456789abcdef01234567",
+                    "source_files": ["synthetic-test-fixture.txt"],
+                    "reviewed_by": "automated-test-fixture",
+                    "reviewed_at": "2026-12-06",
+                    "review_evidence": "synthetic fixture; no external corpus rights implied",
+                    "privacy_review": True,
+                    "commercial_use_approved": True,
             }]
         }), encoding="utf-8")
         model = QuantumGPT(ModelConfig(block_size=32, n_embd=16, n_head=4, n_layer=1))

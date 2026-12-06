@@ -132,3 +132,216 @@ permissions and approval decision. The current utility performs exact
 deduplication only; it does not detect paraphrases, benchmark leakage,
 personal information, or harmful content. Keep the original source and
 document your review.
+
+## Experimental byte-pair tokenizer
+
+Alongside the backwards-compatible UTF-8 byte tokenizer used by existing
+checkpoints, `bpe_tokenizer.py` provides a deterministic byte-pair tokenizer.
+It begins with all 256 byte values, learns frequent adjacent merges from
+reviewed local text, and therefore round-trips Hindi, English and emoji
+without an unknown-token fallback. Its JSON vocabulary is versioned and
+validated on load.
+
+```bash
+python -m unittest discover -s foundation-model -p 'test_*.py' -v
+```
+
+The training CLI supports `--tokenizer bpe`. It learns merges from the
+training-side text only, sets the Transformer vocabulary to the exact BPE
+vocabulary, and embeds the versioned merge table in the checkpoint.
+`load_checkpoint`, held-out evaluation, and reasoning evaluation reconstruct
+the tokenizer from that checkpoint. Existing `utf8-byte-v1` checkpoints
+remain backward compatible. BPE models and their tokenizer must be trained
+together; never substitute a different tokenizer after training.
+
+## Instruction-tuning data preparation
+
+`prepare_instructions.py` validates a JSONL file of reviewed
+`prompt`/`response` pairs and creates a deterministic text corpus in a
+simple instruction/response format. It emits a manifest draft with
+`usage=not_permitted` and `review_status=pending`; it does not grant data
+rights or approve training. After a human verifies provenance, consent,
+privacy, license and quality, the approved corpus can be passed to the
+existing next-token training CLI as a small supervised fine-tuning run.
+
+```bash
+python foundation-model/prepare_instructions.py \
+  --input ./reviewed-instructions.jsonl \
+  --output ./prepared/instructions.txt \
+  --manifest-output ./prepared/instructions-manifest.json \
+  --dataset-id reviewed-instructions-v1 \
+  --source-url https://example.org/dataset-card \
+  --license-id CC-BY-4.0
+```
+
+This preparation utility does not itself perform RLHF. Separate
+`reward_model.py`, `train_dpo.py`, and `train_ppo.py` scripts provide
+research-scale pairwise reward training, offline DPO, and episodic PPO
+rollout/optimization. Their existence does not imply that any real human
+preference corpus has been collected or any production safety alignment run
+has been completed.
+
+## CPU dynamic INT8 inference export
+
+`quantize.py` safely loads a validated research checkpoint, dynamically
+quantizes eligible linear layers to INT8 on CPU, traces a logits-only
+TorchScript inference module, and writes a JSON provenance sidecar with the
+source checkpoint SHA-256 and model configuration. Quantization is an
+inference artifact; it does not modify the original checkpoint or guarantee
+a speedup on every CPU. Benchmark latency and quality on the target hardware
+before deployment.
+
+```bash
+python foundation-model/quantize.py \
+  --checkpoint ./quantum-small.pt \
+  --output ./quantum-small-int8.ts
+```
+
+## Preference alignment objectives (DPO/PPO)
+
+`alignment.py` implements numerically checked DPO loss and PPO clipped
+policy/value objectives, with unit tests for gradients, finite outputs and
+invalid inputs. These are reusable objective primitives—not an end-to-end
+RLHF pipeline. The repository does not yet contain an independently trained
+reward model, trusted human preference labels, rollout collection, PPO
+optimizer orchestration, or safety evaluation. Do not describe the model as
+RLHF-trained until those stages have been run and independently evaluated.
+
+
+## Supervised fine-tuning from a validated checkpoint
+
+The training CLI supports a separate supervised fine-tuning run using
+`--init-checkpoint`. It loads the original checkpoint with the restricted
+weights-only loader, reuses its exact tokenizer and architecture, verifies
+the new instruction corpus against an approved training manifest entry, and
+records the parent checkpoint SHA-256. The prepared instruction text should
+contain reviewed prompt/response examples and the corpus must be approved
+before use.
+
+```bash
+python foundation-model/prepare_instructions.py --input ./reviewed-instructions.jsonl \
+  --output ./prepared/instructions.txt --manifest-output ./prepared/instructions-manifest.json \
+  --dataset-id reviewed-sft-v1 --source-url https://example.org/dataset-card --license-id CC0-1.0
+
+# After reviewing provenance and explicitly approving the manifest record:
+python foundation-model/train.py --text-file ./prepared/instructions.txt \
+  --dataset-id reviewed-sft-v1 --manifest ./prepared/instructions-manifest.json \
+  --init-checkpoint ./quantum-bpe.pt --steps 3000 --output ./quantum-sft.pt
+```
+
+## Reward model, DPO and PPO research pipelines
+
+`reward_model.py` trains a Bradley-Terry pairwise reward model from approved
+JSONL records containing exactly `id`, `prompt`, `chosen`, and
+`rejected`. It saves a reward checkpoint tied to the source model and
+preference-corpus SHA-256.
+
+```bash
+python foundation-model/reward_model.py --checkpoint ./quantum-sft.pt \
+  --preference-file ./reviewed-preferences.jsonl --dataset-id reviewed-prefs-v1 \
+  --manifest ./reviewed-manifest.json --steps 2000 --output ./reward.pt
+```
+
+`train_dpo.py` runs offline DPO against a frozen reference copy of the
+starting policy. `train_ppo.py` samples response rollouts, scores them with
+the trained reward model, and performs clipped policy/value optimization
+with a learned prompt-value head.
+
+```bash
+python foundation-model/train_dpo.py --checkpoint ./quantum-sft.pt \
+  --preference-file ./reviewed-preferences.jsonl --dataset-id reviewed-prefs-v1 \
+  --manifest ./reviewed-manifest.json --steps 1000 --output ./quantum-dpo.pt
+
+python foundation-model/train_ppo.py --checkpoint ./quantum-dpo.pt \
+  --reward-checkpoint ./reward.pt --prompt-file ./reviewed-prompts.jsonl \
+  --dataset-id reviewed-prompts-v1 --manifest ./reviewed-manifest.json \
+  --steps 100 --output ./quantum-ppo.pt
+```
+
+The PPO implementation is an episodic research baseline with a scalar
+response reward and prompt-value baseline; it is not a production-grade
+token-level long-horizon RLHF system. Preference labels, prompt safety,
+reward-model calibration, reward hacking, distribution shift, and human
+review remain essential. Never treat the reward score as a safety guarantee.
+
+## Held-out FP32 versus INT8 comparison
+
+`benchmark_quantized.py` compares a validated FP32 checkpoint and its
+TorchScript INT8 export on the same approved held-out corpus. It reports
+cross-entropy, perplexity, token accuracy, top-1 agreement, KL divergence,
+median/p95 CPU latency and median latency speedup. It must be run on the
+actual target CPU to make hardware claims; CI measurements are not Android
+phone measurements.
+
+```bash
+python foundation-model/benchmark_quantized.py --checkpoint ./quantum-ppo.pt \
+  --quantized ./quantum-ppo-int8.ts --text-file ./heldout-test.txt \
+  --dataset-id YOUR_APPROVED_TEST_ID --manifest ./heldout-manifest.json \
+  --output ./quantization-comparison.json
+```
+
+## Current evidence boundary
+
+The CI fixtures are synthetic and intentionally tiny. They verify that the
+pretraining, BPE checkpoint, supervised fine-tuning, reward-model, DPO, PPO,
+INT8 export and comparison code paths execute end-to-end; they are not a
+real-world training run or benchmark score. The repository's production
+dataset manifest remains empty until a maintainer adds lawful, reviewed
+corpora. No large-corpus trained model, human-reviewed preference model,
+independent benchmark score, or target-Android latency result is claimed.
+
+
+## Bounded Parquet corpus ingestion
+
+AI4Bharat and other research corpora may be distributed as Parquet. The
+optional Parquet adapter reads only the selected text column in bounded
+Arrow batches, enforces input/row/document limits, normalizes Unicode to NFC,
+removes exact duplicate documents, and assigns deterministic train/validation
+splits by a seeded document hash. Split assignment does not require loading
+the full text corpus or every document hash in Python RAM; exact-deduplication
+hashes are indexed in a temporary SQLite database with a bounded page cache.
+
+Install the optional reader and prepare a local corpus:
+
+\`\`\`bash
+python -m pip install pyarrow
+python foundation-model/datasets/prepare_parquet.py \\
+  --input ./source.parquet --text-column text \\
+  --train-output ./prepared/train.txt \\
+  --validation-output ./prepared/validation.txt \\
+  --manifest-output ./prepared/manifest-draft.json \\
+  --dataset-prefix reviewed-corpus \\
+  --source-url https://example.org/dataset-card \\
+  --source-revision YOUR_PINNED_COMMIT_SHA \\
+  --source-file train-00000.parquet \\
+  --license-id CC-BY-4.0 \\
+  --license-url https://creativecommons.org/licenses/by/4.0/ \\
+  --languages hi,en --batch-size 1024 --max-input-mb 4096
+\`\`\`
+
+Pass the immutable upstream revision with `--source-revision` and repeat
+`--source-file` for each exact upstream file. These values and the original
+Parquet file SHA-256 are copied into each draft manifest record. The adapter
+never downloads data, infers license rights, or approves a dataset. Its manifest records remain \`usage=not_permitted\` and
+\`review_status=pending\`. A maintainer must separately verify the exact
+source revision/files, terms and intended-use compatibility, attribution,
+privacy/consent, sensitive data, quality, contamination, and train/test
+separation before changing any approval fields. A hash proves artifact
+identity, not permission. The Parquet input itself must be retained and
+audited by the maintainer; its source hash is included in the preparation
+report.
+
+
+## Strict dataset approval evidence
+
+A manifest record marked `approved` for training or evaluation must now include
+`source_revision`, `source_files`, `reviewed_by`, `reviewed_at`, and
+`review_evidence`, plus `privacy_review: true`. This ties approval to a
+specific immutable source revision and file list and makes the human review
+record explicit. Approved training records additionally require
+`commercial_use_approved: true`, because this app may be distributed or
+monetized. A public license badge or a matching SHA-256 alone is not sufficient.
+Evaluation records must use a held-out `validation` or `test` split; training
+records must use `split=train`. Drafts remain pending and are not trainable.
+The repository's production manifest remains intentionally empty until a
+maintainer has actual artifact bytes and the required review evidence.

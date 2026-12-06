@@ -10,6 +10,7 @@ from pathlib import Path
 import torch
 
 from core import ByteTokenizer, ModelConfig, QuantumGPT, load_checkpoint
+from bpe_tokenizer import BytePairTokenizer
 from datasets.validate_manifest import verify_training_corpus
 
 
@@ -113,6 +114,9 @@ def _to_cpu_tree(value):
 def train(args: argparse.Namespace) -> Path:
     warmup_steps = getattr(args, "warmup_steps", 0)
     resume_path = getattr(args, "resume", None)
+    init_checkpoint_path = getattr(args, "init_checkpoint", None)
+    if resume_path and init_checkpoint_path:
+        raise ValueError("resume and init_checkpoint cannot be used together")
     if args.steps < 1 or args.batch_size < 1 or args.block_size < 8:
         raise ValueError("steps and batch size must be positive; block size must be at least 8")
     if args.eval_interval < 1 or args.learning_rate <= 0:
@@ -137,10 +141,44 @@ def train(args: argparse.Namespace) -> Path:
     if hashlib.sha256(corpus_bytes).hexdigest() != approved_record["sha256"]:
         raise ValueError("corpus changed after approval verification; refusing to train")
     text = corpus_bytes.decode("utf-8")
-    tokenizer = ByteTokenizer()
-    tokens = torch.tensor(tokenizer.encode(text), dtype=torch.long)
-    split = int(tokens.numel() * 0.9)
-    train_data, val_data = tokens[:split], tokens[split:]
+    source_model = None
+    source_metadata = None
+    if init_checkpoint_path:
+        source_model, source_metadata = load_checkpoint(init_checkpoint_path, map_location="cpu")
+        from core import load_tokenizer
+        tokenizer = load_tokenizer(source_metadata)
+        tokenizer_name = source_metadata.get("tokenizer", "utf8-byte-v1")
+        tokenizer_config = source_metadata.get("tokenizer_config")
+        train_tokens_all = tokenizer.encode(text)
+        split = int(len(train_tokens_all) * 0.9)
+        train_tokens, val_tokens = train_tokens_all[:split], train_tokens_all[split:]
+    else:
+        tokenizer_kind = getattr(args, "tokenizer", "byte")
+    if not init_checkpoint_path and tokenizer_kind == "bpe":
+        split_char = int(len(text) * 0.9)
+        training_text, validation_text = text[:split_char], text[split_char:]
+        tokenizer = BytePairTokenizer.train(
+            training_text.splitlines() or [training_text],
+            vocab_size=getattr(args, "tokenizer_vocab_size", 512),
+            min_frequency=getattr(args, "tokenizer_min_frequency", 2),
+        )
+        train_tokens = tokenizer.encode(training_text)
+        val_tokens = tokenizer.encode(validation_text, add_bos=False)
+        tokenizer_name = "quantum-bpe-v1"
+        tokenizer_config = {"format": "quantum-bpe-v1", "merges": [list(pair) for pair in tokenizer.merges]}
+    elif not init_checkpoint_path and tokenizer_kind == "byte":
+        tokenizer = ByteTokenizer()
+        tokens = torch.tensor(tokenizer.encode(text), dtype=torch.long)
+        split = int(tokens.numel() * 0.9)
+        train_tokens, val_tokens = tokens[:split], tokens[split:]
+        tokenizer_name = "utf8-byte-v1"
+        tokenizer_config = None
+    elif init_checkpoint_path:
+        pass
+    else:
+        raise ValueError("tokenizer must be 'byte' or 'bpe'")
+    train_data = torch.as_tensor(train_tokens, dtype=torch.long)
+    val_data = torch.as_tensor(val_tokens, dtype=torch.long)
     if train_data.numel() <= args.block_size + 1 or val_data.numel() <= args.block_size + 1:
         raise ValueError("corpus is too small for the selected context length and 90/10 split")
 
@@ -154,8 +192,18 @@ def train(args: argparse.Namespace) -> Path:
         n_head=args.heads,
         n_layer=args.layers,
         dropout=args.dropout,
+        vocab_size=tokenizer.vocab_size,
     )
     model = QuantumGPT(config).to(device)
+    initialized_from_sha256 = None
+    if init_checkpoint_path:
+        source_model = source_model.to(device)
+        if source_model.config_dict() != model.config_dict():
+            raise ValueError("initial checkpoint model configuration does not match requested fine-tuning configuration")
+        if source_metadata.get("tokenizer", "utf8-byte-v1") != tokenizer_name or source_metadata.get("tokenizer_config") != tokenizer_config:
+            raise ValueError("initial checkpoint tokenizer does not match fine-tuning tokenizer")
+        model.load_state_dict(source_model.state_dict(), strict=True)
+        initialized_from_sha256 = hashlib.sha256(Path(init_checkpoint_path).read_bytes()).hexdigest()
     optimizer = torch.optim.AdamW(model.parameters(), lr=args.learning_rate)
 
     start_step = 0
@@ -171,6 +219,8 @@ def train(args: argparse.Namespace) -> Path:
         resumed_model, metadata = load_checkpoint(resume_path, map_location=device)
         if resumed_model.config_dict() != model.config_dict():
             raise ValueError("resume checkpoint model configuration does not match the requested training configuration")
+        if metadata.get("tokenizer", "utf8-byte-v1") != tokenizer_name or metadata.get("tokenizer_config") != tokenizer_config:
+            raise ValueError("resume checkpoint tokenizer does not match the requested tokenizer/corpus")
         dataset_metadata = metadata.get("dataset")
         if not isinstance(dataset_metadata, dict) or dataset_metadata.get("id") != args.dataset_id or dataset_metadata.get("sha256") != approved_record["sha256"]:
             raise ValueError("resume checkpoint dataset provenance does not match the approved corpus")
@@ -277,6 +327,8 @@ def train(args: argparse.Namespace) -> Path:
         "max_corpus_mb": args.max_corpus_mb,
         "resumed_from": str(resume_path) if resume_path else None,
         "device_type": device.type,
+        "mode": "supervised-fine-tuning" if init_checkpoint_path else "pretraining",
+        "initialized_from_checkpoint_sha256": initialized_from_sha256,
     }
     payload = {
         "format": "quantum-gpt-research-v1",
@@ -285,7 +337,8 @@ def train(args: argparse.Namespace) -> Path:
         "best_validation_loss": best_val,
         "best_step": best_step,
         "global_step": best_step,
-        "tokenizer": "utf8-byte-v1",
+        "tokenizer": tokenizer_name,
+        "tokenizer_config": tokenizer_config,
         "seed": args.seed,
         "dataset": {
             "id": args.dataset_id,
@@ -325,8 +378,12 @@ def parse_args():
     parser.add_argument("--eval-interval", type=int, default=100)
     parser.add_argument("--seed", type=int, default=1337)
     parser.add_argument("--max-corpus-mb", type=int, default=64)
+    parser.add_argument("--tokenizer", choices=("byte", "bpe"), default="byte")
+    parser.add_argument("--tokenizer-vocab-size", type=int, default=512)
+    parser.add_argument("--tokenizer-min-frequency", type=int, default=2)
     parser.add_argument("--warmup-steps", type=int, default=0)
     parser.add_argument("--resume", default=None, help="resume from a validated checkpoint with matching corpus/config")
+    parser.add_argument("--init-checkpoint", default=None, help="initialize weights from a validated checkpoint for supervised fine-tuning")
     parser.add_argument("--cpu", action="store_true")
     return parser.parse_args()
 

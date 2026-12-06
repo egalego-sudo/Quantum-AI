@@ -310,6 +310,11 @@ private fun AstraApp(
     var memories by remember { mutableStateOf(prefs.getString("memories", "") ?: "") }
     var memoryDraft by remember { mutableStateOf(prefs.getString("memories", "") ?: "") }
     var useMemoryInChat by remember { mutableStateOf(prefs.getBoolean("use_memory_in_chat", false)) }
+    var cloudMemoryOptIn by remember { mutableStateOf(prefs.getBoolean("cloud_memory_opt_in", false)) }
+    var cloudMemoryQuery by remember { mutableStateOf("") }
+    var cloudMemoryEntries by remember { mutableStateOf(emptyList<JSONObject>()) }
+    var cloudMemoryStatus by remember { mutableStateOf("Cloud Memory डिफ़ॉल्ट रूप से बंद है।") }
+    var cloudMemoryBusy by remember { mutableStateOf(false) }
     var projectInput by remember { mutableStateOf("") }
     var projects by remember { mutableStateOf(prefs.getString("projects", "") ?: "") }
     var chat by remember { mutableStateOf(restoreChatHistory(prefs.getString("chat_history", null))) }
@@ -376,6 +381,49 @@ private fun AstraApp(
         memoryInput = ""
         Toast.makeText(context, "Memory सुरक्षित हो गई", Toast.LENGTH_SHORT).show()
     }
+    fun saveCloudMemory() {
+        val note = memoryInput.trim()
+        if (!cloudMemoryOptIn) { cloudMemoryStatus = "पहले Cloud Memory के लिए स्पष्ट opt-in चालू करें।"; return }
+        if (note.isBlank() || AppSecurity.accessToken.isBlank()) { cloudMemoryStatus = "नोट लिखें और Account स्क्रीन में login करें।"; return }
+        cloudMemoryBusy = true
+        activity.lifecycleScope.launch {
+            try {
+                val payload = JSONObject().put("key", "note-" + java.util.UUID.randomUUID().toString())
+                    .put("namespace", "personal").put("value", JSONObject().put("text", note))
+                    .put("tags", JSONArray().put("personal-note")).put("consent", true)
+                withContext(Dispatchers.IO) { accountApiRequest(backend, "/v1/memory", "POST", payload, AppSecurity.accessToken) }
+                memoryInput = ""
+                cloudMemoryStatus = "निजी Cloud Memory सुरक्षित हो गई।"
+            } catch (error: Exception) { cloudMemoryStatus = error.message ?: "Cloud Memory सेव नहीं हो पाई।" }
+            finally { cloudMemoryBusy = false }
+        }
+    }
+    fun loadCloudMemory() {
+        if (!cloudMemoryOptIn || AppSecurity.accessToken.isBlank()) { cloudMemoryStatus = "Cloud Memory चालू करें और Account में login करें।"; return }
+        cloudMemoryBusy = true
+        activity.lifecycleScope.launch {
+            try {
+                val query = URLEncoder.encode(cloudMemoryQuery.trim(), "UTF-8")
+                val result = withContext(Dispatchers.IO) { accountApiRequest(backend, "/v1/memory?namespace=personal&q=$query&limit=20", "GET", null, AppSecurity.accessToken) }
+                val entries = result.optJSONArray("entries") ?: JSONArray()
+                cloudMemoryEntries = List(entries.length()) { entries.getJSONObject(it) }
+                cloudMemoryStatus = "${cloudMemoryEntries.size} निजी Cloud Memory entries मिलीं।"
+            } catch (error: Exception) { cloudMemoryStatus = error.message ?: "Cloud Memory पढ़ी नहीं जा सकी।" }
+            finally { cloudMemoryBusy = false }
+        }
+    }
+    fun deleteCloudMemory(id: String) {
+        if (id.isBlank() || cloudMemoryBusy) return
+        cloudMemoryBusy = true
+        activity.lifecycleScope.launch {
+            try {
+                withContext(Dispatchers.IO) { accountApiRequest(backend, "/v1/memory/$id", "DELETE", null, AppSecurity.accessToken) }
+                cloudMemoryEntries = cloudMemoryEntries.filterNot { it.optString("id") == id }
+                cloudMemoryStatus = "Cloud Memory entry मिटा दी गई।"
+            } catch (error: Exception) { cloudMemoryStatus = error.message ?: "Cloud Memory delete नहीं हुई।" }
+            finally { cloudMemoryBusy = false }
+        }
+    }
     fun addProject(value: String) {
         val note = value.trim()
         if (note.isBlank()) return
@@ -407,7 +455,7 @@ private fun AstraApp(
             }
             Spacer(Modifier.height(14.dp))
             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).testTag("main_navigation"), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                listOf("Home", "AI Chat", "Benchmark", "App Builder", "Website Builder", "Quantum", "Cores", "Science Lab", "Calculator", "Science QA", "Offline AI", "Research", "Action", "Memory", "Voice", "Files", "Projects", "Updates", "Settings").forEach { item ->
+                listOf("Home", "AI Chat", "Benchmark", "App Builder", "Website Builder", "Quantum", "Cores", "Science Lab", "Calculator", "Science QA", "Offline AI", "Research", "Action", "Memory", "Voice", "Files", "Projects", "Account", "Updates", "Settings").forEach { item ->
                     val selected = page == item
                     Surface(
                         onClick = { page = item },
@@ -879,6 +927,32 @@ private fun AstraApp(
             "Memory" -> SimplePage("ADVANCED PRIVATE MEMORY", "QUANTUM AI आपकी लिखी हुई यादें इसी फोन में सुरक्षित रखता है। Memory को AI चैट में भेजना अलग से आपकी अनुमति पर निर्भर है।") {
                 OutlinedTextField(memoryInput, { memoryInput = it }, Modifier.fillMaxWidth(), label = { Text("व्यक्तिगत तथ्य, पसंद या प्रोजेक्ट नोट") }, minLines = 2)
                 Button(enabled = memoryInput.isNotBlank(), onClick = { addMemory(memoryInput) }, colors = ButtonDefaults.buttonColors(containerColor = white, contentColor = ink)) { Text("Memory में सेव करें") }
+                HorizontalDivider(color = line)
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Cloud Memory · Account Sync", color = white, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                        Text("स्पष्ट अनुमति पर नोट Supabase PostgreSQL में आपके Account के साथ सेव होंगे। यह स्थानीय Memory से अलग है।", color = muted, fontSize = 10.sp)
+                    }
+                    Switch(checked = cloudMemoryOptIn, onCheckedChange = {
+                        cloudMemoryOptIn = it
+                        prefs.edit().putBoolean("cloud_memory_opt_in", it).commit()
+                        cloudMemoryStatus = if (it) "Cloud Memory opt-in चालू है; नया नोट भेजने के लिए अलग Save बटन दबाएँ।" else "Cloud Memory में नए Save/Read बंद हैं; पुराने नोट वहीं रहेंगे।"
+                    })
+                }
+                OutlinedButton(enabled = cloudMemoryOptIn && !cloudMemoryBusy && memoryInput.isNotBlank(), onClick = { saveCloudMemory() }, modifier = Modifier.fillMaxWidth()) {
+                    Text(if (cloudMemoryBusy) "Cloud Memory…" else "वर्तमान नोट Cloud Memory में सेव करें")
+                }
+                OutlinedTextField(cloudMemoryQuery, { cloudMemoryQuery = it }, Modifier.fillMaxWidth(), label = { Text("Cloud Memory खोजें") }, singleLine = true)
+                OutlinedButton(enabled = cloudMemoryOptIn && !cloudMemoryBusy, onClick = { loadCloudMemory() }, modifier = Modifier.fillMaxWidth()) { Text("Cloud Memory पढ़ें / खोजें") }
+                Text("Cloud स्थिति: $cloudMemoryStatus", color = mint, fontSize = 10.sp)
+                cloudMemoryEntries.forEach { entry ->
+                    Column(Modifier.fillMaxWidth().background(charcoal, RoundedCornerShape(10.dp)).padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(entry.optString("entry_key"), color = white, fontWeight = FontWeight.Bold, fontSize = 11.sp)
+                        Text(entry.optJSONObject("content")?.optString("text") ?: entry.optString("content"), color = muted, fontSize = 11.sp)
+                        TextButton(enabled = !cloudMemoryBusy, onClick = { deleteCloudMemory(entry.optString("id")) }) { Text("यह Cloud Memory मिटाएँ", color = Color(0xFFFF8A80)) }
+                    }
+                }
+                Text("Cloud opt-in बंद करने से पहले सेव हुए नोट अपने-आप नहीं मिटते। उन्हें ऊपर से अलग-अलग हटाएँ या Account deletion करें।", color = muted, fontSize = 10.sp)
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Column(Modifier.weight(1f)) {
                         Text("AI चैट में Personal Context इस्तेमाल करें", color = white, fontSize = 12.sp, fontWeight = FontWeight.Bold)
@@ -1262,6 +1336,11 @@ private fun AstraApp(
                 Text("नोट फोन के निजी ऐप स्टोरेज में सेव हैं; ऐप डेटा हटाने या ऐप uninstall करने पर मिट सकते हैं।", color = muted, fontSize = 11.sp)
                 TextButton(onClick = { projects = ""; prefs.edit().remove("projects").apply() }) { Text("सभी प्रोजेक्ट नोट मिटाएँ", color = muted) }
             }
+            "Account" -> AccountScreen(activity, backend, apiAccessToken) { newToken ->
+                apiAccessToken = newToken
+                AppSecurity.accessToken = newToken
+                prefs.edit().putString("api_access_token", newToken).commit()
+            }
             "Updates" -> AppUpdateScreen()
             "Settings" -> SimplePage("CONNECTION & SECURITY SETTINGS", "Groq API key Render के सुरक्षित Environment में रहती है। Private backend access token आवश्यक है।") {
                 Text("Verified backend: $TRUSTED_BACKEND_URL", color = mint, fontSize = 12.sp)
@@ -1402,6 +1481,221 @@ private fun HomeCosmicArtwork(modifier: Modifier = Modifier) {
         }
         drawCircle(Color(0xFFB49CFF).copy(alpha=.55f), h*.10f, Offset(w*.82f,h*.20f))
         drawCircle(Color(0xFFB49CFF).copy(alpha=.8f), h*.075f, Offset(w*.82f,h*.20f))
+    }
+}
+
+@Composable
+private fun AccountScreen(
+    activity: MainActivity,
+    backend: String,
+    accessToken: String,
+    onAccessTokenChanged: (String) -> Unit
+) {
+    val context = LocalContext.current
+    val prefs = remember { securePreferences(context) }
+    var email by remember { mutableStateOf(prefs.getString("account_email", "") ?: "") }
+    var displayName by remember { mutableStateOf("") }
+    var password by remember { mutableStateOf("") }
+    var newPassword by remember { mutableStateOf("") }
+    var role by remember { mutableStateOf("") }
+    var userId by remember { mutableStateOf("") }
+    var targetUserId by remember { mutableStateOf("") }
+    var targetRole by remember { mutableStateOf("user") }
+    var status by remember { mutableStateOf("Cloud account के लिए Supabase backend configuration आवश्यक है।") }
+    var busy by remember { mutableStateOf(false) }
+    var showDeleteConfirm by remember { mutableStateOf(false) }
+    var refreshToken by remember { mutableStateOf(prefs.getString("account_refresh_token", "") ?: "") }
+
+    fun saveSession(result: JSONObject) {
+        val newAccess = result.optString("accessToken")
+        val newRefresh = result.optString("refreshToken")
+        val profile = result.optJSONObject("user")
+        if (newAccess.isBlank() || newRefresh.isBlank() || profile == null) {
+            status = "Account session response अधूरा है; sign-in दोबारा करें।"
+            return
+        }
+        refreshToken = newRefresh
+        email = profile.optString("email", email)
+        role = profile.optString("role", "user")
+        userId = profile.optString("id", "")
+        prefs.edit()
+            .putString("account_email", email)
+            .putString("account_refresh_token", refreshToken)
+            .commit()
+        onAccessTokenChanged(newAccess)
+        password = ""
+        status = "Account सुरक्षित रूप से लॉगिन है · Role: $role"
+    }
+
+    fun runRequest(
+        path: String,
+        method: String,
+        payload: JSONObject? = null,
+        token: String = accessToken,
+        onSuccess: (JSONObject) -> Unit
+    ) {
+        if (busy) return
+        busy = true
+        status = "Account अनुरोध चल रहा है…"
+        activity.lifecycleScope.launch {
+            try {
+                val result = withContext(Dispatchers.IO) {
+                    accountApiRequest(backend, path, method, payload, token)
+                }
+                onSuccess(result)
+            } catch (error: Exception) {
+                status = error.message ?: "Account अनुरोध विफल हुआ।"
+            } finally {
+                busy = false
+            }
+        }
+    }
+
+    fun clearSession(message: String) {
+        refreshToken = ""
+        role = ""
+        userId = ""
+        prefs.edit().remove("account_refresh_token").remove("account_email").commit()
+        onAccessTokenChanged("")
+        status = message
+    }
+
+    Column(
+        Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(18.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Text("QUANTUM AI ACCOUNT & CLOUD DATABASE", color = white, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+        Text("Supabase Auth और PostgreSQL user profile. पासवर्ड QUANTUM AI में संग्रहित नहीं होता; email verification और recovery Supabase Auth संभालता है।", color = muted, fontSize = 11.sp)
+        if (accessToken.count { it == '.' } != 2) {
+            OutlinedTextField(email, { email = it }, Modifier.fillMaxWidth(), label = { Text("Email") }, singleLine = true)
+            OutlinedTextField(displayName, { displayName = it }, Modifier.fillMaxWidth(), label = { Text("Display name") }, singleLine = true)
+            OutlinedTextField(password, { password = it }, Modifier.fillMaxWidth(), label = { Text("Password · कम-से-कम 12 अक्षर") }, singleLine = true, visualTransformation = PasswordVisualTransformation())
+            Button(enabled = !busy && email.isNotBlank() && password.length >= 12, onClick = {
+                val body = JSONObject().put("email", email.trim()).put("password", password).put("displayName", displayName)
+                runRequest("/v1/auth/signup", "POST", body, token = "") { result ->
+                    if (result.optBoolean("needsEmailVerification")) {
+                        status = "Verification email भेजी गई है। Email verify करने के बाद Login करें।"
+                    } else saveSession(result)
+                }
+            }, modifier = Modifier.fillMaxWidth()) { Text("नया Account बनाएँ") }
+            OutlinedButton(enabled = !busy && email.isNotBlank() && password.isNotBlank(), onClick = {
+                val body = JSONObject().put("email", email.trim()).put("password", password)
+                runRequest("/v1/auth/login", "POST", body, token = "") { saveSession(it) }
+            }, modifier = Modifier.fillMaxWidth()) { Text("Login करें") }
+            TextButton(enabled = !busy && email.isNotBlank(), onClick = {
+                runRequest("/v1/auth/password-reset", "POST", JSONObject().put("email", email.trim()), token = "") {
+                    status = "यदि इस email पर account है, तो password recovery instructions भेजी गई हैं।"
+                }
+            }) { Text("Password भूल गए? Recovery email भेजें", color = muted) }
+        } else {
+            Text("Account: $email", color = white, fontWeight = FontWeight.SemiBold)
+            Text("Role: $role · User ID: $userId", color = mint, fontSize = 11.sp)
+            Button(enabled = !busy, onClick = {
+                runRequest("/v1/auth/me", "GET") { result ->
+                    val profile = result.optJSONObject("user")
+                    if (profile != null) {
+                        email = profile.optString("email", email)
+                        role = profile.optString("role", "user")
+                        userId = profile.optString("id", userId)
+                        status = "Account profile सत्यापित हुआ।"
+                    } else status = "Profile response उपलब्ध नहीं है।"
+                }
+            }, modifier = Modifier.fillMaxWidth()) { Text("Account Profile जाँचें") }
+            OutlinedButton(enabled = !busy && refreshToken.isNotBlank(), onClick = {
+                runRequest("/v1/auth/refresh", "POST", JSONObject().put("refreshToken", refreshToken), token = "") { saveSession(it) }
+            }, modifier = Modifier.fillMaxWidth()) { Text("Secure Session Refresh करें") }
+            OutlinedTextField(newPassword, { newPassword = it }, Modifier.fillMaxWidth(), label = { Text("नया Password · कम-से-कम 12 अक्षर") }, singleLine = true, visualTransformation = PasswordVisualTransformation())
+            Button(enabled = !busy && newPassword.length >= 12, onClick = {
+                runRequest("/v1/auth/password", "POST", JSONObject().put("password", newPassword)) {
+                    newPassword = ""
+                    status = "Password update अनुरोध सफल हुआ।"
+                }
+            }, modifier = Modifier.fillMaxWidth()) { Text("Password बदलें") }
+            OutlinedButton(enabled = !busy, onClick = {
+                runRequest("/v1/auth/logout", "POST") { clearSession("Account से Logout हो गया।") }
+            }, modifier = Modifier.fillMaxWidth()) { Text("Logout") }
+            if (role == "admin") {
+                HorizontalDivider(color = line)
+                Text("ADMIN ROLE MANAGEMENT", color = mint, fontWeight = FontWeight.Bold)
+                OutlinedTextField(targetUserId, { targetUserId = it }, Modifier.fillMaxWidth(), label = { Text("Target User UUID") }, singleLine = true)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilterChip(selected = targetRole == "user", onClick = { targetRole = "user" }, label = { Text("User") })
+                    FilterChip(selected = targetRole == "admin", onClick = { targetRole = "admin" }, label = { Text("Admin") })
+                }
+                Button(enabled = !busy && targetUserId.isNotBlank(), onClick = {
+                    runRequest("/v1/admin/users/$targetUserId/role", "POST", JSONObject().put("role", targetRole)) {
+                        status = "Role update server द्वारा स्वीकार हुआ।"
+                    }
+                }, modifier = Modifier.fillMaxWidth()) { Text("Account Role बदलें") }
+            }
+            HorizontalDivider(color = line)
+            TextButton(enabled = !busy, onClick = { showDeleteConfirm = true }) {
+                Text("Account और Cloud Memory स्थायी रूप से मिटाएँ", color = Color(0xFFFF8A80))
+            }
+        }
+        Text("स्थिति: $status", color = white, fontSize = 12.sp)
+        Text("सुरक्षा: access/refresh token encrypted app storage में रखे जाते हैं। Service-role key कभी Android में नहीं जाती।", color = muted, fontSize = 10.sp)
+    }
+
+    if (showDeleteConfirm) {
+        AlertDialog(
+            onDismissRequest = { showDeleteConfirm = false },
+            title = { Text("Account स्थायी रूप से हटाएँ?") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("इससे Supabase account, profile और उसी account की Cloud Memory मिट जाएगी। यह वापस नहीं किया जा सकता।")
+                    OutlinedTextField(password, { password = it }, Modifier.fillMaxWidth(), label = { Text("Current password से पुष्टि करें") }, singleLine = true, visualTransformation = PasswordVisualTransformation())
+                }
+            },
+            confirmButton = {
+                TextButton(enabled = !busy && password.isNotBlank(), onClick = {
+                    showDeleteConfirm = false
+                    runRequest("/v1/auth/delete-account", "POST", JSONObject().put("password", password)) {
+                        clearSession("Account और Cloud Memory हटाने का अनुरोध सफल हुआ।")
+                        password = ""
+                    }
+                }) { Text("स्थायी रूप से हटाएँ", color = Color(0xFFFF8A80)) }
+            },
+            dismissButton = { TextButton(onClick = { showDeleteConfirm = false }) { Text("रद्द करें") } }
+        )
+    }
+}
+
+private fun accountApiRequest(
+    baseUrl: String,
+    path: String,
+    method: String,
+    payload: JSONObject? = null,
+    bearerToken: String = ""
+): JSONObject {
+    require(path.startsWith("/v1/auth/") || path.startsWith("/v1/admin/users/") || path == "/v1/memory" || path.startsWith("/v1/memory?") || path.startsWith("/v1/memory/")) { "Unsupported account endpoint." }
+    val clean = baseUrl.trim().trimEnd('/')
+    require(isTrustedBackend(clean)) { "केवल आधिकारिक QUANTUM AI backend स्वीकार है।" }
+    val connection = (URL(clean + path).openConnection() as HttpURLConnection).apply {
+        requestMethod = method
+        connectTimeout = 12_000
+        readTimeout = 20_000
+        doOutput = method == "POST" || method == "PATCH"
+        setRequestProperty("Accept", "application/json")
+        setRequestProperty("Content-Type", "application/json; charset=utf-8")
+        if (bearerToken.isNotBlank()) setRequestProperty("Authorization", "Bearer " + bearerToken)
+    }
+    try {
+        if (connection.doOutput && payload != null) {
+            connection.outputStream.use { it.write(payload.toString().toByteArray(Charsets.UTF_8)) }
+        }
+        val code = connection.responseCode
+        val stream = if (code in 200..299) connection.inputStream else connection.errorStream
+        val body = BoundedInputReader.readText(stream, 1024 * 1024, "Account response is too large.")
+        val json = if (body.isBlank()) JSONObject() else runCatching { JSONObject(body) }.getOrElse {
+            throw IllegalStateException("Account API ने अमान्य JSON response दिया (HTTP $code).")
+        }
+        if (code !in 200..299) {
+            throw IllegalStateException("Account API HTTP $code: " + json.optString("error", "अनुरोध अस्वीकार हुआ"))
+        }
+        return json
+    } finally {
+        connection.disconnect()
     }
 }
 

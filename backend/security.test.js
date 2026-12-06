@@ -1,42 +1,63 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
-import { once } from "node:events";
+import { createServer } from "node:net";
 import { setTimeout as sleep } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
-import { dirname, resolve } from "node:path";
+import { dirname } from "node:path";
 
 const backendDir = dirname(fileURLToPath(import.meta.url));
 
-test("private API requires bearer token and keeps health response minimal", async t => {
-  const port = 18000 + Math.floor(Math.random() * 20000);
-  const child = spawn(process.execPath, ["server.js"], {
-    cwd: backendDir,
-    env: {
-      ...process.env,
-      PORT: String(port),
-      APP_ACCESS_TOKEN: "test-only-secret-token",
-      ALLOWED_ORIGINS: "https://allowed.example",
-      GROQ_API_KEY: "test-placeholder"
-    },
-    stdio: ["ignore", "pipe", "pipe"]
+async function reserveEphemeralPort() {
+  const server = createServer();
+  await new Promise((resolve, reject) => {
+    server.once("error", reject);
+    server.listen(0, "127.0.0.1", resolve);
   });
-  let stderr = "";
-  child.stderr.setEncoding("utf8");
-  child.stderr.on("data", chunk => { stderr += chunk; });
-  t.after(() => { if (!child.killed) child.kill("SIGTERM"); });
+  const port = server.address().port;
+  await new Promise((resolve, reject) => server.close(error => error ? reject(error) : resolve()));
+  return port;
+}
 
-  const base = "http://127.0.0.1:" + port;
-  let ready = false;
-  for (let attempt = 0; attempt < 60; attempt++) {
-    try {
-      const response = await fetch(base + "/health");
-      if (response.ok) { ready = true; break; }
-    } catch {}
-    if (child.exitCode !== null) break;
-    await sleep(100);
+async function startBackend(t, extraEnv) {
+  let lastFailure = "";
+  for (let attempt = 0; attempt < 8; attempt++) {
+    const port = await reserveEphemeralPort();
+    const child = spawn(process.execPath, ["server.js"], {
+      cwd: backendDir,
+      env: { ...process.env, ...extraEnv, PORT: String(port) },
+      stdio: ["ignore", "pipe", "pipe"]
+    });
+    let stderr = "";
+    child.stderr.setEncoding("utf8");
+    child.stderr.on("data", chunk => { stderr += chunk; });
+    const base = "http://127.0.0.1:" + port;
+    for (let poll = 0; poll < 60; poll++) {
+      try {
+        const response = await fetch(base + "/health");
+        if (response.ok) {
+          t.after(() => { if (child.exitCode === null) child.kill("SIGTERM"); });
+          return { base, child };
+        }
+      } catch {}
+      if (child.exitCode !== null) break;
+      await sleep(100);
+    }
+    lastFailure = stderr || "server exited before health check";
+    if (child.exitCode === null) child.kill("SIGTERM");
+    if (!/EADDRINUSE/.test(stderr)) {
+      throw new Error("server should start: " + lastFailure);
+    }
   }
-  assert.equal(ready, true, "server should start; stderr: " + stderr);
+  throw new Error("could not reserve a free backend port after retries: " + lastFailure);
+}
+
+test("private API requires bearer token and keeps health response minimal", async t => {
+  const { base } = await startBackend(t, {
+    APP_ACCESS_TOKEN: "test-only-secret-token",
+    ALLOWED_ORIGINS: "https://allowed.example",
+    GROQ_API_KEY: "test-placeholder"
+  });
 
   const health = await fetch(base + "/health");
   assert.equal(health.status, 200);
@@ -70,33 +91,10 @@ test("private API requires bearer token and keeps health response minimal", asyn
 });
 
 test("private API fails closed when APP_ACCESS_TOKEN is not configured", async t => {
-  const port = 18000 + Math.floor(Math.random() * 20000);
-  const child = spawn(process.execPath, ["server.js"], {
-    cwd: backendDir,
-    env: {
-      ...process.env,
-      PORT: String(port),
-      APP_ACCESS_TOKEN: "",
-      GROQ_API_KEY: "test-placeholder"
-    },
-    stdio: ["ignore", "pipe", "pipe"]
+  const { base } = await startBackend(t, {
+    APP_ACCESS_TOKEN: "",
+    GROQ_API_KEY: "test-placeholder"
   });
-  let stderr = "";
-  child.stderr.setEncoding("utf8");
-  child.stderr.on("data", chunk => { stderr += chunk; });
-  t.after(() => { if (!child.killed) child.kill("SIGTERM"); });
-
-  const base = "http://127.0.0.1:" + port;
-  let ready = false;
-  for (let attempt = 0; attempt < 60; attempt++) {
-    try {
-      const response = await fetch(base + "/health");
-      if (response.ok) { ready = true; break; }
-    } catch {}
-    if (child.exitCode !== null) break;
-    await sleep(100);
-  }
-  assert.equal(ready, true, "server should start without a token but keep private routes closed; stderr: " + stderr);
 
   const response = await fetch(base + "/v1/generate", {
     method: "POST",
@@ -104,4 +102,29 @@ test("private API fails closed when APP_ACCESS_TOKEN is not configured", async t
     body: JSON.stringify({ prompt: "test" })
   });
   assert.equal(response.status, 503, "missing private API token must fail closed");
+});
+
+test("cloud account routes fail closed until Supabase Auth and database are configured", async t => {
+  const { base } = await startBackend(t, {
+    APP_ACCESS_TOKEN: "",
+    SUPABASE_URL: "",
+    SUPABASE_ANON_KEY: "",
+    SUPABASE_SERVICE_ROLE_KEY: "",
+    GROQ_API_KEY: "test-placeholder"
+  });
+
+  const signup = await fetch(base + "/v1/auth/signup", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ email: "user@example.com", password: "a-long-test-password" })
+  });
+  assert.equal(signup.status, 503);
+  assert.match((await signup.json()).error, /not configured/i);
+
+  const privateRoute = await fetch(base + "/v1/generate", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ prompt: "test" })
+  });
+  assert.equal(privateRoute.status, 503);
 });

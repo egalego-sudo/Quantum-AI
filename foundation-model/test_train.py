@@ -96,7 +96,14 @@ class TrainingTests(unittest.TestCase):
                     "languages": ["en", "hi"],
                     "sha256": hashlib.sha256(corpus.read_bytes()).hexdigest(),
                     "usage": "train", "split": "train",
-                    "attribution": "Local test fixture", "review_status": "approved"
+                    "attribution": "Local test fixture", "review_status": "approved",
+                    "source_revision": "0123456789abcdef0123456789abcdef01234567",
+                    "source_files": ["synthetic-test-fixture.txt"],
+                    "reviewed_by": "automated-test-fixture",
+                    "reviewed_at": "2026-12-06",
+                    "review_evidence": "synthetic fixture; no external corpus rights implied",
+                    "privacy_review": True,
+                    "commercial_use_approved": True,
                 }]
             }), encoding="utf-8")
             args = argparse.Namespace(
@@ -138,6 +145,7 @@ class TrainingTests(unittest.TestCase):
             checkpoint = torch.load(output, map_location="cpu", weights_only=True)
             self.assertEqual(checkpoint["format"], "quantum-gpt-research-v1")
             self.assertEqual(checkpoint["tokenizer"], "utf8-byte-v1")
+            self.assertIsNone(checkpoint.get("tokenizer_config"))
             self.assertEqual(checkpoint["seed"], 1337)
             self.assertEqual(checkpoint["dataset"]["id"], "local-approved-corpus")
             self.assertEqual(checkpoint["dataset"]["sha256"], hashlib.sha256(corpus.read_bytes()).hexdigest())
@@ -213,7 +221,14 @@ class TrainingTests(unittest.TestCase):
                     "languages": ["en"],
                     "sha256": "a" * 64,
                     "usage": "train", "split": "train",
-                    "attribution": "Test", "review_status": "approved"
+                    "attribution": "Test", "review_status": "approved",
+                    "source_revision": "0123456789abcdef0123456789abcdef01234567",
+                    "source_files": ["synthetic-test-fixture.txt"],
+                    "reviewed_by": "automated-test-fixture",
+                    "reviewed_at": "2026-12-06",
+                    "review_evidence": "synthetic fixture; no external corpus rights implied",
+                    "privacy_review": True,
+                    "commercial_use_approved": True,
                 }]
             }), encoding="utf-8")
             args = argparse.Namespace(
@@ -242,7 +257,14 @@ class TrainingTests(unittest.TestCase):
                     "languages": ["en"],
                     "sha256": hashlib.sha256(corpus.read_bytes()).hexdigest(),
                     "usage": "train", "split": "train",
-                    "attribution": "Test", "review_status": "approved"
+                    "attribution": "Test", "review_status": "approved",
+                    "source_revision": "0123456789abcdef0123456789abcdef01234567",
+                    "source_files": ["synthetic-test-fixture.txt"],
+                    "reviewed_by": "automated-test-fixture",
+                    "reviewed_at": "2026-12-06",
+                    "review_evidence": "synthetic fixture; no external corpus rights implied",
+                    "privacy_review": True,
+                    "commercial_use_approved": True,
                 }]
             }), encoding="utf-8")
             args = argparse.Namespace(

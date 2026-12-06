@@ -11,7 +11,7 @@ from pathlib import Path
 
 import torch
 
-from core import ByteTokenizer, load_checkpoint
+from core import load_checkpoint, load_tokenizer
 from datasets.validate_manifest import verify_evaluation_corpus
 
 
@@ -80,7 +80,8 @@ def evaluate_reasoning_tasks(
     model, checkpoint_metadata = load_checkpoint(checkpoint_path, map_location=device)
     model.to(device)
     model.eval()
-    tokenizer = ByteTokenizer()
+    tokenizer = load_tokenizer({"tokenizer": checkpoint_metadata.get("tokenizer", "utf8-byte-v1"),
+                                "tokenizer_config": checkpoint_metadata.get("tokenizer_config")})
     torch.manual_seed(seed)
     category_counts: dict[str, list[int]] = defaultdict(lambda: [0, 0])
     results: list[dict[str, object]] = []

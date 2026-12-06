@@ -44,3 +44,24 @@ python foundation-model/datasets/test_manifest.py
 
 The validator checks registry integrity only. It does not provide legal advice or
 prove that a license grants the proposed use; human review remains mandatory.
+
+
+## Parquet preparation
+
+`prepare_parquet.py` streams selected text columns in bounded Arrow batches and stores exact-document hashes in a temporary disk-backed SQLite index (with a bounded SQLite page cache), rather than retaining every hash in Python memory. It emits train/validation text files and a pending manifest draft. The helper does not fetch or approve sources. Review the exact revision, file/split provenance, underlying rights, attribution, privacy/consent, quality and contamination before any use. Install `pyarrow` to run it; see the foundation-model README for the command.
+
+
+The Parquet preparation adapter uses a temporary disk-backed SQLite index for exact deduplication, with an 8 MiB SQLite page cache. This avoids retaining all document hashes in Python memory. The index is temporary and is deleted after preparation; retain the source Parquet file and output hashes for auditability.
+
+
+## Approval evidence required
+
+Do not mark a training/evaluation record approved until it includes the pinned
+`source_revision`, exact `source_files`, `reviewed_by`, ISO-style
+`reviewed_at`, and a durable `review_evidence` reference. Set
+`privacy_review: true` only after reviewing personal/sensitive data and
+consent. Training additionally requires explicit
+`commercial_use_approved: true`; evaluation records must be in a held-out
+validation/test split. The validator rejects approved records missing these
+fields or with contradictory usage/split values. Hashes identify bytes; they
+do not prove legal rights.
