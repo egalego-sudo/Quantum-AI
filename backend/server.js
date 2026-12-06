@@ -762,7 +762,7 @@ const server = http.createServer(async (req, res) => {
   const isAgentRoute = ["/v1/agent/plan", "/v1/agent/confirm", "/v1/agent/generate-plan"].includes(pathname);
   const isAuthRoute = [
     "/v1/auth/signup", "/v1/auth/login", "/v1/auth/logout",
-    "/v1/auth/me", "/v1/auth/password", "/v1/auth/password-reset", "/v1/auth/delete-account"
+    "/v1/auth/me", "/v1/auth/password", "/v1/auth/password-reset", "/v1/auth/delete-account", "/v1/auth/refresh"
   ].includes(pathname);
   const isMemoryRoute = pathname === "/v1/memory" || /^\/v1\/memory\/[0-9a-f-]{36}$/i.test(pathname);
   const isAdminRoleRoute = /^\/v1\/admin\/users\/[0-9a-f-]{36}\/role$/i.test(pathname);
@@ -797,6 +797,9 @@ const server = http.createServer(async (req, res) => {
       }
       if (pathname === "/v1/auth/login") {
         return send(res, 200, await supabaseAuth.signIn(input), requestOrigin);
+      }
+      if (pathname === "/v1/auth/refresh") {
+        return send(res, 200, await supabaseAuth.refreshSession(input.refreshToken), requestOrigin);
       }
       if (pathname === "/v1/auth/me") {
         const identity = await supabaseAuth.authenticate(suppliedToken);
