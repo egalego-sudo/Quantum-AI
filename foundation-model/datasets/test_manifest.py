@@ -20,6 +20,13 @@ def valid_record(**overrides):
         "split": "test",
         "attribution": "Attribution as specified by the source",
         "review_status": "approved",
+        "source_revision": "0123456789abcdef0123456789abcdef01234567",
+        "source_files": ["data/train-00000.parquet"],
+        "reviewed_by": "maintainer-review",
+        "reviewed_at": "2026-12-06",
+        "review_evidence": "docs/corpus-review.md",
+        "privacy_review": True,
+        "commercial_use_approved": True,
     }
     record.update(overrides)
     return record
@@ -55,6 +62,31 @@ class DatasetManifestTests(unittest.TestCase):
             "datasets": [valid_record(usage="train", split="test")],
         })
         self.assertTrue(any("validation/test" in error for error in errors))
+
+    def test_approved_training_requires_provenance_privacy_and_commercial_review(self):
+        record = valid_record(usage="train", split="train")
+        record.pop("source_revision")
+        record["privacy_review"] = False
+        record["commercial_use_approved"] = False
+        errors = validate_manifest({"manifest_version": 1, "datasets": [record]})
+        self.assertTrue(any("source_revision" in error for error in errors))
+        self.assertTrue(any("privacy_review=true" in error for error in errors))
+        self.assertTrue(any("commercial_use_approved=true" in error for error in errors))
+
+    def test_evaluation_record_must_use_held_out_split(self):
+        errors = validate_manifest({
+            "manifest_version": 1,
+            "datasets": [valid_record(usage="evaluate", split="train")],
+        })
+        self.assertTrue(any("evaluation use requires" in error for error in errors))
+
+    def test_approved_evaluation_requires_provenance_and_privacy_review(self):
+        record = valid_record()
+        record.pop("review_evidence")
+        record["privacy_review"] = False
+        errors = validate_manifest({"manifest_version": 1, "datasets": [record]})
+        self.assertTrue(any("review_evidence" in error for error in errors))
+        self.assertTrue(any("privacy_review=true" in error for error in errors))
 
     def test_non_https_source_is_rejected(self):
         errors = validate_manifest({
