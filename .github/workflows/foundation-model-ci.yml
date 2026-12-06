@@ -26,5 +26,7 @@ jobs:
           python-version: "3.11"
       - name: Install CPU PyTorch
         run: python -m pip install --index-url https://download.pytorch.org/whl/cpu torch
+      - name: Install Parquet corpus preparation dependency
+        run: python -m pip install pyarrow
       - name: Run foundation-model tests
         run: python -m unittest discover -s foundation-model -p 'test_*.py' -v
