@@ -88,6 +88,9 @@ def train_reward_model(args) -> Path:
         raise ValueError("steps, batch_size and learning_rate must be positive")
     if args.seed < 0:
         raise ValueError("seed must be non-negative")
+    torch.manual_seed(args.seed)
+    if torch.cuda.is_available():
+        torch.cuda.manual_seed_all(args.seed)
     base, metadata = load_checkpoint(source, map_location="cpu")
     tokenizer = load_tokenizer(metadata)
     device = torch.device("cuda" if torch.cuda.is_available() and not args.cpu else "cpu")
