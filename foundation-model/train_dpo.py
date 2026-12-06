@@ -41,8 +41,8 @@ def train_dpo(args) -> Path:
     if digest != record["sha256"]:
         raise ValueError("preference dataset changed after manifest approval")
     rows = load_preferences(preference_path, args.max_pairs)
-    if args.steps < 1 or args.batch_size < 1 or args.learning_rate <= 0 or not 0 < args.beta < 10:
-        raise ValueError("steps, batch_size, learning_rate and beta are outside safe bounds")
+    if args.steps < 1 or args.batch_size < 1 or args.eval_interval < 1 or args.max_pairs < 2 or not math.isfinite(args.learning_rate) or args.learning_rate <= 0 or not math.isfinite(args.beta) or not 0 < args.beta < 10:
+        raise ValueError("steps, batch_size, eval_interval, max_pairs, learning_rate or beta are outside safe bounds")
     if args.seed < 0:
         raise ValueError("seed must be non-negative")
     source = Path(args.checkpoint)
