@@ -8,7 +8,7 @@ import {
 } from "./capability-benchmark.js";
 
 const evaluator = {
-  id: "test-independent-rubric-v1",
+  id: "fixture-marker-evaluator-v1",
   evaluate: async ({ response }) => ({
     passed: response.includes("verified"),
     score: response.includes("verified") ? 1 : 0,
