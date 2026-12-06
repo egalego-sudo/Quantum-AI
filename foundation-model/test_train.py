@@ -138,6 +138,7 @@ class TrainingTests(unittest.TestCase):
             checkpoint = torch.load(output, map_location="cpu", weights_only=True)
             self.assertEqual(checkpoint["format"], "quantum-gpt-research-v1")
             self.assertEqual(checkpoint["tokenizer"], "utf8-byte-v1")
+            self.assertIsNone(checkpoint.get("tokenizer_config"))
             self.assertEqual(checkpoint["seed"], 1337)
             self.assertEqual(checkpoint["dataset"]["id"], "local-approved-corpus")
             self.assertEqual(checkpoint["dataset"]["sha256"], hashlib.sha256(corpus.read_bytes()).hexdigest())
