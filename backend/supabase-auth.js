@@ -153,6 +153,32 @@ export function createSupabaseAuth({
       return { ok: true };
     },
 
+    async deleteAccount(accessToken, currentPassword) {
+      const identity = await this.authenticate(accessToken);
+      if (!identity) {
+        const error = new Error("Authentication session is invalid or expired.");
+        error.statusCode = 401;
+        throw error;
+      }
+      const password = String(currentPassword ?? "");
+      if (!password || password.length > MAX_PASSWORD_LENGTH) {
+        const error = new Error("Current password is required to delete the account.");
+        error.statusCode = 400;
+        throw error;
+      }
+      const reauthenticated = await this.signIn({ email: identity.email, password });
+      if (reauthenticated.user.id !== identity.id) {
+        const error = new Error("Account reauthentication failed.");
+        error.statusCode = 401;
+        throw error;
+      }
+      await call("/auth/v1/admin/users/" + encodeURIComponent(identity.id), {
+        method: "DELETE",
+        service: true
+      });
+      return { ok: true };
+    },
+
     async requestPasswordReset(email) {
       await call("/auth/v1/recover", {
         method: "POST",
