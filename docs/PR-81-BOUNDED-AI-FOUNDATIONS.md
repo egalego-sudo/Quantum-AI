@@ -72,3 +72,19 @@ The backend currently uses a shared app access token for API authentication; thi
 - Review changed-file diff and workflow logs before reporting a result.
 
 A passing CI run verifies the tested software contracts only. It does not prove model intelligence, real-world voice quality, production database readiness, full autonomous execution, physical-device acceptance, or a signed release APK.
+
+## PR #81 follow-on implementation: cloud accounts and durable memory
+
+The backend now includes an optional Supabase Auth/PostgreSQL integration:
+- Supabase Auth handles password verification, email confirmation, JWT/session lifecycle, logout and password-recovery email delivery. QUANTUM AI does not store plaintext passwords or mint its own JWTs.
+- SQL migration `backend/migrations/001_user_profiles.sql` creates user profiles, a server-controlled `user/admin` role, an Auth-user trigger, and row-level security. It also creates opt-in per-user JSONB memory with owner-scoped RLS, indexes, bounded key/tag sizes, and deletion cascade on account deletion.
+- Auth API routes: signup, login, current profile, logout, password update and password-reset request.
+- An administrator-only role update route reads the caller's role from the database; signup metadata cannot assign admin.
+- Cloud memory API requires a verified account JWT and explicit `consent: true`; read/search/delete operations are scoped by the authenticated user ID. Lexical ranking is bounded and does not claim vector semantics.
+- Automated tests cover Supabase Auth request routing, email-verification response, user-profile loading, token verification, password recovery, administrator-only role changes, cloud memory opt-in, owner scoping, bounds and fail-closed configuration.
+
+### Deployment prerequisites and remaining verification
+
+This code does not create a Supabase project, run its migration, configure SMTP/email templates, populate Render secrets, or add Android account/opt-in screens. Those are not safe to fabricate or silently purchase. Until a project owner applies the SQL migration and configures `SUPABASE_URL`, `SUPABASE_ANON_KEY`, and `SUPABASE_SERVICE_ROLE_KEY` as private backend secrets, the cloud account and memory endpoints deliberately return a configuration error. Live signup, email verification, password recovery, account isolation and role enforcement therefore remain deployment-level checks, not CI-proven facts.
+
+Legacy `APP_ACCESS_TOKEN` authentication is retained for backward compatibility. Personal cloud memory and role administration require Supabase account sessions, not the shared app token.
