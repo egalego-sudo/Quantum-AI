@@ -289,3 +289,40 @@ real-world training run or benchmark score. The repository's production
 dataset manifest remains empty until a maintainer adds lawful, reviewed
 corpora. No large-corpus trained model, human-reviewed preference model,
 independent benchmark score, or target-Android latency result is claimed.
+
+
+## Bounded Parquet corpus ingestion
+
+AI4Bharat and other research corpora may be distributed as Parquet. The
+optional Parquet adapter reads only the selected text column in bounded
+Arrow batches, enforces input/row/document limits, normalizes Unicode to NFC,
+removes exact duplicate documents, and assigns deterministic train/validation
+splits by a seeded document hash. Split assignment does not require loading
+the full text corpus into RAM, although exact deduplication retains document
+hashes in memory.
+
+Install the optional reader and prepare a local corpus:
+
+\`\`\`bash
+python -m pip install pyarrow
+python foundation-model/datasets/prepare_parquet.py \\
+  --input ./source.parquet --text-column text \\
+  --train-output ./prepared/train.txt \\
+  --validation-output ./prepared/validation.txt \\
+  --manifest-output ./prepared/manifest-draft.json \\
+  --dataset-prefix reviewed-corpus \\
+  --source-url https://example.org/dataset-card \\
+  --license-id CC-BY-4.0 \\
+  --license-url https://creativecommons.org/licenses/by/4.0/ \\
+  --languages hi,en --batch-size 1024 --max-input-mb 4096
+\`\`\`
+
+The adapter never downloads data, infers license rights, or approves a
+dataset. Its manifest records remain \`usage=not_permitted\` and
+\`review_status=pending\`. A maintainer must separately verify the exact
+source revision/files, terms and intended-use compatibility, attribution,
+privacy/consent, sensitive data, quality, contamination, and train/test
+separation before changing any approval fields. A hash proves artifact
+identity, not permission. The Parquet input itself must be retained and
+audited by the maintainer; its source hash is included in the preparation
+report.
