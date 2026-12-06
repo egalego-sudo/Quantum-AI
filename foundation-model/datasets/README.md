@@ -52,3 +52,16 @@ prove that a license grants the proposed use; human review remains mandatory.
 
 
 The Parquet preparation adapter uses a temporary disk-backed SQLite index for exact deduplication, with an 8 MiB SQLite page cache. This avoids retaining all document hashes in Python memory. The index is temporary and is deleted after preparation; retain the source Parquet file and output hashes for auditability.
+
+
+## Approval evidence required
+
+Do not mark a training/evaluation record approved until it includes the pinned
+`source_revision`, exact `source_files`, `reviewed_by`, ISO-style
+`reviewed_at`, and a durable `review_evidence` reference. Set
+`privacy_review: true` only after reviewing personal/sensitive data and
+consent. Training additionally requires explicit
+`commercial_use_approved: true`; evaluation records must be in a held-out
+validation/test split. The validator rejects approved records missing these
+fields or with contradictory usage/split values. Hashes identify bytes; they
+do not prove legal rights.
