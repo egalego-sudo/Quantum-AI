@@ -53,12 +53,15 @@ def compare(checkpoint: Path, quantized_path: Path, corpus: Path, dataset_id: st
     fp_correct = int8_correct = agreed = target_count = 0
     torch.manual_seed(seed)
     for x, y in windows:
-        start = time.perf_counter()
         fp_logits, _ = model(x)
-        fp_times.append(time.perf_counter() - start)
-        start = time.perf_counter()
         q_logits = quantized(x)
-        int8_times.append(time.perf_counter() - start)
+        for _ in range(iterations):
+            start = time.perf_counter()
+            model(x)
+            fp_times.append(time.perf_counter() - start)
+            start = time.perf_counter()
+            quantized(x)
+            int8_times.append(time.perf_counter() - start)
         fp_log = F.log_softmax(fp_logits.float(), dim=-1)
         q_log = F.log_softmax(q_logits.float(), dim=-1)
         targets = y
