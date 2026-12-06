@@ -298,8 +298,8 @@ optional Parquet adapter reads only the selected text column in bounded
 Arrow batches, enforces input/row/document limits, normalizes Unicode to NFC,
 removes exact duplicate documents, and assigns deterministic train/validation
 splits by a seeded document hash. Split assignment does not require loading
-the full text corpus into RAM, although exact deduplication retains document
-hashes in memory.
+the full text corpus or every document hash in Python RAM; exact-deduplication
+hashes are indexed in a temporary SQLite database with a bounded page cache.
 
 Install the optional reader and prepare a local corpus:
 
