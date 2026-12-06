@@ -41,11 +41,11 @@ export function createSupabaseMemory({ url, serviceRoleKey, fetchImpl = fetch } 
     },
     async search(userId, { namespace, query = "", limit = 10 } = {}) {
       if (!userId) fail("Authenticated user is required.", 401);
-      const safeLimit = Number.isFinite(Number(limit)) ? Math.max(1, Math.min(50, Math.floor(Number(limit)))) : 10;
-      const params = new URLSearchParams({ user_id: "eq." + userId, select: "id,namespace,entry_key,content,tags,created_at,updated_at", order: "updated_at.desc", limit: "200" });
+      const safeLimit = Number.isFinite(Number(limit)) ? Math.max(1, Math.min(20, Math.floor(Number(limit)))) : 10;
+      const params = new URLSearchParams({ user_id: "eq." + userId, select: "id,namespace,entry_key,content,tags,created_at,updated_at", order: "updated_at.desc", limit: "100" });
       if (namespace) params.set("namespace", "eq." + safeText(namespace, 80));
       const rows = await request("/rest/v1/user_memory_entries?" + params.toString());
-      const queryTerms = terms(query);
+      const queryTerms = terms(String(query ?? "").slice(0, 500));
       if (!queryTerms.length) return (Array.isArray(rows) ? rows : []).slice(0, safeLimit);
       return (Array.isArray(rows) ? rows : []).map(row => {
         const key = new Set(terms(row.entry_key)), tags = new Set(terms((row.tags || []).join(" "))), content = new Set(terms(JSON.stringify(row.content ?? "")));
