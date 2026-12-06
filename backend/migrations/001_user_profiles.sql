@@ -109,6 +109,9 @@ begin
     raise exception 'QUANTUM memory tag exceeds 50 characters' using errcode = '22023';
   end if;
   if tg_op = 'INSERT' then
+    -- Serialize inserts for this account so concurrent requests cannot race
+    -- past the per-user entry cap.
+    perform pg_advisory_xact_lock(hashtext(new.user_id::text));
     select count(*) into existing_count
     from public.user_memory_entries
     where user_id = new.user_id;
