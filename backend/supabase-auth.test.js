@@ -165,3 +165,23 @@ test("wrong current password prevents account deletion", async () => {
   await assert.rejects(auth.deleteAccount("s".repeat(40), "wrong-password"), { statusCode: 401 });
   assert.equal(calls.some(url => url.includes("/auth/v1/admin/users/")), false);
 });
+
+test("refresh-token exchange rotates tokens and reloads the account profile", async () => {
+  const calls = [];
+  const auth = createSupabaseAuth({
+    url: URL, anonKey: ANON, serviceRoleKey: SERVICE,
+    fetchImpl: async (url, options) => {
+      calls.push({ url, options });
+      if (url.includes("/auth/v1/token?grant_type=refresh_token")) {
+        return response(200, { access_token: "a".repeat(40), refresh_token: "b".repeat(40), expires_in: 3600, user: { id: USER_ID } });
+      }
+      return response(200, [PROFILE]);
+    }
+  });
+  const result = await auth.refreshSession("c".repeat(40));
+  assert.equal(result.accessToken, "a".repeat(40));
+  assert.equal(result.refreshToken, "b".repeat(40));
+  assert.equal(result.user.id, USER_ID);
+  assert.equal(JSON.parse(calls[0].options.body).refresh_token, "c".repeat(40));
+  await assert.rejects(auth.refreshSession("short"), { statusCode: 401 });
+});
