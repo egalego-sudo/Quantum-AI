@@ -115,7 +115,7 @@ begin
     select count(*) into existing_count
     from public.user_memory_entries
     where user_id = new.user_id;
-    if existing_count >= 500 then
+    if existing_count >= 100 then
       raise exception 'QUANTUM memory entry limit reached' using errcode = '54000';
     end if;
   end if;
