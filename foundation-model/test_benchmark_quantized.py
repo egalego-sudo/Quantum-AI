@@ -49,7 +49,7 @@ class QuantizedBenchmarkTests(unittest.TestCase):
             }), encoding="utf-8")
             report = compare(checkpoint, quantized, corpus, "approved-heldout", manifest,
                              warmup=1, iterations=2, max_batches=2, seed=4)
-            self.assertEqual(report["metrics"]["targets"], report["metrics"]["targets"])
+            self.assertGreater(report["metrics"]["targets"], 0)
             self.assertIn("top1_agreement", report["metrics"])
             self.assertGreater(report["metrics"]["int8"]["latency"]["median_ms"], 0)
             self.assertEqual(report["hardware"]["device"], "cpu")
