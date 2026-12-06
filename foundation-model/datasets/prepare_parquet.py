@@ -43,6 +43,8 @@ def prepare_parquet(
     max_input_mb: int = 4096,
     max_documents: int = 5_000_000,
     max_document_chars: int = 100_000,
+    source_revision: str = "",
+    source_files: list[str] | None = None,
 ) -> dict:
     """Read Parquet in bounded Arrow batches and hash-assign stable data splits.
 
@@ -61,6 +63,12 @@ def prepare_parquet(
         raise ValueError("license_id and language tags must be supplied")
     _valid_https("source_url", source_url)
     _valid_https("license_url", license_url)
+    if source_revision and not source_revision.strip():
+        raise ValueError("source_revision must be a non-empty pinned revision when supplied")
+    if source_files is not None and (
+        not source_files or any(not isinstance(item, str) or not item.strip() for item in source_files)
+    ):
+        raise ValueError("source_files must be a non-empty list of file identifiers")
 
     source = Path(source)
     train_output, validation_output, manifest_output = map(Path, (train_output, validation_output, manifest_output))
@@ -69,6 +77,8 @@ def prepare_parquet(
         raise ValueError("source and all output paths must be distinct")
     if source.stat().st_size > max_input_mb * 1024 * 1024:
         raise ValueError(f"input exceeds configured {max_input_mb} MiB safety limit")
+    source_sha256 = sha256_file(source)
+    provenance_files = list(source_files) if source_files is not None else [source.name]
 
     try:
         import pyarrow.parquet as pq
@@ -157,6 +167,9 @@ def prepare_parquet(
                 "id": f"{dataset_prefix}-{suffix}",
                 "name": f"{dataset_prefix} {suffix} split (review required)",
                 "source_url": source_url,
+                "source_revision": source_revision,
+                "source_files": provenance_files,
+                "source_sha256": source_sha256,
                 "license_id": license_id,
                 "license_url": license_url,
                 "languages": languages,
@@ -182,7 +195,7 @@ def prepare_parquet(
             path.unlink(missing_ok=True)
 
     return {
-        "source_sha256": sha256_file(source),
+        "source_sha256": source_sha256,
         "source_rows_scanned": scanned_count,
         "unique_documents": train_count + validation_count,
         "duplicate_documents_removed": duplicate_count,
@@ -205,6 +218,8 @@ def parse_args():
     parser.add_argument("--manifest-output", required=True)
     parser.add_argument("--dataset-prefix", required=True)
     parser.add_argument("--source-url", required=True)
+    parser.add_argument("--source-revision", default="", help="Pinned immutable source revision/commit")
+    parser.add_argument("--source-file", action="append", dest="source_files", help="Exact source file identifier; repeat for multiple files")
     parser.add_argument("--license-id", required=True)
     parser.add_argument("--license-url", required=True)
     parser.add_argument("--languages", required=True, help="comma-separated tags, e.g. hi,en")
@@ -226,5 +241,6 @@ if __name__ == "__main__":
         [item.strip() for item in args.languages.split(",") if item.strip()],
         args.text_column, args.validation_fraction, args.seed, args.batch_size,
         args.max_input_mb, args.max_documents, args.max_document_chars,
+        args.source_revision, args.source_files,
     )
     print(json.dumps(report, ensure_ascii=False, indent=2))
