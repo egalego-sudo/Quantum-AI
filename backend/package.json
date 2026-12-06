@@ -6,7 +6,8 @@
   "scripts": {
     "start": "node server.js",
     "test": "node --test",
-    "knowledge:collect": "node knowledge-ingest.js"
+    "knowledge:collect": "node knowledge-ingest.js",
+    "benchmark:contract": "node --test capability-benchmark.test.js"
   },
   "engines": {
     "node": ">=20.16.0"
