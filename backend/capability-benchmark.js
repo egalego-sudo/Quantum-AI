@@ -46,7 +46,7 @@ function safeMessage(error) {
   return String(error?.message || error || "Unknown benchmark error")
     .replace(/[\r\n\t]+/g, " ")
     .replace(/Bearer\s+[A-Za-z0-9._~+\/-]+=*/gi, "Bearer [REDACTED]")
-    .replace(/(api[_-]?key|access[_-]?token|password|secret)(\s*[:=]\s*)[^\s,;]+/gi, "$1$2[REDACTED]")
+    .replace(/(api[_-]?key|access[_-]?token|token|password|secret)(\s*[:=]\s*)[^\s,;]+/gi, "$1$2[REDACTED]")
     .slice(0, 500);
 }
 
