@@ -282,7 +282,7 @@ def load_checkpoint(
     metadata = {
         key: value
         for key, value in payload.items()
-        if key not in {"format", "tokenizer", "tokenizer_config", "config", "state_dict"}
+        if key not in {"format", "config", "state_dict"}
     }
     return model, metadata
 
