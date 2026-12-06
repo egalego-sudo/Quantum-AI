@@ -69,3 +69,16 @@ The adapter currently emits `usage=not_permitted` and `review_status=pending`. D
 **NO-GO for training at this time.**  
 **GO for a separately authorized, cost-approved download and source-level audit only.**  
 This file records candidate provenance; it does not grant rights, approve the corpus, or claim that pretraining has occurred.
+
+
+## Free-only inspection path (added 2026-12-06)
+
+The owner has explicitly prohibited paid resources. Therefore:
+- No paid GPU/CPU instances, cloud storage, subscriptions, or paid data services may be provisioned.
+- Do not download the 37.3 GB monolithic Parquet artifact to a paid or constrained environment.
+- Hugging Face Dataset Viewer documents a free /rows endpoint that can return up to 100 rows per request for supported Parquet-backed datasets, without downloading the complete dataset: https://huggingface.co/docs/dataset-viewer/en/rows
+- First query the dataset-viewer /splits endpoint to discover whether this exact dataset/revision is supported and determine its config/split names. Then request a small, bounded sample (for example 20–50 rows) from the Verified Hindi configuration only. If the pinned revision cannot be selected by the viewer, or the endpoint does not support the dataset, stop; do not silently fall back to downloading the full artifact.
+- Sample inspection is metadata/quality triage only. It cannot establish source-level copyright permissions, privacy/consent, representativeness, or commercial-use rights, and it does not authorize training.
+- If a no-cost environment cannot hold or process the required sample, keep the audit at metadata-only status.
+
+**Free-only disposition remains:** no training approval, no paid spend, and no full-corpus download. Any future compute/storage action must remain within a genuinely free tier and must not trigger automatic billing.
