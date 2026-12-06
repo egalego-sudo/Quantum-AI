@@ -31,7 +31,7 @@ function responseError(status, payload) {
   const error = new Error(String(message).slice(0, 240));
   error.statusCode = status === 400 || status === 422 ? 400 :
     status === 401 || status === 403 ? 401 :
-    status === 409 ? 409 : status >= 500 ? 503 : 502;
+    status === 409 ? 409 : status === 429 ? 429 : status >= 500 ? 503 : 502;
   return error;
 }
 
