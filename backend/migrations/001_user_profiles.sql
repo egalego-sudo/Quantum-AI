@@ -87,9 +87,43 @@ to authenticated
 using (auth.uid() = user_id)
 with check (auth.uid() = user_id);
 
+-- Cloud memory is accessed through the authenticated backend API only. Do not
+-- grant direct client table access; this keeps API size/count/consent checks
+-- enforceable and prevents clients from bypassing the app's memory controls.
 revoke all on public.user_memory_entries from anon, authenticated;
-grant select, insert, update, delete on public.user_memory_entries to authenticated;
 grant all on public.user_memory_entries to service_role;
+
+create or replace function public.enforce_quantum_memory_bounds()
+returns trigger language plpgsql set search_path = ''
+as $
+declare
+  existing_count integer;
+begin
+  if pg_column_size(new.content) > 32768 then
+    raise exception 'QUANTUM memory content exceeds 32 KiB' using errcode = '22001';
+  end if;
+  if cardinality(new.tags) > 20 then
+    raise exception 'QUANTUM memory tag count exceeds 20' using errcode = '22023';
+  end if;
+  if exists (select 1 from unnest(new.tags) as tag where char_length(tag) > 50) then
+    raise exception 'QUANTUM memory tag exceeds 50 characters' using errcode = '22023';
+  end if;
+  if tg_op = 'INSERT' then
+    select count(*) into existing_count
+    from public.user_memory_entries
+    where user_id = new.user_id;
+    if existing_count >= 500 then
+      raise exception 'QUANTUM memory entry limit reached' using errcode = '54000';
+    end if;
+  end if;
+  return new;
+end;
+$;
+
+drop trigger if exists enforce_quantum_memory_bounds on public.user_memory_entries;
+create trigger enforce_quantum_memory_bounds
+before insert or update on public.user_memory_entries
+for each row execute procedure public.enforce_quantum_memory_bounds();
 
 create or replace function public.touch_quantum_memory_updated_at()
 returns trigger language plpgsql set search_path = ''
