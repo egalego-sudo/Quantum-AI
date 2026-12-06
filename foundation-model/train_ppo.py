@@ -76,8 +76,8 @@ def train_ppo(args) -> Path:
     prompts = load_prompts(prompt_path, args.max_prompts)
     if min(args.steps, args.batch_size, args.ppo_epochs, args.max_new_tokens) < 1:
         raise ValueError("steps, batch size, PPO epochs and max_new_tokens must be positive")
-    if args.learning_rate <= 0 or not 0 < args.clip_epsilon < 1 or args.seed < 0:
-        raise ValueError("learning rate, clip epsilon or seed is invalid")
+    if not math.isfinite(args.learning_rate) or args.learning_rate <= 0 or not math.isfinite(args.clip_epsilon) or not 0 < args.clip_epsilon < 1 or not math.isfinite(args.temperature) or args.temperature <= 0 or args.top_k < 1 or args.max_prompts < 2 or args.value_coefficient < 0 or args.seed < 0:
+        raise ValueError("learning rate, clip epsilon, temperature, top_k, prompt limit, value coefficient or seed is invalid")
 
     policy, policy_meta = load_checkpoint(policy_path, map_location="cpu")
     reward_payload = torch.load(reward_path, map_location="cpu", weights_only=True)
