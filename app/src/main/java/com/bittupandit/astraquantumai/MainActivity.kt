@@ -1562,7 +1562,12 @@ private fun AccountScreen(
         status = message
     }
 
-    SimplePage("QUANTUM AI ACCOUNT & CLOUD DATABASE", "Supabase Auth और PostgreSQL user profile. पासवर्ड QUANTUM AI में संग्रहित नहीं होता; email verification और recovery Supabase Auth संभालता है।") {
+    Column(
+        Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(18.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Text("QUANTUM AI ACCOUNT & CLOUD DATABASE", color = white, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+        Text("Supabase Auth और PostgreSQL user profile. पासवर्ड QUANTUM AI में संग्रहित नहीं होता; email verification और recovery Supabase Auth संभालता है।", color = muted, fontSize = 11.sp)
         if (accessToken.count { it == '.' } != 2) {
             OutlinedTextField(email, { email = it }, Modifier.fillMaxWidth(), label = { Text("Email") }, singleLine = true)
             OutlinedTextField(displayName, { displayName = it }, Modifier.fillMaxWidth(), label = { Text("Display name") }, singleLine = true)
