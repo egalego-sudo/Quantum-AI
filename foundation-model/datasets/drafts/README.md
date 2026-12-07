@@ -28,3 +28,26 @@ This is an original, assistant-authored draft task set prepared for human review
 ## Approval path
 
 After review, record the dataset SHA-256, source/provenance, license decision, language coverage, intended use and split in the manifest. Keep this draft separate from training data; it is intended for a held-out evaluation split only.
+
+
+## Version 2 — balanced bilingual review draft
+
+The file `reasoning-benchmark-v2.jsonl` contains 48 original draft tasks:
+24 Hindi tasks (IDs beginning `hi-`) and 24 English tasks (IDs beginning
+`en-`). It covers logic, mathematics, physics, chemistry, biology,
+astronomy, computer science, programming, comprehension and arithmetic.
+
+Run the structural check from the repository root:
+
+```bash
+python foundation-model/datasets/validate_reasoning_benchmark.py
+python -m unittest foundation-model/datasets/test_validate_reasoning_benchmark.py -v
+```
+
+A successful structural check confirms only JSONL schema, unique IDs/prompts,
+length limits and the 24/24 language split. It does **not** certify factual
+correctness, translation quality, ambiguity, cultural neutrality, rights,
+or benchmark validity. Each task and reference answer still requires
+independent human review. The v2 draft remains outside the production
+manifest and must not be used for training or official evaluation until
+that review and a separate held-out evaluation approval are recorded.
