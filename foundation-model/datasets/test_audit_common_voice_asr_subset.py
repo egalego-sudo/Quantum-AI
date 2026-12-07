@@ -54,7 +54,7 @@ class CommonVoiceAsrAuditTests(unittest.TestCase):
             )
             (root / "train" / "clips" / "orphan.mp3").write_bytes(b"orphan")
             report = audit(root, REVISION, "metadata.tsv", "metadata.tsv")
-            self.assertEqual(report["train"]["missing_or_empty_audio_count"], 1)
+            self.assertEqual(report["train"]["metadata_paths_without_audio_count"], 1)
             self.assertEqual(report["train"]["unreferenced_mp3_count"], 1)
             self.assertTrue(report["structural_errors"])
 
