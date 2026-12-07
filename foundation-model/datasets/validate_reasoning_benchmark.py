@@ -11,9 +11,21 @@ FIELDS = {"id", "category", "prompt", "reference"}
 ID_RE = re.compile(r"^(hi|en)-([a-z][a-z0-9_]*)-(\d{2})$")
 DEVANAGARI_RE = re.compile(r"[\u0900-\u097F]")
 LATIN_RE = re.compile(r"[A-Za-z]")
+EXPECTED_CATEGORY_PAIR_COUNTS = {
+    "logic": 5,
+    "mathematics": 12,
+    "arithmetic": 4,
+    "physics": 3,
+    "chemistry": 2,
+    "biology": 2,
+    "astronomy": 2,
+    "computer_science": 3,
+    "programming": 2,
+    "comprehension": 2,
+}
 
 
-def validate_benchmark(path: Path, expected_pairs: int = 37) -> dict[str, object]:
+def validate_benchmark(\n    path: Path,\n    expected_pairs: int = 37,\n    expected_category_pair_counts: dict[str, int] | None = None,\n) -> dict[str, object]:
     if expected_pairs < 1:
         raise ValueError("expected_pairs must be positive")
     try:
@@ -107,7 +119,7 @@ def main() -> int:
     parser.add_argument("--expected-pairs", type=int, default=37)
     args = parser.parse_args()
     try:
-        report = validate_benchmark(Path(args.input), args.expected_pairs)
+        expected_categories = EXPECTED_CATEGORY_PAIR_COUNTS if args.expected_pairs == 37 else None\n        report = validate_benchmark(\n            Path(args.input), args.expected_pairs, expected_categories\n        )
     except ValueError as exc:
         parser.error(str(exc))
     print(json.dumps(report, ensure_ascii=False, indent=2))
