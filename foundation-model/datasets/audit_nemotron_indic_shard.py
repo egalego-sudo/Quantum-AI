@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """Audit a locally obtained NVIDIA Indic Parquet shard; never approves or trains it.
 
-This is an evidence collector only. It requires an immutable Hub commit SHA,
-checks row-level provenance/license fields, hashes the exact local file, and
-prints aggregate metadata without exposing corpus text. A passing report is
-NOT legal, privacy, consent, quality, or model-license approval.
+Evidence collector only. Requires an immutable Hub commit SHA, checks the
+published Indic row schema and provenance/license fields, hashes the exact
+local file, and emits aggregate metadata without printing corpus text.
+A passing report is NOT legal, privacy, consent, quality, or model-license approval.
 """
 from __future__ import annotations
 
@@ -17,21 +17,42 @@ from collections import Counter
 from pathlib import Path
 
 REQUIRED_FIELDS = (
-    "language_code", "text", "_source_repo", "_source_config",
-    "_subset_key", "_tier", "_source_file", "license", "source_uuid",
+    "uuid", "text", "language_code", "source_text", "metadata",
+    "_source_repo", "_source_config", "_subset_key", "_tier",
+    "_source_file", "license", "source_uuid",
 )
 REVISION_RE = re.compile(r"^[0-9a-f]{40}$")
 
 
+def _model_names(metadata):
+    """Extract only model identifiers from structured metadata, never raw text."""
+    if isinstance(metadata, str):
+        try:
+            metadata = json.loads(metadata)
+        except (json.JSONDecodeError, TypeError):
+            return ["<metadata-not-json>"]
+    if not isinstance(metadata, dict):
+        return ["<metadata-unstructured>"]
+    value = metadata.get("models_used")
+    if value is None:
+        return ["<not-recorded>"]
+    if isinstance(value, str):
+        return [value]
+    if isinstance(value, (list, tuple)):
+        return [str(item) for item in value] or ["<empty>"]
+    return ["<unexpected-models_used-type>"]
+
+
 def summarize_rows(rows, expected_config: str) -> dict:
-    """Summarize provenance without returning or printing any text content."""
-    counts = Counter()
+    """Summarize provenance without returning or printing source or target text."""
     licenses = Counter()
     sources = Counter()
     subsets = Counter()
+    models = Counter()
     missing = Counter()
     invalid_config = 0
     empty_text = 0
+    empty_source_text = 0
     row_count = 0
 
     for row in rows:
@@ -44,6 +65,8 @@ def summarize_rows(rows, expected_config: str) -> dict:
             invalid_config += 1
         if not isinstance(row.get("text"), str) or not row["text"].strip():
             empty_text += 1
+        if not isinstance(row.get("source_text"), str) or not row["source_text"].strip():
+            empty_source_text += 1
 
         license_value = row.get("license")
         source_repo = row.get("_source_repo")
@@ -51,16 +74,19 @@ def summarize_rows(rows, expected_config: str) -> dict:
         licenses[str(license_value) if license_value is not None else "<missing>"] += 1
         sources[str(source_repo) if source_repo is not None else "<missing>"] += 1
         subsets[str(subset) if subset is not None else "<missing>"] += 1
+        models.update(_model_names(row.get("metadata")))
 
     return {
         "rows": row_count,
         "expected_config": expected_config,
         "invalid_config_rows": invalid_config,
-        "empty_text_rows": empty_text,
+        "empty_target_text_rows": empty_text,
+        "empty_source_text_rows": empty_source_text,
         "missing_required_fields": dict(sorted(missing.items())),
         "license_counts": dict(sorted(licenses.items())),
         "source_repo_counts": dict(sorted(sources.items())),
         "subset_counts": dict(sorted(subsets.items())),
+        "models_used_counts": dict(sorted(models.items())),
         "candidate_only": True,
         "training_permitted": False,
     }
@@ -88,7 +114,7 @@ def audit_parquet(path: Path, revision: str, expected_config: str) -> dict:
     available = set(parquet.schema_arrow.names)
     absent = sorted(set(REQUIRED_FIELDS) - available)
     if absent:
-        raise ValueError("Parquet schema is missing required provenance fields: " + ", ".join(absent))
+        raise ValueError("Parquet schema is missing published Indic provenance fields: " + ", ".join(absent))
 
     def rows():
         for batch in parquet.iter_batches(batch_size=1024, columns=list(REQUIRED_FIELDS)):
@@ -116,7 +142,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--parquet", type=Path, required=True)
     parser.add_argument("--dataset-revision", required=True,
-                        help="Immutable 40-character Hugging Face commit SHA")
+                        help="Immutable 40-character lowercase Hugging Face commit SHA")
     parser.add_argument("--config", default="hi-Deva-IN")
     args = parser.parse_args()
     try:
