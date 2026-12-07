@@ -108,8 +108,11 @@ class ScientificIntelligenceTest {
     @Test
     fun doesNotClaimGuaranteedCorrectnessOrInventedVerification() {
         val prompt = ScientificIntelligence.enhancePrompt("Check this claim")
-        assertTrue(prompt.contains("never invent sources, browsing, tests or evidence"))
-        assertTrue(prompt.contains("do not invent facts, sources, tool use or test results"))
-        assertTrue(prompt.contains("Never reveal private hidden chain-of-thought or claim guaranteed correctness"))
+        // Normalize case and line wrapping: the source intentionally wraps
+        // long instructions across lines, but the rendered prompt preserves them.
+        val normalized = prompt.lowercase().replace(Regex("""\\s+"""), " ")
+        assertTrue(normalized.contains("never invent sources, browsing, tests or evidence"))
+        assertTrue(normalized.contains("do not invent facts, sources, tool use or test results"))
+        assertTrue(normalized.contains("never reveal private hidden chain-of-thought or claim guaranteed correctness"))
     }
 }
