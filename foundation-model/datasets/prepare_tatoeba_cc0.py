@@ -85,13 +85,14 @@ def prepare(sentences_path: Path, links_path: Path, output_path: Path) -> dict[s
     sentences = read_sentences(sentences_path)
     groups = read_components(links_path, set(sentences))
     output_path.parent.mkdir(parents=True, exist_ok=True)
-    counts = {"sentences": 0, "linked_groups": 0, "unlinked_sentences": 0}
+    counts = {"sentences": 0, "link_components_for_split_only": 0, "unlinked_sentences": 0}
     with output_path.open("w", encoding="utf-8", newline="\n") as out:
         for group in groups:
-            languages = {sentences[sid]["language"] for sid in group}
-            linked = len(group) > 1 and languages == LANGS
-            if linked:
-                counts["linked_groups"] += 1
+            has_links = len(group) > 1
+            if has_links:
+                # Link edges are used only to keep related IDs in one split.
+                # They are never treated as license evidence or parallel pairs.
+                counts["link_components_for_split_only"] += 1
             else:
                 counts["unlinked_sentences"] += len(group)
             split = split_for_group(group)
@@ -101,7 +102,7 @@ def prepare(sentences_path: Path, links_path: Path, output_path: Path) -> dict[s
                 record.update({
                     "source": "Tatoeba CC0 sentence export",
                     "source_sentence_ids": group,
-                    "translation_group_sha256": group_id,
+                    "link_component_sha256": group_id,\n                    "link_component_used_for_split_only": True,\n                    "parallel_pair_eligible": False,\n                    "license_pair_review_required": True,
                     "split": split,
                     "review_status": "pending",
                     "usage": "not_permitted",
