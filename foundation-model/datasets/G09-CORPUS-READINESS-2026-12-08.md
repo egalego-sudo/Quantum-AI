@@ -142,3 +142,33 @@ The provider describes HindEnCorp as freely available for non-commercial researc
 - Tatoeba remains candidate-only: its CC0 Hindi file index is extremely small and actual bytes have not been inspected; linked translations are not automatically CC0.
 - **No legally cleared, downloaded, hashed, privacy-reviewed training corpus has been identified in this pass.** The production manifest remains empty. This is a real blocker, not a CI failure.
 - Next permitted work is to identify a small, explicit commercial-use-compatible source or obtain written permission; then pin the exact artifact, inspect rows, run quality/privacy review, calculate SHA-256 and request authorized approval. Only after that may the manifest authorize real training.
+
+
+## 2026-12-08 follow-up — newer CC-BY corpus leads
+
+### NVIDIA Nemotron-Pretraining-Indic-CC-v1 / Specialized-v1
+
+Candidate dataset card: https://huggingface.co/datasets/nvidia/Nemotron-Pretraining-Indic-CC-v1
+Specialized candidate card: https://huggingface.co/datasets/nvidia/Nemotron-Pretraining-Indic-Specialized-v1
+
+Search-indexed card material describes an Indic pretraining collection with Hindi and English coverage and CC-BY-4.0-labelled records/configurations. The companion Specialized-v1 dataset describes translated/synthetic Indic text generated from selected English source data, with automated quality evaluation. This is a promising lead, not blanket clearance: the two repositories are distinct; records carry source/license metadata; each selected configuration and each source-license value must be audited. The Specialized dataset may have model-generated content and inherited source rights; do not assume the repository-level card licenses every underlying source or output. No file was downloaded, no exact revision pinned, no Parquet row inspected, and no hash computed in this pass.
+
+Decision: investigate metadata and exact source-level license fields only; do not add to manifest or train yet. First inspect immutable revisions, available Hindi/English configurations, per-record source repository, source license, provenance, data-generation method, privacy/PII fields, and commercial-use terms. Select only records whose source license and attribution obligations are explicit and compatible with intended QUANTUM AI use. Exclude ambiguous or non-commercial records. This is the most promising newly discovered lead, but not an approved corpus.
+
+### COMI-LINGUA (LingoIITGN)
+
+Candidate card: https://huggingface.co/datasets/LingoIITGN/COMI-LINGUA
+The card labels the dataset CC BY 4.0 and describes a Hindi/English code-mixing corpus. It may help a narrow Hinglish capability, but the card/source provenance and exact artifact revision still require inspection. It is not a general Hindi-English parallel corpus and must not be used to claim broad Hindi-English coverage. No download or row-level audit performed.
+
+Decision: secondary candidate only; investigate its source records and attribution. A top-level CC BY 4.0 badge alone is not enough to approve a compilation containing upstream material.
+
+### Sangraha license distinction
+
+The current public card carries a CC BY 4.0 repository label, but its own description separates Verified, Unverified and Synthetic data, and describes scraped websites, OCR PDFs, audio/video transcriptions, existing corpora and translated Wikimedia. The repository-level badge does not by itself settle source-level rights, privacy, consent or attribution for every component. Keep it unapproved pending component-level evidence; do not infer that the entire English Verified directory or any Hindi shard is commercially cleared solely from the badge.
+
+### Updated decision
+
+- Highest-priority next investigation: NVIDIA Nemotron-Pretraining-Indic-CC-v1 and its source-license metadata, pinned to immutable revision; keep Specialized-v1 separate.
+- Secondary narrow candidate: COMI-LINGUA CC BY 4.0, only for code-mixed Hindi/English after provenance review.
+- Sangraha remains unapproved pending source-level review despite the repository CC BY 4.0 label.
+- No source bytes or rows have been received in this pass. No artifact hashes exist. Production manifest remains empty and real training remains blocked.
