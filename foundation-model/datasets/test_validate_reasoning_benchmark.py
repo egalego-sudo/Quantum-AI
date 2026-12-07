@@ -36,7 +36,7 @@ class BilingualBenchmarkValidationTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "incomplete language pair"):
             validate_benchmark(self.write(pair()[:1]), expected_pairs=1)
 
-    def test_rejects_unbalanced_category(self):
+    def test_rejects_missing_category_partner(self):
         tasks = pair() + [
             {"id": "hi-math-01", "category": "mathematics", "prompt": "2+2 कितना है?", "reference": "4"},
             {"id": "en-math-01", "category": "mathematics", "prompt": "What is 2+2?", "reference": "4"},
@@ -54,7 +54,7 @@ class BilingualBenchmarkValidationTests(unittest.TestCase):
             validate_benchmark(self.write(tasks), expected_pairs=2)
 
     def test_rejects_duplicate_prompts(self):
-        tasks = pair(en_prompt="क्या यह सही है?")
+        tasks = pair(en_prompt="क्या यह सही है? Is this correct?")
         with self.assertRaisesRegex(ValueError, "duplicate prompt"):
             validate_benchmark(self.write(tasks), expected_pairs=1)
 
@@ -76,6 +76,12 @@ class BilingualBenchmarkValidationTests(unittest.TestCase):
         tasks = pair()
         tasks[0]["category"] = "mathematics"
         with self.assertRaisesRegex(ValueError, "category does not match id"):
+            validate_benchmark(self.write(tasks), expected_pairs=1)
+
+    def test_rejects_mismatched_translated_reference_answers(self):
+        tasks = pair()
+        tasks[1]["reference"] = "No"
+        with self.assertRaisesRegex(ValueError, "reference answer mismatch"):
             validate_benchmark(self.write(tasks), expected_pairs=1)
 
     def test_rejects_wrong_pair_count(self):
