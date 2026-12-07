@@ -1,0 +1,236 @@
+#!/usr/bin/env python3
+"""Audit a local Common Voice-derived Hindi ASR subset without approving it.
+
+The audit checks split metadata/audio correspondence, path safety, duplicate
+clip references, empty files/transcripts, per-file SHA-256, and speaker leakage
+when client_id is present. It never prints audio or transcript contents and
+always reports candidate_only=true. It does not establish consent, legal
+rights, human transcription quality, or model suitability.
+"""
+from __future__ import annotations
+
+import argparse
+import csv
+import hashlib
+import json
+import re
+import sys
+from collections import Counter
+from pathlib import Path, PurePosixPath
+
+REVISION_RE = re.compile(r"^[0-9a-f]{40}$")
+SPLITS = ("train", "test")
+
+
+def _safe_clip_path(root: Path, split: str, relative: str) -> Path:
+    if not isinstance(relative, str) or not relative.strip():
+        raise ValueError("metadata contains an empty clip path")
+    posix = PurePosixPath(relative)
+    if posix.is_absolute() or any(part in {"", ".", ".."} for part in posix.parts):
+        raise ValueError(f"unsafe clip path in metadata: {relative!r}")
+    if len(posix.parts) == 1:
+        posix = PurePosixPath("clips") / posix
+    if posix.parts[0] != "clips" or len(posix.parts) != 2:
+        raise ValueError(f"clip path must refer to split/clips/<filename>: {relative!r}")
+    base = (root / split / "clips").resolve()
+    candidate = (root / split / Path(*posix.parts)).resolve()
+    if candidate.parent != base:
+        raise ValueError(f"clip path escapes clips directory: {relative!r}")
+    return candidate
+
+
+def _read_metadata(path: Path) -> list[dict[str, str]]:
+    # Hugging Face card documents TSV data even where a filename ends in .csv.
+    with path.open("r", encoding="utf-8-sig", newline="") as handle:
+        reader = csv.DictReader(handle, delimiter="\t")
+        if not reader.fieldnames:
+            raise ValueError(f"{path}: missing TSV header")
+        fields = set(reader.fieldnames)
+        filename_field = "file_name" if "file_name" in fields else "path" if "path" in fields else None
+        if filename_field is None or "text" not in fields:
+            raise ValueError(f"{path}: expected file_name/path and text columns")
+        return [
+            {
+                "path": (row.get(filename_field) or "").strip(),
+                "text": row.get("text") or "",
+                "client_id": (row.get("client_id") or "").strip(),
+            }
+            for row in reader
+        ]
+
+
+def _sha256(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as handle:
+        for chunk in iter(lambda: handle.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def audit_split(root: Path, split: str, metadata_name: str) -> dict:
+    split_root = root / split
+    metadata_path = split_root / metadata_name
+    if not metadata_path.is_file():
+        raise ValueError(f"missing metadata file: {metadata_path}")
+    rows = _read_metadata(metadata_path)
+    seen: set[str] = set()
+    referenced: set[str] = set()
+    matched = []
+    duplicate_refs = []
+    missing_audio = []
+    empty_text = 0
+    client_ids: set[str] = set()
+    has_client_id_column = False
+
+    # Determine whether the source TSV retained speaker identifiers.
+    with metadata_path.open("r", encoding="utf-8-sig", newline="") as handle:
+        header = next(csv.reader(handle, delimiter="\t"), [])
+        has_client_id_column = "client_id" in header
+
+    for index, row in enumerate(rows, 2):
+        rel = row["path"]
+        if rel in seen:
+            duplicate_refs.append({"line": index, "path": rel})
+            continue
+        seen.add(rel)
+        if not row["text"].strip():
+            empty_text += 1
+        if row["client_id"]:
+            client_ids.add(row["client_id"])
+        clip = _safe_clip_path(root, split, rel)
+        if not clip.is_file():
+            missing_audio.append(rel)
+            continue
+        if clip.stat().st_size == 0:
+            missing_audio.append(rel)
+            continue
+        referenced.add(clip.relative_to(split_root).as_posix())
+        matched.append({
+            "path": clip.relative_to(root).as_posix(),
+            "size_bytes": clip.stat().st_size,
+            "sha256": _sha256(clip),
+        })
+
+    clips_dir = split_root / "clips"
+    if not clips_dir.is_dir():
+        raise ValueError(f"missing clips directory: {clips_dir}")
+    actual = {
+        p.relative_to(split_root).as_posix()
+        for p in clips_dir.iterdir()
+        if p.is_file() and p.suffix.lower() == ".mp3"
+    }
+    unreferenced_audio = sorted(actual - referenced)
+    aggregate = hashlib.sha256()
+    for item in sorted(matched, key=lambda x: x["path"]):
+        aggregate.update(item["path"].encode("utf-8"))
+        aggregate.update(b"\0")
+        aggregate.update(item["sha256"].encode("ascii"))
+        aggregate.update(b"\n")
+
+    return {
+        "split": split,
+        "metadata_file": metadata_name,
+        "metadata_rows": len(rows),
+        "unique_metadata_paths": len(seen),
+        "matched_nonempty_audio": len(matched),
+        "missing_or_empty_audio_count": len(missing_audio),
+        "missing_or_empty_audio_examples": missing_audio[:20],
+        "duplicate_metadata_path_count": len(duplicate_refs),
+        "duplicate_metadata_path_examples": duplicate_refs[:20],
+        "blank_transcript_rows": empty_text,
+        "unreferenced_mp3_count": len(unreferenced_audio),
+        "unreferenced_mp3_examples": unreferenced_audio[:20],
+        "client_id_column_present": has_client_id_column,
+        "distinct_client_ids": len(client_ids) if has_client_id_column else None,
+        "matched_audio_total_bytes": sum(item["size_bytes"] for item in matched),
+        "matched_audio_manifest_sha256": aggregate.hexdigest(),
+        "file_hashes": matched,
+    }
+
+
+def audit(root: Path, revision: str, train_metadata: str, test_metadata: str) -> dict:
+    if not REVISION_RE.fullmatch(revision):
+        raise ValueError("source revision must be a full 40-character lowercase commit SHA")
+    root = root.resolve()
+    train = audit_split(root, "train", train_metadata)
+    test = audit_split(root, "test", test_metadata)
+
+    train_ids = set()
+    test_ids = set()
+    if train["client_id_column_present"] and test["client_id_column_present"]:
+        train_ids = {
+            row["client_id"] for row in _read_metadata(root / "train" / train_metadata)
+            if row["client_id"]
+        }
+        test_ids = {
+            row["client_id"] for row in _read_metadata(root / "test" / test_metadata)
+            if row["client_id"]
+        }
+        overlap = sorted(train_ids & test_ids)
+        speaker_check = "overlap_found" if overlap else "no_overlap_in_supplied_client_ids"
+    else:
+        overlap = []
+        speaker_check = "not_assessable_client_id_missing"
+
+    structural_errors = []
+    for split_report in (train, test):
+        if split_report["matched_nonempty_audio"] == 0:
+            structural_errors.append(f"{split_report['split']}: no matched audio")
+        if split_report["missing_or_empty_audio_count"]:
+            structural_errors.append(f"{split_report['split']}: missing/empty audio")
+        if split_report["duplicate_metadata_path_count"]:
+            structural_errors.append(f"{split_report['split']}: duplicate metadata paths")
+        if split_report["blank_transcript_rows"]:
+            structural_errors.append(f"{split_report['split']}: blank transcripts")
+    if overlap:
+        structural_errors.append("speaker IDs overlap across train/test")
+
+    return {
+        "status": "AUDIT_ONLY_NOT_APPROVED",
+        "candidate_only": True,
+        "training_permitted": False,
+        "evaluation_permitted": False,
+        "source_repository": "dhruvkys/hi-asr-1k",
+        "source_revision": revision,
+        "task": "Hindi ASR only; not general language-model pretraining",
+        "speaker_leakage_check": speaker_check,
+        "train_test_speaker_overlap_count": len(overlap),
+        "train_test_speaker_overlap_examples": overlap[:20],
+        "structural_errors": structural_errors,
+        "train": train,
+        "test": test,
+        "legal_privacy_consent_and_human_quality_review": "REQUIRED_NOT_PERFORMED",
+        "source_lineage_and_upstream_release_verification": "REQUIRED_NOT_PERFORMED",
+        "note": "File hashes prove artifact identity only; they do not grant rights or establish consent.",
+    }
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--root", type=Path, required=True, help="Local snapshot root containing train/ and test/")
+    parser.add_argument("--revision", required=True, help="Full immutable Hugging Face commit SHA")
+    parser.add_argument("--train-metadata", default="metadata.tsv")
+    parser.add_argument("--test-metadata", default="metadata.csv", help="TSV content is expected even if named .csv")
+    parser.add_argument("--output", type=Path, required=True)
+    args = parser.parse_args()
+    try:
+        report = audit(args.root, args.revision, args.train_metadata, args.test_metadata)
+        args.output.parent.mkdir(parents=True, exist_ok=True)
+        args.output.write_text(json.dumps(report, ensure_ascii=False, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    except (OSError, UnicodeError, ValueError, csv.Error) as exc:
+        print(f"ERROR: {exc}", file=sys.stderr)
+        return 2
+    print(json.dumps({
+        "status": report["status"],
+        "candidate_only": True,
+        "training_permitted": False,
+        "evaluation_permitted": False,
+        "structural_errors": report["structural_errors"],
+        "speaker_leakage_check": report["speaker_leakage_check"],
+        "report": str(args.output),
+    }, sort_keys=True))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
