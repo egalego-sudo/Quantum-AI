@@ -4,7 +4,7 @@
 **Audit type:** Internal model-assisted first-pass review  
 **Status:** PRELIMINARY — NOT AN INDEPENDENT HUMAN APPROVAL  
 **Scope:** 37 Hindi/English pairs (74 prompts), references, arithmetic and basic factual consistency  
-**Reviewed revision:** `f7098e1f3faa4e60dfcf8ef5bc0638a21bdbd71b`
+**Reviewed source revision:** `f7098e1f3faa4e60dfcf8ef5bc0638a21bdbd71b`; the terminology correction is recorded in the subsequent branch commit.
 
 ## Result
 
@@ -27,7 +27,7 @@ All 37 pairs were inspected in this first pass. No definite answer-key error or 
 
 ## Editorial notes for human reviewers
 
-1. Consider replacing Hindi `वर्ग सेमी` in mathematics-05 with the more standard `वर्ग सेंटीमीटर`; the meaning is understandable but terminology should be consistent.
+1. Applied in the draft: mathematics-05 now uses the standard term `वर्ग सेंटीमीटर`.
 2. Consider using either `सेंटीमीटर` or `सेमी` consistently in mathematics-11 and nearby unit-bearing prompts.
 3. Technical Hindi intentionally retains common English terms such as `base pairing`, `sorted array`, and `clause`. Reviewers should decide whether this code-mixed register is appropriate for the intended Hindi audience.
 4. The phrase `निर्देशानुसार उत्तर दें` is repeated in every Hindi prompt. This makes the set consistent but may create a formatting cue; consider removing it if the evaluation should test only task understanding.
