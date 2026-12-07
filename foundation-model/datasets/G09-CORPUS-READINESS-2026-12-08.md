@@ -274,3 +274,35 @@ The completed `python-tests` job log was inspected, not just the green status:
 - Production manifest validation also completed successfully before test discovery.
 
 This confirms the engineering smoke-training path and current Python tests at commit `e6eb9c2a1a41399d2abb8d9676879a32e40be3ef`. It does not establish any real-data training, persistent model artifact, or trained Hindi assistant. The subsequent worklog-only commit `2b1749962b8d0133a6b885d02f19a2f010f04520` had no workflow run visible at the time of the next check; this follow-up documentation commit also needs its own Actions result before the new PR head can be called green.
+
+
+## 2026-12-08 consolidated follow-up — pinned Hindi ASR mirror and audit tooling
+
+### Immutable snapshot and official source-policy check
+
+- Pinned the currently displayed Hugging Face mirror snapshot to commit `46992089b3da520258998070658f72e43c4d8be6`: https://huggingface.co/datasets/dhruvkys/hi-asr-1k/tree/46992089b3da520258998070658f72e43c4d8be6
+- The repository page reports 324 MB total; the train directory reports 284 MB and test 39.7 MB. The train clips directory reports 256 MB. These are repository UI size figures, not locally verified byte counts or checksums.
+- At that exact snapshot, the train directory contains `clips/` and `metadata.tsv` (the metadata file is shown as 1.32 MB); the test directory contains `clips/`, `audio/`, `metadata.csv` (144 kB) and `metadata.tsv` (30.2 kB). The dataset card says `metadata.csv` is actually tab-separated.
+- Critical mismatch retained in the card: `train/metadata.tsv` lists 9,000 transcript references while only 1,000 matching train audio clips are shipped. Therefore 8,000 transcript-only references must not be treated as audio training/evaluation examples. The exact matching rows must be established from the downloaded immutable snapshot.
+- Mozilla's current official Common Voice documentation states that language datasets are CC0 and that, as of Common Voice 23.0, datasets are distributed through Mozilla Data Collective. Its rights page says contributed sentences and recordings are released under CC0 and instructs users not to attempt to determine speaker identity. The mirror card does not identify the exact upstream Common Voice release from which its subset was curated. Thus the upstream policy supports the CC0 claim in general, but the mirror's precise source release and chain of custody still require verification. No legal or privacy approval is claimed.
+
+### Added audit-only tooling
+
+Added:
+- `foundation-model/datasets/audit_common_voice_asr_subset.py`
+- `foundation-model/datasets/test_audit_common_voice_asr_subset.py`
+- Usage and safeguards in `foundation-model/datasets/README.md`.
+
+The inspector requires a full immutable 40-character revision, audits only the train/test clip folders and metadata mapping, validates safe relative paths, detects duplicate references, blank transcripts, missing/empty audio, and unreferenced MP3s, hashes each matched MP3 and produces a deterministic per-split aggregate hash. It checks speaker overlap only if non-empty `client_id` values are present in both splits; absent/empty speaker IDs are explicitly reported as not assessable, never as a clean split. It emits no transcript/audio contents and never approves or adds a manifest entry. It distinguishes the task as Hindi ASR only, not general language-model pretraining.
+
+Five synthetic fixture tests were added for hashing/non-approval, speaker overlap, empty speaker metadata, missing/unreferenced audio, immutable revision enforcement, and path traversal (six test methods total). **These newly added tests have not yet been run in GitHub Actions or in a local checkout in this environment.** The current environment could not resolve github.com for a local clone, and the GitHub connector exposes no workflow-dispatch action. Earlier successful CI (#196/#261) predates these latest commits and cannot be used to claim the new tests passed.
+
+### Current decision and hard gates
+
+- Hindi ASR mirror is pinned to a snapshot and now has a reproducible local audit procedure.
+- No dataset bytes have been downloaded in this execution; no actual clip/metadata mapping, audio integrity, speaker leakage, or per-file SHA-256 has been verified.
+- The mirror remains **candidate only**. No ASR training/evaluation manifest entry has been added.
+- Its CC0 declaration and general Common Voice CC0 policy are encouraging, but exact upstream release/source lineage, contributor consent/privacy evidence for this mirror, and speaker split integrity remain unverified.
+- The 9,000-row train metadata superset is a concrete integrity caveat; only rows mapping to actual clip files can be considered, and only after exact snapshot audit.
+- No general Hindi/English LM corpus has been approved. The production manifest remains empty. No real ASR or language-model training has started.
+- PR #87 remains draft and unmerged. The newest implementation/documentation commits require CI verification before the PR head can be called green.
