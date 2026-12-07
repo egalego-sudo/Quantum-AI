@@ -54,7 +54,7 @@ class BilingualBenchmarkValidationTests(unittest.TestCase):
             validate_benchmark(self.write(tasks), expected_pairs=2)
 
     def test_rejects_duplicate_prompts(self):
-        tasks = pair(en_prompt="क्या यह सही है? Is this correct?")
+        tasks = pair(hi_prompt="क्या यह सही है? Is this correct?", en_prompt="क्या यह सही है? Is this correct?")
         with self.assertRaisesRegex(ValueError, "duplicate prompt"):
             validate_benchmark(self.write(tasks), expected_pairs=1)
 
