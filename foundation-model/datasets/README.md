@@ -122,12 +122,12 @@ The audit-only utility for the official MDC artifact is separate from the
 third-party mirror auditor:
 
 ```sh
-python foundation-model/datasets/audit_mdc_common_voice_release.py \\
-  --archive /path/to/official-common-voice-hi-v27.tar.gz \\
-  --root /path/to/safely-extracted/cv-corpus-27.0-2026-09-11/hi \\
-  --dataset-id YOUR_EXACT_MDC_DATASET_ID \\
-  --version 27.0 \\
-  --expected-sha256 YOUR_OFFICIAL_SHA256_IF_PUBLISHED \\
+python foundation-model/datasets/audit_mdc_common_voice_release.py \
+  --archive /path/to/official-common-voice-hi-v27.tar.gz \
+  --root /path/to/safely-extracted/cv-corpus-27.0-2026-09-11/hi \
+  --dataset-id YOUR_EXACT_MDC_DATASET_ID \
+  --version 27.0 \
+  --expected-sha256 YOUR_OFFICIAL_SHA256_IF_PUBLISHED \
   --output /tmp/mdc-hi-v27-audit.json
 ```
 
