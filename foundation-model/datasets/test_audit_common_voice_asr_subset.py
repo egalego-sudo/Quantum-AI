@@ -31,7 +31,7 @@ class CommonVoiceAsrAuditTests(unittest.TestCase):
             self.assertFalse(report["evaluation_permitted"])
             self.assertEqual(report["train"]["matched_nonempty_audio"], 1)
             self.assertEqual(len(report["train"]["file_hashes"][0]["sha256"]), 64)
-            self.assertEqual(report["speaker_leakage_check"], "not_assessable_client_id_missing")
+            self.assertEqual(report["speaker_leakage_check"], "not_assessable_client_id_column_missing")
 
     def test_detects_speaker_overlap_when_ids_are_available(self):
         with tempfile.TemporaryDirectory() as temp:
@@ -52,6 +52,7 @@ class CommonVoiceAsrAuditTests(unittest.TestCase):
                 "file_name\ttext\nmissing.mp3\tगायब क्लिप\n",
                 encoding="utf-8",
             )
+            (root / "train" / "clips" / "train.mp3").unlink()
             (root / "train" / "clips" / "orphan.mp3").write_bytes(b"orphan")
             report = audit(root, REVISION, "metadata.tsv", "metadata.tsv")
             self.assertEqual(report["train"]["metadata_paths_without_audio_count"], 1)
