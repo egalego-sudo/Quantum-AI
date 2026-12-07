@@ -114,3 +114,31 @@ The official per-language indexes provide a smaller investigation route:
 Tatoeba's official [CC0 contribution guidance](https://en.wiki.tatoeba.org/articles/show/cc0-contributions) says contributors' sentences are CC BY 2.0 by default, CC0 access is separately enabled, and CC0 currently applies only to original sentences authored by the contributor. Translations are derivative works; a translation of a CC-BY original cannot be CC0. The official [downloads page](https://tatoeba.org/en/downloads) describes the CC0 sentence export and the links file separately, but the links file is only a relationship map, not a license grant.
 
 **G09 consequence:** Hindi and English CC0 entries can be investigated as separate monolingual source pools. Do not label Tatoeba as an approved CC0 Hindi-English parallel corpus and do not use translation links as parallel training/evaluation examples unless the exact source and derivative license for each pair is independently established and approved. The importer’s ID-intersection filter is a data-integrity safeguard only; it is not legal clearance. Keep every generated record pending and not permitted.
+
+
+## 2026-12-08 follow-up — evaluate IIT Bombay and smaller-license alternatives
+
+### IIT Bombay English-Hindi Parallel Corpus (CFILT)
+
+Official sources:
+- Corpus page: https://www.cfilt.iitb.ac.in/iitb_parallel/
+- CFILT resources and usage notice: https://www.cfilt.iitb.ac.in/download_new.html
+- OPUS mirror metadata: https://opus.nlpl.eu/datasets/IITB
+
+The official CFILT page describes version 3.1 (December 2021), with 1,659,082 parallel training segments and a separate 520-segment development set and 2,507-segment test set. The official resources page says these resources are freely available for research purposes only. The OPUS IITB v2.0 record states CC BY-NC 4.0 and cautions that compiled source corpora retain their own licenses; the corpus provider also disclaims ownership of the underlying texts.
+
+**Decision: reject for QUANTUM AI production training unless written commercial-use permission and source-level rights are obtained.** Its size is attractive, but “research purposes only” and CC BY-NC are incompatible with treating it as commercially cleared training data. Public download availability is not permission for commercial product training. Its composite sources also require per-source review. No files were downloaded and no hash or sample audit was performed.
+
+### HindEnCorp / HindMonoCorp
+
+Official source: https://ufal.mff.cuni.cz/hindencorp
+
+The provider describes HindEnCorp as freely available for non-commercial research purposes. **Decision: reject for commercial-use training absent written permission.** No download attempted.
+
+### Current bounded decision
+
+- Do not use IITB, HindEnCorp, or other explicitly non-commercial research corpora for QUANTUM AI production training on the basis of public availability alone.
+- Keep HPLT Hindi as metadata-only until a genuinely small official shard, exact provenance and source-level terms are verified; the currently documented Hindi corpus remains too large for the ₹0 / phone-first workflow.
+- Tatoeba remains candidate-only: its CC0 Hindi file index is extremely small and actual bytes have not been inspected; linked translations are not automatically CC0.
+- **No legally cleared, downloaded, hashed, privacy-reviewed training corpus has been identified in this pass.** The production manifest remains empty. This is a real blocker, not a CI failure.
+- Next permitted work is to identify a small, explicit commercial-use-compatible source or obtain written permission; then pin the exact artifact, inspect rows, run quality/privacy review, calculate SHA-256 and request authorized approval. Only after that may the manifest authorize real training.
