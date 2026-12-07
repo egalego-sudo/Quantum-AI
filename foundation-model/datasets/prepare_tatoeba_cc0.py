@@ -102,7 +102,10 @@ def prepare(sentences_path: Path, links_path: Path, output_path: Path) -> dict[s
                 record.update({
                     "source": "Tatoeba CC0 sentence export",
                     "source_sentence_ids": group,
-                    "link_component_sha256": group_id,\n                    "link_component_used_for_split_only": True,\n                    "parallel_pair_eligible": False,\n                    "license_pair_review_required": True,
+                    "link_component_sha256": group_id,
+                    "link_component_used_for_split_only": True,
+                    "parallel_pair_eligible": False,
+                    "license_pair_review_required": True,
                     "split": split,
                     "review_status": "pending",
                     "usage": "not_permitted",
