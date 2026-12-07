@@ -21,7 +21,7 @@ Official sources:
 
 The official downloads page distinguishes the general sentence export (CC BY 2.0 France) from a separate CC0 1.0 sentence export. The language list for the CC0 export includes both Hindi and English. The terms state that sentence contributors are responsible for submitted content, translations are generally derivative works, and sentence-level language quality/translation accuracy is not professionally guaranteed.
 
-**Decision: candidate only; not approved.** This is the clearest first metadata candidate for Hindi/English because the CC0-only export is listed separately from the general CC-BY export. The actual CC0 export size and whether a bounded Hindi/English-only CC0 extract is available have not yet been verified. Before any use:
+**Decision: candidate only; not approved.** This is the clearest first metadata candidate for Hindi/English because the CC0-only export is listed separately from the general CC-BY export. The official 2026-12-05 export index lists the full `sentences_CC0.tar.bz2` at 7,964,404 bytes. The per-language English index lists `eng_sentences_CC0.tsv.bz2` at 1,288,887 bytes and `eng-hin_links.tsv.bz2` at 77,846 bytes; the Hindi index lists `hin_sentences_CC0.tsv.bz2` at 1,288 bytes and `hin-eng_links.tsv.bz2` at 78,074 bytes. These are directory metadata only, not inspected corpus content. A bounded per-language route appears available, but actual rows, archive contents, link semantics and exact checksums remain unverified. Before any use:
 1. Obtain only the CC0 export, never silently substitute the general sentences export.
 2. Pin the export date/revision and exact filenames; preserve the original compressed file.
 3. Inspect the actual Hindi/English row counts, text quality, language identification, duplicates, offensive/PII material and translation/base relationships.
@@ -72,7 +72,7 @@ The project describes The Stack as a multi-terabyte collection of source code fr
 ## Safe execution sequence
 
 1. **Metadata first:** select only the Tatoeba CC0 export as the first possible small Hindi/English probe. No general CC-BY export and no audio.
-2. **No automatic download:** first verify the CC0 export's actual size and whether the official service can provide a bounded Hindi/English-only extract that remains CC0. The page documents custom sentence-pair exports separately but does not establish that custom exports are CC0. If a bounded CC0-only extract cannot be confirmed, stop rather than fetch the full export.
+2. **Bounded source route discovered; bytes not yet inspected:** the official per-language indexes expose separate English and Hindi CC0 sentence files and language-pair link files. Prefer these smaller files over the full global `links.tar.bz2` (151,097,029 bytes), but verify that each downloaded sentence row is actually present in the CC0-specific file and that links are only used to connect IDs found in those CC0 files. Do not assume a custom sentence-pair export is CC0; the downloads page documents custom exports separately from the CC0 license statement.
 3. **Prepare only after source selection:** use a dedicated importer that preserves sentence IDs, language codes, base/translation links and source file hashes; keep related translations in the same deterministic split.
 4. **Quality/privacy review:** run schema, language, duplicate and size checks, then manually inspect a stratified sample. Automated checks cannot approve copyright, consent or personal data.
 5. **Code track:** prefer a small hand-audited set of project-authored examples for engineering tests while source-level third-party code review remains unresolved. Do not mislabel synthetic fixtures as a real code corpus.
@@ -83,11 +83,24 @@ The project describes The Stack as a multi-terabyte collection of source code fr
 
 - Approved training datasets: **0**
 - Approved held-out evaluation datasets: **0**
-- Source artifact bytes downloaded/inspected in this G09 pass: **0**
+- Source artifact bytes downloaded/inspected in this G09 pass: **0** (attempted direct retrieval was blocked by this execution environment's DNS/network resolution; no partial file was accepted)
 - New source hashes: **none**
+- Verified source-index metadata: English CC0 file 1,288,887 bytes; Hindi CC0 file 1,288 bytes; English↔Hindi link files 77,846 / 78,074 bytes (all dated 2026-12-05 in the official indexes)
 - Real pretraining runs: **0**
 - Training manifest: **empty**
 - Candidate added for next bounded investigation: **Tatoeba CC0 Hindi/English sentence export**
 - Remaining non-automatable gate: authorized human rights/privacy/consent and quality approval.
 
 This worklog records candidate research only. It does not grant permission, certify legal compliance, approve a dataset, or claim model training.
+
+
+## 2026-12-08 follow-up — official per-language index inspection
+
+The official [global export index](https://downloads.tatoeba.org/exports/) is dated 2026-12-05 and lists the CC0 archive separately from the general sentence archive. The official [downloads documentation](https://tatoeba.org/en/downloads) states that the general sentence files are CC BY 2.0 FR, while a subset is available under CC0 1.0; its CC0 language list includes English and Hindi. The same documentation defines the links file as sentence-ID/translation-ID pairs and notes reciprocal links.
+
+The official per-language indexes provide a smaller investigation route:
+- [English index](https://downloads.tatoeba.org/exports/per_language/eng/): `eng_sentences_CC0.tsv.bz2` — 1,288,887 bytes; `eng-hin_links.tsv.bz2` — 77,846 bytes.
+- [Hindi index](https://downloads.tatoeba.org/exports/per_language/hin/): `hin_sentences_CC0.tsv.bz2` — 1,288 bytes; `hin-eng_links.tsv.bz2` — 78,074 bytes.
+- The global `links.tar.bz2` is 151,097,029 bytes, so the language-pair link exports are materially smaller.
+
+**Important limitation:** these are verified directory listings and file sizes only. An attempt to retrieve the compressed English CC0 file from this execution environment failed at DNS resolution. No bytes were received, no checksum was computed, and no sample rows or actual translation links were inspected. The tiny Hindi CC0 file size is a potential corpus-coverage concern, not a verified row count. Keep Tatoeba as candidate-only until the actual pinned files are obtained and audited. Do not start training or populate the production manifest.
