@@ -1,53 +1,83 @@
-# QUANTUM AI — Draft Bilingual Reasoning Benchmark v1
+# QUANTUM AI — Draft bilingual reasoning benchmark v2
 
 **Creator by Bittu Pandit**
 
-## Status: DRAFT — NOT APPROVED
+**Status: DRAFT — NOT APPROVED FOR TRAINING OR OFFICIAL EVALUATION**
 
-This is an original, assistant-authored draft task set prepared for human review. It is not copied from an external benchmark. It is not in the dataset manifest and cannot be used by the governed evaluation CLI until the prompts, references, answer conventions, language quality and rights are reviewed and explicitly approved.
+## Purpose and scope
 
-## Contents
+This is an original, small, exact-answer screening set intended to exercise basic
+reasoning and knowledge in Hindi and English. Version 2 contains 38 paired
+items (76 prompts): each pair tests the same task, numbers, assumptions and
+expected answer in both languages. The set covers logic, mathematics,
+arithmetic, physics, chemistry, biology, astronomy, computer science,
+programming and short reading comprehension.
 
-- 24 short exact-answer tasks.
-- English and Hindi prompts.
-- Categories: logic, mathematics, physics, chemistry, biology, astronomy, computer science, programming, comprehension and arithmetic.
-- Intended for smoke-testing answer formatting and basic reasoning only.
+The pairs are deliberately compact and mostly low-to-moderate difficulty.
+They are not a broad intelligence test and do not establish factuality,
+robustness, safety, expert-level reasoning, or general model quality. Some
+items use familiar school-level concepts and may be too easy to distinguish
+strong models. Scores must be reported by language and category, not only as
+one aggregate.
 
-## Important limitations
+## Structural validation
 
-1. Exact-match scoring is strict. Equivalent answers with different wording or notation may be scored wrong.
-2. This is a small, low-difficulty draft and is not representative of broad intelligence, expert knowledge, factuality, safety or robustness.
-3. Some tasks are intentionally deterministic arithmetic or textbook facts; this does not measure research ability or long-form reasoning.
-4. Human reviewers must independently verify every reference answer and check Hindi naturalness, ambiguity, cultural assumptions and category balance.
-5. Do not add a manifest entry with `review_status=approved` until that review and the permitted-use decision are complete.
-
-## File
-
-`reasoning-benchmark-v1.jsonl` uses the exact schema required by `evaluate_reasoning.py`: `id`, `category`, `prompt`, `reference`.
-
-## Approval path
-
-After review, record the dataset SHA-256, source/provenance, license decision, language coverage, intended use and split in the manifest. Keep this draft separate from training data; it is intended for a held-out evaluation split only.
-
-
-## Version 2 — balanced bilingual review draft
-
-The file `reasoning-benchmark-v2.jsonl` contains 48 original draft tasks:
-24 Hindi tasks (IDs beginning `hi-`) and 24 English tasks (IDs beginning
-`en-`). It covers logic, mathematics, physics, chemistry, biology,
-astronomy, computer science, programming, comprehension and arithmetic.
-
-Run the structural check from the repository root:
+Run from the repository root:
 
 ```bash
-python foundation-model/datasets/validate_reasoning_benchmark.py
-python -m unittest foundation-model/datasets/test_validate_reasoning_benchmark.py -v
+python3 foundation-model/datasets/validate_reasoning_benchmark.py
+python3 foundation-model/datasets/test_validate_reasoning_benchmark.py
 ```
 
-A successful structural check confirms only JSONL schema, unique IDs/prompts,
-length limits and the 24/24 language split. It does **not** certify factual
-correctness, translation quality, ambiguity, cultural neutrality, rights,
-or benchmark validity. Each task and reference answer still requires
-independent human review. The v2 draft remains outside the production
-manifest and must not be used for training or official evaluation until
-that review and a separate held-out evaluation approval are recorded.
+The validator checks UTF-8 JSONL parsing, exact schema, non-empty fields,
+unique IDs/prompts, ID/category consistency, Hindi Devanagari and English
+Latin-script presence, complete Hindi-English pairs, equal category counts,
+and the expected pair count. It does not prove that translations are
+semantically equivalent or that answers are factually correct.
+
+## Required human review before approval
+
+Two independent reviewers fluent in Hindi and English should review every
+pair and record:
+
+1. Translation equivalence: same facts, quantities, units, scope and
+   difficulty; natural Hindi rather than word-for-word awkward translation.
+2. Answer correctness: independently solve each prompt and verify the
+   reference answer, including units and stated conventions.
+3. Ambiguity: confirm there is one defensible expected answer and no hidden
+   assumptions; revise or remove ambiguous tasks.
+4. Language quality: spelling, grammar, script, terminology and consistent
+   technical vocabulary.
+5. Difficulty and coverage: check category balance, cognitive diversity,
+   and whether a model can guess answers from formatting alone.
+6. Contamination: check overlap with training sources and held-out test sets.
+7. Scoring: define exact-match normalization per answer type before running
+   models; do not silently accept semantically different answers.
+
+Record reviewer names/roles, date, per-item disposition, evidence, version
+and SHA-256 in a review report. Do not self-approve based only on the
+structural validator.
+
+## Evaluation protocol
+
+- Keep the Hindi and English halves paired and report both language scores.
+- Report per-category accuracy, overall accuracy, invalid/abstained outputs,
+  and confidence intervals where sample size permits.
+- Run at least two independent prompt templates or disclose the exact
+  prompt format; keep decoding parameters fixed across compared models.
+- Freeze this set before evaluation. Do not tune a model against the held-out
+  items and then report the same items as an unbiased test.
+- Use a separate development set for prompt/model iteration and preserve a
+  held-out test set for final reporting.
+- Publish model/version, date, parameters, scoring script, raw anonymized
+  outputs and limitations with results.
+
+## Data governance
+
+This draft is original project-authored content, not a downloaded corpus.
+That does not automatically make it a validated benchmark. It remains
+outside `foundation-model/datasets/manifest.json` and must not be used as
+training data. It may only be promoted to an evaluation record after
+independent human review, benchmark freeze, contamination checks and an
+explicit approval record. No third-party corpus rights are granted by this
+file.
