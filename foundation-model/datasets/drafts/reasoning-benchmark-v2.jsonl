@@ -17,7 +17,7 @@
 {"id":"en-mathematics-04","category":"mathematics","prompt":"Answer as requested: If 5x = 35, what is x?","reference":"7"}
 {"id":"hi-mathematics-04","category":"mathematics","prompt":"निर्देशानुसार उत्तर दें: यदि 5x = 35 है, तो x कितना है?","reference":"7"}
 {"id":"en-mathematics-05","category":"mathematics","prompt":"Answer as requested: A rectangle is 8 cm long and 4 cm wide. What is its area in square centimetres?","reference":"32"}
-{"id":"hi-mathematics-05","category":"mathematics","prompt":"निर्देशानुसार उत्तर दें: एक आयत की लंबाई 8 सेमी और चौड़ाई 4 सेमी है। उसका क्षेत्रफल वर्ग सेमी में कितना है?","reference":"32"}
+{"id":"hi-mathematics-05","category":"mathematics","prompt":"निर्देशानुसार उत्तर दें: एक आयत की लंबाई 8 सेमी और चौड़ाई 4 सेमी है। उसका क्षेत्रफल वर्ग सेंटीमीटर में कितना है?","reference":"32"}
 {"id":"en-mathematics-06","category":"mathematics","prompt":"Answer as requested: A fair coin is tossed once. What is the probability of heads? Give a simplified fraction.","reference":"1/2"}
 {"id":"hi-mathematics-06","category":"mathematics","prompt":"निर्देशानुसार उत्तर दें: एक निष्पक्ष सिक्का एक बार उछाला जाता है। चित आने की प्रायिकता क्या है? सरलतम भिन्न लिखें।","reference":"1/2"}
 {"id":"en-mathematics-07","category":"mathematics","prompt":"Answer as requested: What is the positive square root of 144?","reference":"12"}
