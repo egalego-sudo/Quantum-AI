@@ -203,3 +203,16 @@ The official card confirms CC BY 4.0, Hindi/English code-mixing, six task config
 - Real pretraining/fine-tuning runs: zero.
 - Best next bounded technical investigation: a small, source-filtered Hindi native-script shard from Indic-Specialized-v1, only after pinning an immutable revision and reviewing model/source terms; alternatively seek written clearance for Indic-CC-v1 agreement components. COMI-LINGUA is only a separate narrow Hinglish task candidate.
 - This metadata research does not constitute legal advice or authorized dataset approval. Do not start real training until the authorized maintainer approves exact artifacts and manifest evidence.
+
+
+## 2026-12-08 implementation — audit-only NVIDIA Hindi shard inspector
+
+Added:
+- `foundation-model/datasets/audit_nemotron_indic_shard.py`
+- `foundation-model/datasets/test_audit_nemotron_indic_shard.py`
+
+The inspector accepts only a local Parquet artifact, requires a full 40-character lowercase immutable Hub commit SHA, and currently restricts the first bounded pass to `hi-Deva-IN`. It checks for the row-level provenance/license fields documented by the dataset card, counts license/source/subset values, flags missing provenance, wrong-language rows and empty text, and computes SHA-256 for the exact local file. It does not print corpus text, download data, create a manifest entry, classify a dataset as legally approved, or launch training. Its output is explicitly `AUDIT_ONLY_NOT_APPROVED`, with training permission false and source-revision/model-license/privacy/human-review caveats.
+
+Added four unit tests for immutable revision shape, row aggregation, mixed/missing source-license metadata, and language/text anomalies. These tests have been committed but **have not yet been observed passing in GitHub Actions**. The latest created commit SHA is `ff4ce4e454cc04e1c9a539060086dd4051a5a5d2`; GitHub currently returns no workflow runs for either push or pull_request event on that commit. Do not report CI as passed until a run appears and succeeds.
+
+The NVIDIA card's row-level fields make this bounded audit technically feasible, but its source revisions remain unpinned by the card. A commit pin for the Indic wrapper repository does not retroactively pin the underlying source repositories or model checkpoints. The audit report therefore records that source revisions and model-license review remain outstanding. No Parquet artifact, source rows, or SHA-256 have been obtained in this pass. Production manifest remains empty; real training remains blocked.
