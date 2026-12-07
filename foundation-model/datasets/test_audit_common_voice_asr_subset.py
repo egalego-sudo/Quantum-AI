@@ -58,6 +58,23 @@ class CommonVoiceAsrAuditTests(unittest.TestCase):
             self.assertEqual(report["train"]["unreferenced_mp3_count"], 1)
             self.assertTrue(report["structural_errors"])
 
+    def test_does_not_claim_clean_speaker_split_when_ids_are_blank(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = self._fixture(Path(temp), speaker_ids=True)
+            (root / "train" / "metadata.tsv").write_text(
+                "file_name\\ttext\\tclient_id\\ntrain.mp3\\tनमस्ते दुनिया\\t\\n",
+                encoding="utf-8",
+            )
+            (root / "test" / "metadata.tsv").write_text(
+                "file_name\\ttext\\tclient_id\\ntest.mp3\\tनमस्ते दुनिया\\t\\n",
+                encoding="utf-8",
+            )
+            report = audit(root, REVISION, "metadata.tsv", "metadata.tsv")
+            self.assertEqual(
+                report["speaker_leakage_check"],
+                "not_assessable_client_ids_empty_in_one_or_both_splits",
+            )
+
     def test_rejects_non_immutable_revision(self):
         with tempfile.TemporaryDirectory() as temp:
             root = self._fixture(Path(temp))
