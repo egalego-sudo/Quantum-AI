@@ -1,0 +1,64 @@
+"""Tests for the audit-only NVIDIA Indic Parquet shard inspector."""
+import unittest
+
+try:
+    from .audit_nemotron_indic_shard import REVISION_RE, summarize_rows
+except ImportError:
+    from audit_nemotron_indic_shard import REVISION_RE, summarize_rows
+
+
+def row(**overrides):
+    value = {
+        "language_code": "hi-Deva-IN",
+        "text": "नमूना वाक्य",
+        "_source_repo": "nvidia/Nemotron-Pretraining-Specialized-v1.1",
+        "_source_config": "train",
+        "_subset_key": "example",
+        "_tier": "verified",
+        "_source_file": "source.parquet",
+        "license": "cc-by-4.0",
+        "source_uuid": "source-row-1",
+    }
+    value.update(overrides)
+    return value
+
+
+class NemotronIndicAuditTests(unittest.TestCase):
+    def test_revision_requires_full_immutable_commit_sha(self):
+        self.assertTrue(REVISION_RE.fullmatch("a" * 40))
+        self.assertFalse(REVISION_RE.fullmatch("main"))
+        self.assertFalse(REVISION_RE.fullmatch("A" * 40))
+        self.assertFalse(REVISION_RE.fullmatch("a" * 39))
+
+    def test_report_counts_provenance_without_approving_training(self):
+        report = summarize_rows([row(), row()], "hi-Deva-IN")
+        self.assertEqual(report["rows"], 2)
+        self.assertEqual(report["license_counts"], {"cc-by-4.0": 2})
+        self.assertEqual(report["source_repo_counts"], {
+            "nvidia/Nemotron-Pretraining-Specialized-v1.1": 2
+        })
+        self.assertTrue(report["candidate_only"])
+        self.assertFalse(report["training_permitted"])
+
+    def test_mixed_or_missing_license_and_source_are_visible(self):
+        report = summarize_rows([
+            row(license="cc-by-sa-4.0"),
+            row(license=None, _source_repo=None),
+        ], "hi-Deva-IN")
+        self.assertEqual(report["license_counts"]["cc-by-sa-4.0"], 1)
+        self.assertEqual(report["license_counts"]["<missing>"], 1)
+        self.assertEqual(report["source_repo_counts"]["<missing>"], 1)
+        self.assertEqual(report["missing_required_fields"]["license"], 1)
+        self.assertEqual(report["missing_required_fields"]["_source_repo"], 1)
+
+    def test_wrong_language_and_empty_text_are_counted(self):
+        report = summarize_rows([
+            row(language_code="hi-Latn-IN"),
+            row(text="  "),
+        ], "hi-Deva-IN")
+        self.assertEqual(report["invalid_config_rows"], 1)
+        self.assertEqual(report["empty_text_rows"], 1)
+
+
+if __name__ == "__main__":
+    unittest.main()
