@@ -1,0 +1,93 @@
+# QUANTUM AI — G09 corpus readiness worklog
+
+**Creator by Bittu Pandit**  
+**Review date:** 2026-12-08  
+**Status: IN PROGRESS — no corpus approved; no corpus downloaded; no training started.**
+
+## G09 acceptance target
+
+G09 requires lawful Hindi, English and source-code training/evaluation corpora to be identified, pinned to exact revisions/files, reviewed for rights, privacy, consent and quality, hashed, and explicitly approved for the intended use. A public URL, dataset-level license badge, successful download, or SHA-256 hash alone does not satisfy this gate.
+
+The production registry `foundation-model/datasets/manifest.json` remains intentionally empty. Do not add candidate records as approved and do not bypass the manifest checks.
+
+## New candidate findings
+
+### 1. Tatoeba CC0 sentence export — Hindi/English candidate
+
+Official sources:
+- Downloads: https://tatoeba.org/en/downloads
+- Terms: https://tatoeba.org/en/terms_of_use
+- Attribution FAQ: https://en.wiki.tatoeba.org/articles/show/using-the-tatoeba-corpus
+
+The official downloads page distinguishes the general sentence export (CC BY 2.0 France) from a separate CC0 1.0 sentence export. The language list for the CC0 export includes both Hindi and English. The terms state that sentence contributors are responsible for submitted content, translations are generally derivative works, and sentence-level language quality/translation accuracy is not professionally guaranteed.
+
+**Decision: candidate only; not approved.** This is the most practical small first probe for Hindi/English because the CC0-only export can be selected separately from the general CC-BY export. Before any use:
+1. Obtain only the CC0 export, never silently substitute the general sentences export.
+2. Pin the export date/revision and exact filenames; preserve the original compressed file.
+3. Inspect the actual Hindi/English row counts, text quality, language identification, duplicates, offensive/PII material and translation/base relationships.
+4. If building parallel evaluation pairs, ensure both sides are in the CC0 export and group related translations into the same split to prevent leakage.
+5. Manually inspect a stratified sample and record the review evidence.
+6. Hash the original source and each prepared output. Generated manifest records must remain pending/not_permitted until authorized review.
+
+The CC0 export's presence does not guarantee that enough Hindi-English translation pairs exist or that those pairs are correct. Tatoeba itself cautions that translation validity and factual accuracy are not guaranteed. It is not a gold-standard reasoning benchmark.
+
+### 2. AI4Bharat Sangraha — previously identified; still not approved
+
+Official sources:
+- Dataset card: https://huggingface.co/datasets/ai4bharat/sangraha
+- Current Verified directory: https://huggingface.co/datasets/ai4bharat/sangraha/tree/main/verified
+- Current English Verified directory: https://huggingface.co/datasets/ai4bharat/sangraha/tree/main/verified/eng
+- Paper: https://arxiv.org/abs/2403.06350
+
+The current Hub page declares CC-BY-4.0 and describes separate Verified, Unverified and Synthetic components. The current Verified directory is shown as about 218 GB; the English Verified directory alone is about 29.9 GB. Verified includes web-crawled content, OCR-extracted PDFs and audio/video transcriptions; Unverified derives from existing multilingual corpora; Synthetic includes translated/romanized Wikimedia material.
+
+**Decision: not approved and not suitable for a zero-budget first download.** The dataset-level label does not settle the underlying source-level rights, consent, attribution, privacy or commercial-use questions. Do not switch moving `main` files in place of a previously pinned artifact. Any later probe must pin a new immutable revision and exact file paths, and must separately exclude or approve each component.
+
+### 3. HPLT v2 Hindi — metadata-only candidate
+
+Official source: https://hplt-project.org/datasets/v2.0
+
+The current project page lists Hindi Devanagari as CC0 and reports approximately 109.37 GB for the cleaned Hindi corpus (176.45 GB deduplicated). This is too large for the current zero-budget/mobile-first workflow. The source page's CC0 label is useful candidate evidence, not proof that the exact intended artifact, source composition, privacy profile and intended commercial use have been reviewed.
+
+**Decision: metadata-only; do not download.** Revisit only if a smaller, explicitly documented shard or sample endpoint is available and its provenance and source terms can be checked.
+
+### 4. BigCode The Stack — code corpus candidate
+
+Official source: https://www.bigcode-project.org/docs/about/the-stack/
+
+The project describes The Stack as a multi-terabyte collection of source code from repositories with permissive licenses, and explicitly says that each code item's original license terms still apply. It provides provenance metadata and an opt-out mechanism.
+
+**Decision: not approved; no download.** A permissive-license filter is not a blanket license for the whole corpus. Any future code subset must retain repository identity, exact revision/path, SPDX license, attribution/notice obligations, opt-out status and exact artifact hashes. The full corpus is not feasible for the current budget.
+
+## Candidate disposition matrix
+
+| Track | Candidate | Current disposition | Next evidence needed |
+|---|---|---|---|
+| Hindi + English text | Tatoeba CC0 export | Candidate only | Pinned export, row/sample audit, translation-family split audit, privacy/quality review |
+| Hindi text | Sangraha Verified | Not approved; too large for initial probe | Immutable revision, exact Hindi files, source-level rights and privacy evidence |
+| Hindi text | HPLT v2 cleaned | Metadata-only; too large | Small official shard, exact provenance and privacy review |
+| Code | BigCode The Stack | Not approved; multi-terabyte | Small provenance-preserving sample, per-repository SPDX and opt-out audit |
+| Held-out reasoning | Project-authored benchmark v2 (PR #86) | Draft; not approved | Independent bilingual review, answer verification, contamination check and frozen hash |
+
+## Safe execution sequence
+
+1. **Metadata first:** select only the Tatoeba CC0 export as the first possible small Hindi/English probe. No general CC-BY export and no audio.
+2. **No automatic download:** first confirm that the official export offers a bounded/custom CC0-only Hindi/English extract. If it does not, stop rather than fetch the full export.
+3. **Prepare only after source selection:** use a dedicated importer that preserves sentence IDs, language codes, base/translation links and source file hashes; keep related translations in the same deterministic split.
+4. **Quality/privacy review:** run schema, language, duplicate and size checks, then manually inspect a stratified sample. Automated checks cannot approve copyright, consent or personal data.
+5. **Code track:** prefer a small hand-audited set of project-authored examples for engineering tests while source-level third-party code review remains unresolved. Do not mislabel synthetic fixtures as a real code corpus.
+6. **Manifest approval:** only an authorized maintainer may approve the exact artifact after reviewing rights, attribution, privacy/consent, quality, contamination, commercial use and durable evidence. Until then all draft records remain `usage=not_permitted` and `review_status=pending`.
+7. **Training:** do not start real training until a manifest record is approved for `usage=train`, `split=train`, includes all required review evidence and its local SHA-256 matches exactly.
+
+## Current evidence and blockers
+
+- Approved training datasets: **0**
+- Approved held-out evaluation datasets: **0**
+- Source artifact bytes downloaded/inspected in this G09 pass: **0**
+- New source hashes: **none**
+- Real pretraining runs: **0**
+- Training manifest: **empty**
+- Candidate added for next bounded investigation: **Tatoeba CC0 Hindi/English sentence export**
+- Remaining non-automatable gate: authorized human rights/privacy/consent and quality approval.
+
+This worklog records candidate research only. It does not grant permission, certify legal compliance, approve a dataset, or claim model training.
