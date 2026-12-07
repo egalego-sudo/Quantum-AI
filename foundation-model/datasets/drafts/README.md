@@ -13,7 +13,10 @@ expected answer in both languages. The set covers logic, mathematics,
 arithmetic, physics, chemistry, biology, astronomy, computer science,
 programming and short reading comprehension.
 
-The pairs are deliberately compact and mostly low-to-moderate difficulty.
+Category distribution (pairs): logic 5, mathematics 12, arithmetic 4,
+physics 3, chemistry 2, biology 2, astronomy 2, computer science 3,
+programming 2, and comprehension 2. The pairs are deliberately compact and
+mostly low-to-moderate difficulty.
 They are not a broad intelligence test and do not establish factuality,
 robustness, safety, expert-level reasoning, or general model quality. Some
 items use familiar school-level concepts and may be too easy to distinguish
@@ -32,8 +35,10 @@ python3 foundation-model/datasets/test_validate_reasoning_benchmark.py
 The validator checks UTF-8 JSONL parsing, exact schema, non-empty fields,
 unique IDs/prompts, ID/category consistency, Hindi Devanagari and English
 Latin-script presence, complete Hindi-English pairs, equal category counts,
-and the expected pair count. It does not prove that translations are
-semantically equivalent or that answers are factually correct.
+known translated-reference equivalence, and the expected pair count. The
+small explicit translation map catches only listed answer mismatches; it does
+not prove that translations are semantically equivalent or that answers are
+factually correct.
 
 ## Required human review before approval
 
