@@ -263,3 +263,14 @@ Official card evidence currently available: https://huggingface.co/datasets/dhru
 - Real corpus pretraining/fine-tuning: zero.
 - Synthetic smoke training remains an engineering smoke test only.
 - PR #87 remains open, draft, and unmerged.
+
+
+### Job-log detail for successful Foundation Model Lab CI run #196
+
+The completed `python-tests` job log was inspected, not just the green status:
+- The suite reported **98 tests run in 2.746 seconds — OK**.
+- Both `test_smoke_step_limit_is_bounded` and `test_tiny_training_updates_weights_and_round_trips_checkpoint` passed.
+- The synthetic smoke path executed two CPU steps, reported finite train/validation losses, saved a temporary checkpoint, and completed the restricted checkpoint round-trip test. The temporary checkpoint path was under the runner's temporary directory.
+- Production manifest validation also completed successfully before test discovery.
+
+This confirms the engineering smoke-training path and current Python tests at commit `e6eb9c2a1a41399d2abb8d9676879a32e40be3ef`. It does not establish any real-data training, persistent model artifact, or trained Hindi assistant. The subsequent worklog-only commit `2b1749962b8d0133a6b885d02f19a2f010f04520` had no workflow run visible at the time of the next check; this follow-up documentation commit also needs its own Actions result before the new PR head can be called green.
