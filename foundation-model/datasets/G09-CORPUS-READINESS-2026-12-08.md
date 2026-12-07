@@ -216,3 +216,17 @@ The inspector accepts only a local Parquet artifact, requires a full 40-characte
 Added four unit tests for immutable revision shape, row aggregation, mixed/missing source-license metadata, and language/text anomalies. These tests have been committed but **have not yet been observed passing in GitHub Actions**. The latest created commit SHA is `ff4ce4e454cc04e1c9a539060086dd4051a5a5d2`; GitHub currently returns no workflow runs for either push or pull_request event on that commit. Do not report CI as passed until a run appears and succeeds.
 
 The NVIDIA card's row-level fields make this bounded audit technically feasible, but its source revisions remain unpinned by the card. A commit pin for the Indic wrapper repository does not retroactively pin the underlying source repositories or model checkpoints. The audit report therefore records that source revisions and model-license review remain outstanding. No Parquet artifact, source rows, or SHA-256 have been obtained in this pass. Production manifest remains empty; real training remains blocked.
+
+
+## 2026-12-08 follow-up — exact Hindi configuration and schema verification
+
+A further indexed inspection of the NVIDIA Indic Specialized-v1 dataset card exposed the published 21-column Parquet schema and exact Hindi configuration:
+- Config: `hi-Deva-IN` (Devanagari); separate `hi-Latn-IN` is not the same sample set.
+- Card reports 12,041,387 Hindi Devanagari rows, about 13.9B output tokens and about 17.4 GB stored Parquet across 12 shards. This is far beyond a small ₹0/phone-first download; no shard has been downloaded.
+- Layout is `data/hi-Deva-IN/train-*.parquet`; row fields include `uuid`, `text`, `language_code`, `source_text`, `metadata`, `_source_repo`, `_source_config`, `_subset_key`, `_tier`, `_source_file`, `license`, and `source_uuid` (plus intermediate/evaluation fields).
+- The card says records are translated outputs from Specialized-v1 / Specialized-v1.1 sources, and explicitly says the immutable source revisions are not pinned. A wrapper dataset commit alone therefore cannot establish which exact upstream source/model revisions produced the text.
+- The card describes automated translation and quality scoring; scores are not human-validated labels. It also documents source-specific CC BY 4.0 versus CC BY-SA 4.0/GFDL conditions and model-license obligations. A per-row `license` field is necessary evidence but does not independently settle source rights or model obligations.
+
+Corrected the audit utility to match the published Indic schema: it now requires the published provenance fields including `uuid`, `source_text`, `metadata`, and `source_uuid`; reports row-level license/source/subset counts; extracts only model identifiers from structured metadata; and never emits source or target text. Updated tests cover model lineage and empty source/target text. The tool remains audit-only and will reject a missing schema field.
+
+Latest follow-up commits: `524d640` (schema-aligned inspector) and `493d37f` (updated tests). These commits have not yet been observed passing CI. The official dataset card / repository file listing did not provide a verified, immutable individual Hindi shard URL plus its exact commit in this investigation; no download, local file, row inspection, or local SHA-256 exists. The candidate is technically identifiable but not yet practically or legally cleared for training.
