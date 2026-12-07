@@ -104,3 +104,52 @@ speakers; the mirror does not identify the exact upstream Common Voice release
 in its card. Keep this dataset out of the training/evaluation manifest until
 the exact upstream release, permissions, privacy, split integrity, and human
 quality review are documented and an authorized maintainer approves it.
+
+
+## Official Mozilla Data Collective Common Voice Hindi v27.0 (candidate only)
+
+The preferred source candidate is the official **Common Voice Scripted Speech
+27.0 - Hindi** release (locale `hi`, ASR, MP3, catalog-listed size 546.57 MB,
+CC0-1.0). Mozilla's release documentation describes the official archive layout
+as a locale directory containing `clips/`, `train.tsv`, `dev.tsv`,
+`test.tsv`, and other validation buckets. The official split files include
+`client_id`, `path`, and `sentence`; Mozilla documents train/dev/test as
+speaker-separated splits. See the official
+[release format](https://github.com/common-voice/cv-dataset/blob/main/datasets/scripted-speech/README.md)
+and [dataset access/privacy guidance](https://common-voice.github.io/common-voice-docs/en/datasets/).
+
+The audit-only utility for the official MDC artifact is separate from the
+third-party mirror auditor:
+
+```sh
+python foundation-model/datasets/audit_mdc_common_voice_release.py \\
+  --archive /path/to/official-common-voice-hi-v27.tar.gz \\
+  --root /path/to/safely-extracted/cv-corpus-27.0-2026-09-11/hi \\
+  --dataset-id YOUR_EXACT_MDC_DATASET_ID \\
+  --version 27.0 \\
+  --expected-sha256 YOUR_OFFICIAL_SHA256_IF_PUBLISHED \\
+  --output /tmp/mdc-hi-v27-audit.json
+```
+
+Obtain the archive only through Mozilla Data Collective after completing its
+account/profile and terms requirements. The API documentation says dataset
+download creation requires an API key and already-completed access requirements;
+public catalog/Croissant metadata is separate from authenticated download. Do
+not place an API key in the repository, source code, logs, or command history.
+The official checksum argument is optional only because the catalog may not
+publish one; the tool always computes the downloaded archive SHA-256 and marks
+whether an official checksum was actually compared.
+
+Safely extract the archive with a trusted extractor that rejects absolute paths,
+parent traversal, and unsafe symlinks before running the audit. The auditor
+rejects symlinked metadata, clips, and clip directories; hashes the archive and
+every matched train/dev/test MP3; checks missing/empty audio, duplicate paths,
+blank transcripts, and speaker overlap across all three splits. It emits no
+transcript/audio content and always reports candidate-only with training and
+evaluation disabled. It does not decide rights, speaker identity, privacy
+compliance, or transcription correctness.
+
+The MDC download is not yet present in this repository or execution workspace.
+Do not fill the dataset ID, archive hash, or manifest by guesswork. Keep
+`manifest.json` empty until the exact official artifact has been downloaded,
+audited, independently reviewed, and explicitly approved.
