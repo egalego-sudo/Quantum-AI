@@ -6,8 +6,8 @@
 {"id":"hi-logic-03","category":"logic","prompt":"निर्देशानुसार उत्तर दें: A की लंबाई B से अधिक है और B की लंबाई C से अधिक है। सबसे लंबा कौन है?","reference":"A"}
 {"id":"en-logic-04","category":"logic","prompt":"Answer as requested: An event is impossible. What is its probability? Give a number between 0 and 1.","reference":"0"}
 {"id":"hi-logic-04","category":"logic","prompt":"निर्देशानुसार उत्तर दें: कोई घटना असंभव है। उसकी प्रायिकता क्या होगी? 0 और 1 के बीच संख्या लिखें।","reference":"0"}
-{"id":"en-logic-05","category":"logic","prompt":"Answer as requested: What number comes next: 2, 4, 8, 16, ...?","reference":"32"}
-{"id":"hi-logic-05","category":"logic","prompt":"निर्देशानुसार उत्तर दें: अगली संख्या क्या होगी: 2, 4, 8, 16, ...?","reference":"32"}
+{"id":"en-logic-05","category":"logic","prompt":"Answer as requested: Each term is twice the previous term. What number comes next: 2, 4, 8, 16, ...?","reference":"32"}
+{"id":"hi-logic-05","category":"logic","prompt":"निर्देशानुसार उत्तर दें: हर अगली संख्या पिछली संख्या की दोगुनी है। अगली संख्या क्या होगी: 2, 4, 8, 16, ...?","reference":"32"}
 {"id":"en-mathematics-01","category":"mathematics","prompt":"Answer as requested: What is 18 + 24?","reference":"42"}
 {"id":"hi-mathematics-01","category":"mathematics","prompt":"निर्देशानुसार उत्तर दें: 18 + 24 कितना है?","reference":"42"}
 {"id":"en-mathematics-02","category":"mathematics","prompt":"Answer as requested: What is 9 multiplied by 7?","reference":"63"}
