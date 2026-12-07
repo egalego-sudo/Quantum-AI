@@ -1,0 +1,121 @@
+"""Tests for the audit-only official Mozilla Data Collective Common Voice auditor."""
+from __future__ import annotations
+
+import hashlib
+import tempfile
+import unittest
+from pathlib import Path
+
+from datasets.audit_mdc_common_voice_release import audit
+
+
+class MdcCommonVoiceAuditTests(unittest.TestCase):
+    def _fixture(self, root: Path, *, overlap: bool = False, blank_speaker: bool = False):
+        clips = root / "clips"
+        clips.mkdir(parents=True)
+        for split in ("train", "dev", "test"):
+            (clips / f"{split}.mp3").write_bytes(f"{split}-audio".encode())
+            speaker = "shared" if overlap else f"speaker-{split}"
+            if blank_speaker:
+                speaker = ""
+            (root / f"{split}.tsv").write_text(
+                "client_id\tpath\tsentence\n"
+                f"{speaker}\t{split}.mp3\tनमस्ते दुनिया\n",
+                encoding="utf-8",
+            )
+        archive = root.parent / "official.tar.gz"
+        archive.write_bytes(b"synthetic-archive-bytes")
+        return archive
+
+    def test_hashes_archive_and_each_split_without_approving(self):
+        with tempfile.TemporaryDirectory() as temp:
+            base = Path(temp)
+            root = base / "hi"
+            root.mkdir()
+            archive = self._fixture(root)
+            report = audit(archive, root, "dataset-id-123", "27.0")
+            self.assertEqual(report["status"], "AUDIT_ONLY_NOT_APPROVED")
+            self.assertFalse(report["training_permitted"])
+            self.assertFalse(report["evaluation_permitted"])
+            self.assertEqual(report["speaker_leakage_check"], "no_overlap_in_supplied_client_ids")
+            self.assertEqual(len(report["archive"]["computed_sha256"]), 64)
+            self.assertEqual(len(report["splits"]), 3)
+            self.assertEqual(report["splits"][0]["matched_nonempty_audio"], 1)
+
+    def test_checks_supplied_official_archive_checksum(self):
+        with tempfile.TemporaryDirectory() as temp:
+            base = Path(temp)
+            root = base / "hi"
+            root.mkdir()
+            archive = self._fixture(root)
+            expected = hashlib.sha256(archive.read_bytes()).hexdigest()
+            report = audit(archive, root, "dataset-id-123", "27.0", expected_sha256=expected)
+            self.assertTrue(report["archive"]["official_checksum_verified"])
+            with self.assertRaisesRegex(ValueError, "does not match"):
+                audit(archive, root, "dataset-id-123", "27.0", expected_sha256="0" * 64)
+
+    def test_detects_speaker_overlap_across_all_three_splits(self):
+        with tempfile.TemporaryDirectory() as temp:
+            base = Path(temp)
+            root = base / "hi"
+            root.mkdir()
+            archive = self._fixture(root, overlap=True)
+            report = audit(archive, root, "dataset-id-123", "27.0")
+            self.assertEqual(report["speaker_leakage_check"], "overlap_found")
+            self.assertEqual(report["speaker_overlap_count"], 3)
+
+    def test_missing_speaker_ids_are_not_reported_as_clean(self):
+        with tempfile.TemporaryDirectory() as temp:
+            base = Path(temp)
+            root = base / "hi"
+            root.mkdir()
+            archive = self._fixture(root, blank_speaker=True)
+            report = audit(archive, root, "dataset-id-123", "27.0")
+            self.assertEqual(report["speaker_leakage_check"], "not_assessable_some_client_ids_missing")
+
+    def test_detects_missing_audio_duplicate_paths_and_blank_transcript(self):
+        with tempfile.TemporaryDirectory() as temp:
+            base = Path(temp)
+            root = base / "hi"
+            root.mkdir()
+            archive = self._fixture(root)
+            (root / "train.tsv").write_text(
+                "client_id\tpath\tsentence\n"
+                "speaker-a\tmissing.mp3\t\n"
+                "speaker-b\tmissing.mp3\tदोहराव\n",
+                encoding="utf-8",
+            )
+            report = audit(archive, root, "dataset-id-123", "27.0")
+            train = report["splits"][0]
+            self.assertEqual(train["missing_audio_count"], 1)
+            self.assertEqual(train["duplicate_path_count"], 1)
+            self.assertEqual(train["blank_transcript_rows"], 1)
+            self.assertTrue(report["structural_errors"])
+
+    def test_rejects_path_traversal(self):
+        with tempfile.TemporaryDirectory() as temp:
+            base = Path(temp)
+            root = base / "hi"
+            root.mkdir()
+            archive = self._fixture(root)
+            (root / "train.tsv").write_text(
+                "client_id\tpath\tsentence\nspeaker\t../secret.mp3\tनमस्ते\n",
+                encoding="utf-8",
+            )
+            with self.assertRaisesRegex(ValueError, "unsafe clip path"):
+                audit(archive, root, "dataset-id-123", "27.0")
+
+    def test_requires_exact_source_identity_and_hindi_locale(self):
+        with tempfile.TemporaryDirectory() as temp:
+            base = Path(temp)
+            root = base / "hi"
+            root.mkdir()
+            archive = self._fixture(root)
+            with self.assertRaisesRegex(ValueError, "dataset ID"):
+                audit(archive, root, "", "27.0")
+            with self.assertRaisesRegex(ValueError, "restricted to locale hi"):
+                audit(archive, root, "dataset-id-123", "27.0", locale="en")
+
+
+if __name__ == "__main__":
+    unittest.main()
