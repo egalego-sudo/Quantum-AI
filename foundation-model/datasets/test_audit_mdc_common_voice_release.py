@@ -105,6 +105,17 @@ class MdcCommonVoiceAuditTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "unsafe clip path"):
                 audit(archive, root, "dataset-id-123", "27.0")
 
+    def test_rejects_symlinked_archive(self):
+        with tempfile.TemporaryDirectory() as temp:
+            base = Path(temp)
+            root = base / "hi"
+            root.mkdir()
+            archive = self._fixture(root)
+            alias = base / "archive-link.tar.gz"
+            alias.symlink_to(archive)
+            with self.assertRaisesRegex(ValueError, "archive must not be a symlink"):
+                audit(alias, root, "dataset-id-123", "27.0")
+
     def test_rejects_symlinked_clip(self):
         with tempfile.TemporaryDirectory() as temp:
             base = Path(temp)
