@@ -320,3 +320,22 @@ Seven synthetic fixture tests cover hashing/non-approval, speaker overlap, empty
 ### Final ASR metadata-parser regression
 
 Added a seventh test confirming that the pinned mirror's `test/metadata.csv` is parsed as tab-separated data, matching the dataset card's explicit note. Removed an unused import from the auditor. Latest test/code commits: `a102e34a119def812ecf4c3089ba2c2d58c8701f` and `8dd37980118aa50cb1df6a7938321fcd6697f0b1`. These tests remain unexecuted until a CI run is available.
+
+
+### Dual-evidence review (2026-12-08, latest Actions and upstream rights)
+
+**CI evidence on commit `42292a4bea72ddd0f50d9789073957fcf4d96f35`:**
+- Foundation Model Lab CI run #208: `failure` (run ID `47934264585`); its `python-tests` job ran 105 tests and reported 2 failures plus 1 error, all in the new Common Voice ASR audit regression tests.
+- Root causes from the job log: the blank-speaker fixture wrote literal backslash sequences instead of TSV tabs/newlines; the missing-audio fixture retained the original fixture MP3 and therefore correctly counted two unreferenced files; and the test expected an obsolete speaker-status string.
+- Agent Engine Tests run #273: `success` (run ID `47934264599`).
+- Corrected the three ASR test-fixture/assertion issues in commit `caa3041e944e8be86e447baf8b3966e2e75e85f8`. This is a code correction, **not a passing test result**. No Actions run is currently visible for this corrected commit; the current PR head must not be called green until a fresh run passes.
+
+**Upstream dataset-rights evidence:**
+- Mozilla Common Voice documentation says language datasets are released under CC0; its privacy/rights page says contributor email is not public, optional demographic attributes may be associated with individual audio clips for analysis, and users must not attempt to identify speakers.
+- Mozilla's current Common Voice legal terms (effective 2025-10-31) say current datasets are made available exclusively through Mozilla Data Collective and ask users not to post, distribute, or mirror Common Voice datasets on other platforms/services.
+- Mozilla Data Collective's indexed catalog lists official Common Voice Scripted Speech 27.0 Hindi as CC0-1.0, ASR/MP3, 546.57 MB.
+- The third-party `dhruvkys/hi-asr-1k` card claims CC0 and says it derives from Common Voice, but it does not identify the exact upstream release. It is a re-hosted mirror, and its release-level lineage, contributor/privacy handling, and compliance with Mozilla's current distribution terms are not independently established here. Therefore the mirror is **not approved** as a production corpus merely because its card says CC0.
+- Preferred lawful source candidate for further review is the official Mozilla Data Collective Hindi release, pinned to its exact downloadable version and then audited locally. The official release's listed size is not phone-light (546.57 MB); no files were downloaded and no audio hashes/row mappings have been produced in this environment.
+- CC0 is meaningful license evidence, but it does not replace source/version pinning, exact-file integrity checks, privacy/consent review, speaker-split validation, and human transcript-quality review.
+
+**Decision:** production dataset manifest remains empty; no real training or evaluation is authorized or started. PR #87 remains draft and unmerged.
