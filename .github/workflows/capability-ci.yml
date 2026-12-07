@@ -14,6 +14,7 @@ on:
       - "backend/**"
       - "docs/**"
       - "scripts/**"
+      - "foundation-model/**"
       - "*.gradle.kts"
       - "settings.gradle.kts"
       - ".github/workflows/capability-ci.yml"
@@ -49,6 +50,14 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: "22"
+
+      - name: Validate bilingual foundation-model benchmark draft
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 foundation-model/datasets/validate_reasoning_benchmark.py
+          python3 foundation-model/datasets/test_validate_reasoning_benchmark.py
+          python3 -m json.tool foundation-model/datasets/manifest.json >/dev/null
 
       - name: Install, audit and test backend
         run: |

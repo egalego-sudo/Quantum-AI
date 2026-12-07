@@ -61,3 +61,20 @@ After installing the signed APK on the actual target phone, record model, Androi
 - Physical handset acceptance report.
 
 Until those artifacts exist, describe the repository as an experimental research implementation with tested code paths—not a trained, independently benchmarked, or production-aligned foundation model.
+
+
+## 6. Draft bilingual reasoning benchmark v2
+
+A project-authored draft is staged at
+`foundation-model/datasets/drafts/reasoning-benchmark-v2.jsonl`: 74 prompts
+in 37 matched Hindi/English pairs across ten categories. Its standard-library
+validator checks schema, IDs, language-script presence, complete pairs,
+category balance, known translated reference-answer equivalence and count.
+Eleven unit tests cover positive and negative cases.
+
+This is structural evidence only. It does not validate semantic translation
+equivalence, every scientific fact, difficulty calibration, contamination,
+or predictive validity. Two independent Hindi/English reviewers must inspect
+every pair, verify each answer, record item-level dispositions and freeze a
+held-out test split before any official evaluation claim. The draft remains
+outside the production manifest and is not training data.
