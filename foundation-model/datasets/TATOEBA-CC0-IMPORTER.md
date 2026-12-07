@@ -26,9 +26,10 @@ python3 -m unittest discover -s foundation-model/datasets -p 'test_prepare_tatoe
 ```
 
 The output is always tagged `review_status=pending` and `usage=not_permitted`.
-Connected translation families are assigned a single deterministic split to avoid
-translation leakage. Unlinked rows remain isolated. A linked family containing
-both Hindi and English is counted, but is not certified as a correct translation.
+Connected link components are assigned a single deterministic split only as a
+leakage precaution. Unlinked rows remain isolated. The tool does not certify that
+a link is a reusable bilingual pair, does not infer derivative rights, and never
+sets parallel-pair eligibility to true.
 
 Before any training use, independently pin and hash the exact source artifacts,
 review the actual records for language, duplicates, PII, quality and source lineage,
