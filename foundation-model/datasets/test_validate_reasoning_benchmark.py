@@ -1,9 +1,11 @@
 import json
 import tempfile
 import unittest
+import sys
 from pathlib import Path
 
-from datasets.validate_reasoning_benchmark import validate_benchmark
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from validate_reasoning_benchmark import validate_benchmark
 
 
 class BilingualBenchmarkValidationTests(unittest.TestCase):
