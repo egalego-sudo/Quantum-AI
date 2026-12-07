@@ -110,6 +110,6 @@ class ScientificIntelligenceTest {
         val prompt = ScientificIntelligence.enhancePrompt("Check this claim")
         assertTrue(prompt.contains("Never invent sources, browsing, tests or evidence"))
         assertTrue(prompt.contains("do not invent facts, sources, tool use or test results"))
-        assertFalse(prompt.contains("guaranteed correctness"))
+        assertTrue(prompt.contains("Never reveal private hidden chain-of-thought or claim guaranteed correctness"))
     }
 }
