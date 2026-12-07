@@ -152,12 +152,23 @@ jobs:
       - name: Build debug APK
         run: gradle --no-daemon assembleDebug
 
-      # Keep a usable debug build available even if release signing needs repair.
-      - name: Upload debug APK
+      - name: Generate and verify debug APK SHA-256
+        shell: bash
+        run: |
+          set -euo pipefail
+          apk="$(find app/build/outputs/apk/debug -maxdepth 1 -type f -name '*.apk' -print -quit)"
+          test -n "$apk"
+          sha256sum "$apk" | tee "$apk.sha256"
+          sha256sum --check "$apk.sha256"
+
+      # Keep the debug APK and its verified checksum together as one artifact.
+      - name: Upload debug APK and SHA-256
         uses: actions/upload-artifact@v4
         with:
           name: QUANTUM-AI-debug-apk
-          path: app/build/outputs/apk/debug/*.apk
+          path: |
+            app/build/outputs/apk/debug/*.apk
+            app/build/outputs/apk/debug/*.apk.sha256
           if-no-files-found: error
           retention-days: 14
 
