@@ -44,7 +44,9 @@ jobs:
       ASTRA_KEYSTORE_PASSWORD: ${{ github.ref == 'refs/heads/main' && secrets.ASTRA_KEYSTORE_PASSWORD || '' }}
       ASTRA_KEY_ALIAS: ${{ github.ref == 'refs/heads/main' && secrets.ASTRA_KEY_ALIAS || '' }}
       ASTRA_KEY_PASSWORD: ${{ github.ref == 'refs/heads/main' && secrets.ASTRA_KEY_PASSWORD || '' }}
-      SIGNED_APK_BUILD_APPROVED: ${{ github.event_name == 'workflow_dispatch' && inputs.build_signed_apk == true }}
+      # On main pushes, also produce an installable release APK when the persistent signing key is configured.
+      # This is an artifact-only build; public release publishing remains separately gated below.
+      SIGNED_APK_BUILD_APPROVED: ${{ (github.event_name == 'push' && secrets.ASTRA_KEYSTORE_BASE64 != '' && secrets.ASTRA_KEYSTORE_PASSWORD != '' && secrets.ASTRA_KEY_PASSWORD != '') || (github.event_name == 'workflow_dispatch' && inputs.build_signed_apk == true) }}
       RELEASE_PUBLISH_APPROVED: ${{ github.event_name == 'workflow_dispatch' && inputs.publish_release == true }}
     steps:
       - name: Checkout repository
@@ -228,6 +230,7 @@ jobs:
           apksigner="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
           "$apksigner" verify --verbose --print-certs "$apk"
           sha256sum "$apk" | tee "$apk.sha256"
+          sha256sum --check "$apk.sha256"
 
       - name: Upload signed update APK
         if: env.SIGNED_APK_BUILD_APPROVED == 'true' && env.ASTRA_KEYSTORE_BASE64 != '' && env.ASTRA_KEYSTORE_PASSWORD != '' && env.ASTRA_KEY_PASSWORD != ''
