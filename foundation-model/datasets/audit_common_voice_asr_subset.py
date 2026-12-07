@@ -77,7 +77,8 @@ def audit_split(root: Path, split: str, metadata_name: str) -> dict:
     referenced: set[str] = set()
     matched = []
     duplicate_refs = []
-    missing_audio = []
+    unmatched_metadata_paths = []
+    empty_audio = []
     empty_text = 0
     client_ids: set[str] = set()
     has_client_id_column = False
@@ -99,10 +100,10 @@ def audit_split(root: Path, split: str, metadata_name: str) -> dict:
             client_ids.add(row["client_id"])
         clip = _safe_clip_path(root, split, rel)
         if not clip.is_file():
-            missing_audio.append(rel)
+            unmatched_metadata_paths.append(rel)
             continue
         if clip.stat().st_size == 0:
-            missing_audio.append(rel)
+            empty_audio.append(rel)
             continue
         referenced.add(clip.relative_to(split_root).as_posix())
         matched.append({
@@ -133,8 +134,10 @@ def audit_split(root: Path, split: str, metadata_name: str) -> dict:
         "metadata_rows": len(rows),
         "unique_metadata_paths": len(seen),
         "matched_nonempty_audio": len(matched),
-        "missing_or_empty_audio_count": len(missing_audio),
-        "missing_or_empty_audio_examples": missing_audio[:20],
+        "metadata_paths_without_audio_count": len(unmatched_metadata_paths),
+        "metadata_paths_without_audio_examples": unmatched_metadata_paths[:20],
+        "empty_audio_file_count": len(empty_audio),
+        "empty_audio_file_examples": empty_audio[:20],
         "duplicate_metadata_path_count": len(duplicate_refs),
         "duplicate_metadata_path_examples": duplicate_refs[:20],
         "blank_transcript_rows": empty_text,
@@ -179,8 +182,8 @@ def audit(root: Path, revision: str, train_metadata: str, test_metadata: str) ->
     for split_report in (train, test):
         if split_report["matched_nonempty_audio"] == 0:
             structural_errors.append(f"{split_report['split']}: no matched audio")
-        if split_report["missing_or_empty_audio_count"]:
-            structural_errors.append(f"{split_report['split']}: missing/empty audio")
+        if split_report["empty_audio_file_count"]:
+            structural_errors.append(f"{split_report['split']}: empty audio files")
         if split_report["duplicate_metadata_path_count"]:
             structural_errors.append(f"{split_report['split']}: duplicate metadata paths")
         if split_report["blank_transcript_rows"]:
@@ -200,6 +203,11 @@ def audit(root: Path, revision: str, train_metadata: str, test_metadata: str) ->
         "train_test_speaker_overlap_count": len(overlap),
         "train_test_speaker_overlap_examples": overlap[:20],
         "structural_errors": structural_errors,
+        "review_warnings": [
+            f"{split['split']}: {split['metadata_paths_without_audio_count']} metadata path(s) have no bundled audio; these may be reference-only rows and must not be used as audio examples"
+            for split in (train, test)
+            if split["metadata_paths_without_audio_count"]
+        ],
         "train": train,
         "test": test,
         "legal_privacy_consent_and_human_quality_review": "REQUIRED_NOT_PERFORMED",
