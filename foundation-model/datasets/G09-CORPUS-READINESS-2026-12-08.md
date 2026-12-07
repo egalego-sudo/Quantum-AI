@@ -355,3 +355,32 @@ References:
 ### CI repair follow-up
 
 The three failures from run #208 were corrected in the ASR audit test file. A second inspection caught and corrected a fixture-escaping issue in the blank-`client_id` test; the latest verified test source now contains actual tab/newline separators. Latest test commit: `9442bf475764cb95ee0ce9c462f5b1579313f225`. The latest PR head remains unverified until the Foundation Model Lab CI runs against it and passes.
+
+### Official MDC archive auditor implementation (2026-12-08)
+
+Added `audit_mdc_common_voice_release.py` and seven synthetic regression tests
+for the official Common Voice release layout (train/dev/test TSV plus clips).
+The auditor computes the exact archive SHA-256 and per-clip hashes; compares an
+official SHA-256 when supplied; checks required TSV fields, missing/zero-byte
+audio, duplicate paths, blank transcripts, and speaker overlap across all
+three splits; and rejects symlinked archive, metadata, clips directory, and
+clip files. It does not emit transcript/audio content, does not approve data,
+and cannot authorize training/evaluation.
+
+Official Common Voice's dataset documentation describes the v27 archive
+layout and split metadata fields; Mozilla says train/dev/test are speaker-
+separated. MDC's API documentation states that actual dataset download
+creation is authenticated and requires prior account/profile/terms access
+requirements, while public catalog metadata is unauthenticated. Therefore no
+download has been attempted with fabricated credentials, no dataset ID or
+checksum has been guessed, and no archive is present in the workspace.
+
+References:
+- https://github.com/common-voice/cv-dataset/blob/main/datasets/scripted-speech/README.md
+- https://common-voice.github.io/common-voice-docs/en/datasets/
+- https://mozilladatacollective.com/api-reference/docs
+
+Current gate: official artifact acquisition and exact MDC dataset ID/checksum
+are still outstanding; manifest remains empty; no real ASR training has begun.
+The new tests must pass on the updated PR head before this code change is
+considered CI-verified.
