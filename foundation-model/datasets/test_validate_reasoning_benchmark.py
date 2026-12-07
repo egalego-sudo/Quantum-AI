@@ -21,7 +21,7 @@ class BilingualBenchmarkValidationTests(unittest.TestCase):
         self.addCleanup(temp.cleanup)
         path = Path(temp.name) / "benchmark.jsonl"
         path.write_text(
-            "".join(json.dumps(item, ensure_ascii=False) + "\\n" for item in tasks),
+            "".join(json.dumps(item, ensure_ascii=False) + "\n" for item in tasks),
             encoding="utf-8",
         )
         return path
@@ -106,7 +106,7 @@ class BilingualBenchmarkValidationTests(unittest.TestCase):
 
     def test_rejects_blank_lines(self):
         path = self.write(pair())
-        path.write_text(path.read_text(encoding="utf-8") + "\\n", encoding="utf-8")
+        path.write_text(path.read_text(encoding="utf-8") + "\n", encoding="utf-8")
         with self.assertRaisesRegex(ValueError, "blank line"):
             validate_benchmark(path, expected_pairs=1)
 
