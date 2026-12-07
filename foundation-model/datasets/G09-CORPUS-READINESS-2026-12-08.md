@@ -306,3 +306,12 @@ Five synthetic fixture tests were added for hashing/non-approval, speaker overla
 - The 9,000-row train metadata superset is a concrete integrity caveat; only rows mapping to actual clip files can be considered, and only after exact snapshot audit.
 - No general Hindi/English LM corpus has been approved. The production manifest remains empty. No real ASR or language-model training has started.
 - PR #87 remains draft and unmerged. The newest implementation/documentation commits require CI verification before the PR head can be called green.
+
+
+### Follow-up hardening after review of the ASR audit logic
+
+- Corrected speaker-split reporting: if a `client_id` column exists but IDs are blank in either split, the result is now `not_assessable_client_ids_empty_in_one_or_both_splits`, not a false clean-split result.
+- Distinguished transcript metadata rows without a bundled audio file from zero-byte audio files. This matters for the documented 9,000-row train metadata superset: unmatched rows are now reported as review warnings and cannot be treated as audio examples; zero-byte audio, duplicate paths, blank transcripts, and unreferenced MP3s remain structural findings.
+- Added a regression test for blank speaker IDs and aligned the metadata-without-audio assertion.
+- Latest audit code commits: `57b9182b231ea49acd993f5ab88b4c9f9c806d7b` (speaker-ID safety), `e6181510b9a9737eba1bb13120a3c4a83d6d74a9` (metadata/audio distinction), `57afb001e2815c95876aa166b8df7ff592115e4c` (test alignment).
+- The six new audit test methods remain unexecuted in this environment; latest PR head `57afb001e2815c95876aa166b8df7ff592115e4c` has no visible Actions runs/status checks yet.
