@@ -65,3 +65,42 @@ consent. Training additionally requires explicit
 validation/test split. The validator rejects approved records missing these
 fields or with contradictory usage/split values. Hashes identify bytes; they
 do not prove legal rights.
+
+
+## Hindi Common Voice ASR subset audit (candidate only)
+
+The exploratory mirror `dhruvkys/hi-asr-1k` is an ASR-only dataset, not a
+general Hindi language-model corpus. Pin the exact Hub revision before fetching
+it. The audit utility is deliberately read-only and never writes to the
+production manifest:
+
+```sh
+python foundation-model/datasets/audit_common_voice_asr_subset.py \
+  --root /path/to/hi-asr-1k-snapshot \
+  --revision 46992089b3da520258998070658f72e43c4d8be6 \
+  --train-metadata metadata.tsv \
+  --test-metadata metadata.csv \
+  --output /tmp/hi-asr-audit.json
+```
+
+The `.csv` test metadata is documented as tab-separated. The report hashes
+each matched MP3 and emits a deterministic aggregate hash per split. It also
+reports missing/unmatched audio, extra clips, duplicate references, blank
+transcripts, and speaker-ID overlap if `client_id` is actually present in both
+metadata files. If speaker IDs are missing or empty, the report explicitly
+says leakage is not assessable; it never infers a clean split from absent IDs.
+The tool does not print transcript/audio contents.
+
+Important card caveat: the mirror's train metadata lists 9,000 transcript
+references, but the card says only 1,000 matching train audio clips are
+included. The auditor therefore reports the unmatched metadata rows rather
+than silently treating all 9,000 as usable examples. Inspect and reconcile
+these rows against the actual pinned snapshot before using any subset.
+
+A successful structural audit is not legal, privacy, consent, source-lineage,
+speaker-leakage, or human transcription-quality approval. Mozilla Common Voice
+documents CC0 for its contributions and says not to attempt to identify
+speakers; the mirror does not identify the exact upstream Common Voice release
+in its card. Keep this dataset out of the training/evaluation manifest until
+the exact upstream release, permissions, privacy, split integrity, and human
+quality review are documented and an authorized maintainer approves it.
