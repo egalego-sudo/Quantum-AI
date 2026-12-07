@@ -3,7 +3,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from validate_reasoning_benchmark import validate_benchmark
+from datasets.validate_reasoning_benchmark import validate_benchmark
 
 
 class BilingualBenchmarkValidationTests(unittest.TestCase):
