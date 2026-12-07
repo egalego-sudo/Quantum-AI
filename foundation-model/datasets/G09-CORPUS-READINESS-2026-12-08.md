@@ -388,3 +388,7 @@ considered CI-verified.
 ### CI request for official MDC auditor (2026-12-08)
 
 The official-release auditor and its regression tests are committed on the PR branch. A fresh Foundation Model Lab CI run is required for the new tests. The repository workflow supports pull-request and manual dispatch, but the connected GitHub actions available in this session do not expose workflow dispatch. A `request-checks: true` commit trailer is included below to request the checks through the repository's configured check-request mechanism. Until a run for the resulting head completes successfully, these new tests remain **not CI-verified**.
+
+### MDC audit safety follow-up
+
+The official-release auditor now rejects symlinks for the source archive, split metadata, clips directory, and individual MP3 files. Its synthetic test suite now contains ten cases covering archive hashing/checksum comparison, three-way speaker overlap, missing speaker IDs, missing audio, duplicate references, blank transcripts, path traversal, symlink rejection, and source identity/locale gates. These tests are committed but still require a fresh GitHub Actions run on the current head; previous CI success does not verify them.
