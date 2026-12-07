@@ -1,7 +1,7 @@
 {"id":"hi-logic-01","category":"logic","prompt":"केवल हाँ या नहीं लिखें: सभी आम फल हैं। क्या हर आम फल है?","reference":"हाँ"}
 {"id":"hi-logic-02","category":"logic","prompt":"केवल हाँ या नहीं लिखें: सभी गुलाब फूल हैं और कोई फूल धातु का नहीं है। क्या कोई गुलाब धातु का हो सकता है?","reference":"नहीं"}
 {"id":"hi-logic-03","category":"logic","prompt":"एक पंक्ति में केवल शब्द लिखें: यदि A, B से बड़ा है और B, C से बड़ा है, तो सबसे बड़ा कौन है?","reference":"A"}
-{"id":"hi-logic-04","category":"logic","prompt":"केवल संख्या लिखें: सोमवार के 3 दिन बाद कौन-सा दिन होगा? सोमवार को 0, मंगलवार को 1, बुधवार को 2 और गुरुवार को 3 मानें।","reference":"3"}
+{"id":"hi-logic-04","category":"logic","prompt":"केवल संख्या लिखें: सोमवार को 0 मानते हुए गुरुवार का क्रमांक क्या होगा?","reference":"3"}
 {"id":"hi-math-01","category":"mathematics","prompt":"केवल संख्या लिखें: 18 + 24 कितना होता है?","reference":"42"}
 {"id":"hi-math-02","category":"mathematics","prompt":"केवल संख्या लिखें: 9 × 7 कितना होता है?","reference":"63"}
 {"id":"hi-math-03","category":"mathematics","prompt":"केवल संख्या लिखें: 100 का 25 प्रतिशत कितना है?","reference":"25"}
