@@ -134,8 +134,8 @@ def audit(archive: Path, root: Path, dataset_id: str, version: str,
         raise ValueError("this first audit implementation is restricted to locale hi")
     archive = archive.resolve()
     root = root.resolve()
-    if archive.is_symlink() or not archive.is_file():
-        raise ValueError("downloaded archive must be a regular file, not a symlink")
+    if not archive.is_file():
+        raise ValueError("downloaded archive must be a regular file")
     if (root / "clips").is_symlink() or not (root / "clips").is_dir():
         raise ValueError("extracted locale root must contain clips/")
     archive_hash = sha256_file(archive)
