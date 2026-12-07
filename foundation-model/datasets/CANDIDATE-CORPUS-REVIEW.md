@@ -60,3 +60,31 @@ requires `commercial_use_approved: true` and `split=train`; evaluation
 requires a held-out validation/test split. These fields are not populated in
 this candidate review because no actual corpus artifact has been downloaded
 and audited. The production manifest therefore remains empty by design.
+
+
+## Current metadata re-check (2026-12-08)
+
+A fresh review of the official Hugging Face dataset card confirms that Sangraha
+contains materially different Verified, Unverified and Synthetic components.
+The card describes Verified as web-crawled material, OCR-extracted PDFs and
+audio/video transcriptions; Unverified as material sourced from existing
+multilingual corpora; and Synthetic as translated/romanized Wikimedia text.
+The Hub currently displays a CC-BY-4.0 dataset-level label. These facts do not
+resolve the source-level rights, privacy, consent, attribution or commercial-use
+questions listed above.
+
+The pinned candidate in this audit is still the immutable revision and exact
+artifact recorded earlier. The current moving `main` view shows the Hindi
+Verified data under a sharded `verified/hin/` directory, while the previously
+pinned artifact page is a 37.3 GB `verified/hin.parquet` object. Do not
+silently replace the pinned revision or artifact with the moving `main`
+layout; a new revision would require a new audit and hash record.
+
+The official Dataset Viewer documentation describes `/splits` and `/rows`
+endpoints and caps each `/rows` request at 100 rows for supported Parquet
+exports. A live `/splits?dataset=ai4bharat/sangraha` request from this
+session was inaccessible. Therefore the actual available config/split names,
+viewer support at the pinned revision and sample rows remain **unverified**.
+No corpus bytes or sample rows were downloaded or inspected, and no training
+approval is granted. Continue only with a bounded no-cost metadata/sample
+probe; stop if the viewer does not support the pinned artifact.
