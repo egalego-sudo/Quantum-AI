@@ -9,11 +9,13 @@ translation quality.
 1. The extracted four-column `sentences_CC0` TSV from one pinned Tatoeba export.
 2. The extracted two-column `links` TSV from that same export date.
 
-Do not substitute the general `sentences` export (CC BY 2.0 FR). The CC0 export
-contains only sentences offered under CC0. Keep a translation pair only when both
-sentence IDs are present in that CC0 file; a link to an absent ID is ignored.
-This conservative filter is necessary because Tatoeba states that translations are
-derivative works and are not themselves automatically CC0.
+Do not substitute the general `sentences` export (CC BY 2.0 FR). Tatoeba's
+CC0 contribution guidance says CC0 currently applies only to original sentences;
+translations are derivative works. The links file is used only to keep linked IDs
+in the same split as a leakage precaution. It is not a license grant. Even when
+both IDs appear in the CC0 input, every record is marked `parallel_pair_eligible=false`
+and `license_pair_review_required=true`; no bilingual pair is approved or emitted
+as training-ready.
 
 ## Run locally
 
