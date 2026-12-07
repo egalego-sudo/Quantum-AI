@@ -123,8 +123,8 @@ test("software engineering guidance covers Kotlin platform and security", () => 
 
 test("recognizes every requested programming language family", () => {
   const languages = [
-    "Python", "JavaScript", "TypeScript", "Java", "Kotlin", "C", "C++", "C#",
-    "CSharp", "Go", "Golang", "Rust", "PHP", "Swift", "SQL", "HTML", "CSS",
+    "Python", "JavaScript", "TypeScript", "Java", "Kotlin", "C language", "C++", "C#",
+    "CSharp", "Go language", "Golang", "Rust", "PHP", "Swift", "SQL", "HTML", "CSS",
     "Verilog", "SystemVerilog", "Bash"
   ];
   for (const language of languages) {
@@ -238,4 +238,28 @@ test("implementation checklist distinguishes drafting, commits, builds and verif
 test("empty prompts do not add capability instructions", () => {
   assert.deepEqual(selectCapabilityProfiles(" "), []);
   assert.equal(buildCapabilityInstructions(""), "");
+});
+
+
+test("software mode uses word boundaries and avoids generic C/Go matches", () => {
+  for (const prompt of ["encode this value", "barcode scanner", "go to market strategy", "C is a musical note"]) {
+    assert.equal(
+      selectReasoningModes(prompt).includes("software_engineering"),
+      false,
+      `unexpected software mode for: ${prompt}`
+    );
+  }
+  for (const prompt of ["code review", "C language", "Go language", "C++ compiler"]) {
+    assert.equal(
+      selectReasoningModes(prompt).includes("software_engineering"),
+      true,
+      `software mode not detected for: ${prompt}`
+    );
+  }
+});
+
+test("generic Hindi what-is/how-it-works questions do not force education mode", () => {
+  assert.equal(selectReasoningModes("यह क्या है?").includes("education"), false);
+  assert.equal(selectReasoningModes("यह कैसे काम करता है?").includes("education"), false);
+  assert.equal(selectReasoningModes("इसे समझाइए").includes("education"), true);
 });
