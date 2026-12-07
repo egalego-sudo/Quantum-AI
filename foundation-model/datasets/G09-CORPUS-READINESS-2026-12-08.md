@@ -230,3 +230,36 @@ A further indexed inspection of the NVIDIA Indic Specialized-v1 dataset card exp
 Corrected the audit utility to match the published Indic schema: it now requires the published provenance fields including `uuid`, `source_text`, `metadata`, and `source_uuid`; reports row-level license/source/subset counts; extracts only model identifiers from structured metadata; and never emits source or target text. Updated tests cover model lineage and empty source/target text. The tool remains audit-only and will reject a missing schema field.
 
 Latest follow-up commits: `524d640` (schema-aligned inspector) and `493d37f` (updated tests). These commits have not yet been observed passing CI. The official dataset card / repository file listing did not provide a verified, immutable individual Hindi shard URL plus its exact commit in this investigation; no download, local file, row inspection, or local SHA-256 exists. The candidate is technically identifiable but not yet practically or legally cleared for training.
+
+
+## 2026-12-08 CI verification and bounded Hindi ASR candidate
+
+### Latest-head CI verification
+
+The latest head at the time of this check was `e6eb9c2a1a41399d2abb8d9676879a32e40be3ef`. GitHub Actions now reports both PR-triggered workflows completed successfully on that exact commit:
+- Foundation Model Lab CI run [#196](https://github.com/egalego-sudo/Quantum-AI/actions/runs/47933156053): job `python-tests` succeeded. The successful job includes the production manifest validation step and the full `unittest discover -s foundation-model -p 'test_*.py' -v` step, along with installation of CPU PyTorch and PyArrow.
+- Agent Engine Tests run [#261](https://github.com/egalego-sudo/Quantum-AI/actions/runs/47933156239): job `agent-engine-tests` succeeded.
+
+This supersedes the earlier note that no workflow run had yet appeared for the inspector commits. These results verify the committed Python test suite and agent-engine contract checks at the stated head. They do not establish a real-corpus training run, dataset approval, or production model quality. The PR remains open and draft.
+
+### New narrow candidate: Hindi ASR evaluation / adaptation only
+
+Candidate card: https://huggingface.co/datasets/dhruvkys/hi-asr-1k
+
+The currently indexed dataset card describes approximately 2,000 Hindi Devanagari read-speech utterances derived from Mozilla Common Voice Hindi, with 1,000 train and 1,000 test clips. It reports CC0-1.0, inherited from Common Voice, and a total hosted size of approximately 324 MB. The card identifies the task as automatic speech recognition (audio-to-text), not general text-model pretraining. It also warns that the training metadata file contains a 9,000-transcript reference superset while only 1,000 corresponding train audio clips ship; the test metadata is tab-separated despite one filename ending in .csv, and the dataset viewer currently fails to parse split metadata.
+
+**Decision: candidate only for a separate bounded ASR evaluation/adaptation track; not a general Hindi language-model corpus and not approved.** The dataset card's CC0 claim is promising, but the exact immutable repository revision, original Common Voice release/source lineage, file list, clip/transcript correspondence, speaker split leakage, privacy/consent evidence, and actual per-file hashes have not been verified. Its 324 MB footprint is also not a trivial phone-first download. Do not add it to the language-model training manifest or use its audio for voice cloning. Before any ASR use, pin an immutable revision, inspect the exact train/test files and metadata, verify upstream Common Voice licensing and consent terms for the relevant release, check speaker overlap/leakage and transcript quality, review privacy, and hash the selected files.
+
+Official card evidence currently available: https://huggingface.co/datasets/dhruvkys/hi-asr-1k. Card lines describe the task and splits, the Common Voice source, the CC0-1.0 claim, the metadata caveat, and the small-scale/domain limitations. No bytes or rows have been downloaded in this pass; no local checksum exists.
+
+### Updated disposition
+
+- Latest-head Foundation Model Lab CI and Agent Engine Tests: **both passed** (runs #196 and #261).
+- Production training manifest: still empty.
+- Approved general Hindi/English language-model training corpora: zero.
+- Approved ASR datasets: zero; `hi-asr-1k` is a candidate only.
+- Source artifacts downloaded/inspected in this pass: zero.
+- New artifact SHA-256 hashes: zero.
+- Real corpus pretraining/fine-tuning: zero.
+- Synthetic smoke training remains an engineering smoke test only.
+- PR #87 remains open, draft, and unmerged.
