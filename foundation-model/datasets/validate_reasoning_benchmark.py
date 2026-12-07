@@ -8,8 +8,8 @@ from collections import Counter, defaultdict
 from pathlib import Path
 
 FIELDS = {"id", "category", "prompt", "reference"}
-ID_RE = re.compile(r"^(hi|en)-([a-z][a-z0-9_]*)-(\\d{2})$")
-DEVANAGARI_RE = re.compile(r"[\\u0900-\\u097F]")
+ID_RE = re.compile(r"^(hi|en)-([a-z][a-z0-9_]*)-(\d{2})$")
+DEVANAGARI_RE = re.compile(r"[\u0900-\u097F]")
 LATIN_RE = re.compile(r"[A-Za-z]")
 EXPECTED_CATEGORY_PAIR_COUNTS = {
     "logic": 5,
@@ -73,7 +73,7 @@ def validate_benchmark(
             raise ValueError(f"duplicate prompt: {item['id']}")
         if len(prompt) > 1000 or len(item["reference"]) > 200:
             raise ValueError(f"line {line_number}: prompt or reference exceeds limits")
-        if "\\n" in prompt or "\\n" in item["reference"]:
+        if "\n" in prompt or "\n" in item["reference"]:
             raise ValueError(f"line {line_number}: embedded newlines are not allowed")
         if language == "hi" and not DEVANAGARI_RE.search(prompt):
             raise ValueError(f"line {line_number}: Hindi prompt has no Devanagari characters")
