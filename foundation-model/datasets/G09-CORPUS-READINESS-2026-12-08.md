@@ -21,7 +21,7 @@ Official sources:
 
 The official downloads page distinguishes the general sentence export (CC BY 2.0 France) from a separate CC0 1.0 sentence export. The language list for the CC0 export includes both Hindi and English. The terms state that sentence contributors are responsible for submitted content, translations are generally derivative works, and sentence-level language quality/translation accuracy is not professionally guaranteed.
 
-**Decision: candidate only; not approved.** This is the most practical small first probe for Hindi/English because the CC0-only export can be selected separately from the general CC-BY export. Before any use:
+**Decision: candidate only; not approved.** This is the clearest first metadata candidate for Hindi/English because the CC0-only export is listed separately from the general CC-BY export. The actual CC0 export size and whether a bounded Hindi/English-only CC0 extract is available have not yet been verified. Before any use:
 1. Obtain only the CC0 export, never silently substitute the general sentences export.
 2. Pin the export date/revision and exact filenames; preserve the original compressed file.
 3. Inspect the actual Hindi/English row counts, text quality, language identification, duplicates, offensive/PII material and translation/base relationships.
@@ -72,7 +72,7 @@ The project describes The Stack as a multi-terabyte collection of source code fr
 ## Safe execution sequence
 
 1. **Metadata first:** select only the Tatoeba CC0 export as the first possible small Hindi/English probe. No general CC-BY export and no audio.
-2. **No automatic download:** first confirm that the official export offers a bounded/custom CC0-only Hindi/English extract. If it does not, stop rather than fetch the full export.
+2. **No automatic download:** first verify the CC0 export's actual size and whether the official service can provide a bounded Hindi/English-only extract that remains CC0. The page documents custom sentence-pair exports separately but does not establish that custom exports are CC0. If a bounded CC0-only extract cannot be confirmed, stop rather than fetch the full export.
 3. **Prepare only after source selection:** use a dedicated importer that preserves sentence IDs, language codes, base/translation links and source file hashes; keep related translations in the same deterministic split.
 4. **Quality/privacy review:** run schema, language, duplicate and size checks, then manually inspect a stratified sample. Automated checks cannot approve copyright, consent or personal data.
 5. **Code track:** prefer a small hand-audited set of project-authored examples for engineering tests while source-level third-party code review remains unresolved. Do not mislabel synthetic fixtures as a real code corpus.
