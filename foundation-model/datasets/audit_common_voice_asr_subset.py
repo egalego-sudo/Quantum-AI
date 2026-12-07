@@ -167,10 +167,13 @@ def audit(root: Path, revision: str, train_metadata: str, test_metadata: str) ->
             if row["client_id"]
         }
         overlap = sorted(train_ids & test_ids)
-        speaker_check = "overlap_found" if overlap else "no_overlap_in_supplied_client_ids"
+        if not train_ids or not test_ids:
+            speaker_check = "not_assessable_client_ids_empty_in_one_or_both_splits"
+        else:
+            speaker_check = "overlap_found" if overlap else "no_overlap_in_supplied_client_ids"
     else:
         overlap = []
-        speaker_check = "not_assessable_client_id_missing"
+        speaker_check = "not_assessable_client_id_column_missing"
 
     structural_errors = []
     for split_report in (train, test):
