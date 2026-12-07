@@ -105,6 +105,32 @@ class MdcCommonVoiceAuditTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "unsafe clip path"):
                 audit(archive, root, "dataset-id-123", "27.0")
 
+    def test_rejects_symlinked_clip(self):
+        with tempfile.TemporaryDirectory() as temp:
+            base = Path(temp)
+            root = base / "hi"
+            root.mkdir()
+            archive = self._fixture(root)
+            outside = base / "outside.mp3"
+            outside.write_bytes(b"outside")
+            (root / "clips" / "train.mp3").unlink()
+            (root / "clips" / "train.mp3").symlink_to(outside)
+            with self.assertRaisesRegex(ValueError, "must not be a symlink"):
+                audit(archive, root, "dataset-id-123", "27.0")
+
+    def test_rejects_symlinked_split_metadata(self):
+        with tempfile.TemporaryDirectory() as temp:
+            base = Path(temp)
+            root = base / "hi"
+            root.mkdir()
+            archive = self._fixture(root)
+            outside = base / "outside.tsv"
+            outside.write_text("client_id\\tpath\\tsentence\\n", encoding="utf-8")
+            (root / "train.tsv").unlink()
+            (root / "train.tsv").symlink_to(outside)
+            with self.assertRaisesRegex(ValueError, "must not be a symlink"):
+                audit(archive, root, "dataset-id-123", "27.0")
+
     def test_requires_exact_source_identity_and_hindi_locale(self):
         with tempfile.TemporaryDirectory() as temp:
             base = Path(temp)
