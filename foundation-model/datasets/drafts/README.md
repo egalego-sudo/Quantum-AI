@@ -7,8 +7,8 @@
 ## Purpose and scope
 
 This is an original, small, exact-answer screening set intended to exercise basic
-reasoning and knowledge in Hindi and English. Version 2 contains 38 paired
-items (76 prompts): each pair tests the same task, numbers, assumptions and
+reasoning and knowledge in Hindi and English. Version 2 contains 37 paired
+items (74 prompts): each pair tests the same task, numbers, assumptions and
 expected answer in both languages. The set covers logic, mathematics,
 arithmetic, physics, chemistry, biology, astronomy, computer science,
 programming and short reading comprehension.
