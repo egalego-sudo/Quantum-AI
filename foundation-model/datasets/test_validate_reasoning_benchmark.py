@@ -38,9 +38,9 @@ class BilingualBenchmarkValidationTests(unittest.TestCase):
 
     def test_rejects_missing_category_partner(self):
         tasks = pair() + [
-            {"id": "hi-math-01", "category": "mathematics", "prompt": "2+2 कितना है?", "reference": "4"},
-            {"id": "en-math-01", "category": "mathematics", "prompt": "What is 2+2?", "reference": "4"},
-            {"id": "hi-math-02", "category": "mathematics", "prompt": "3+3 कितना है?", "reference": "6"},
+            {"id": "hi-mathematics-01", "category": "mathematics", "prompt": "2+2 कितना है?", "reference": "4"},
+            {"id": "en-mathematics-01", "category": "mathematics", "prompt": "What is 2+2?", "reference": "4"},
+            {"id": "hi-mathematics-02", "category": "mathematics", "prompt": "3+3 कितना है?", "reference": "6"},
         ]
         with self.assertRaisesRegex(ValueError, "incomplete language pair"):
             validate_benchmark(self.write(tasks), expected_pairs=3)
