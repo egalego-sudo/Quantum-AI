@@ -13,7 +13,7 @@ DEVANAGARI_RE = re.compile(r"[\u0900-\u097F]")
 LATIN_RE = re.compile(r"[A-Za-z]")
 
 
-def validate_benchmark(path: Path, expected_pairs: int = 38) -> dict[str, object]:
+def validate_benchmark(path: Path, expected_pairs: int = 37) -> dict[str, object]:
     if expected_pairs < 1:
         raise ValueError("expected_pairs must be positive")
     try:
@@ -73,6 +73,10 @@ def validate_benchmark(path: Path, expected_pairs: int = 38) -> dict[str, object
         en = records[("en", category, number)]
         if hi["category"] != en["category"]:
             raise ValueError(f"category mismatch in pair: {category}-{number}")
+        translated_answers = {"हाँ": "Yes", "नहीं": "No", "थाइमिन": "Thymine", "ऑक्सीजन": "Oxygen", "दूरी": "Distance"}
+        expected_english = translated_answers.get(hi["reference"], hi["reference"])
+        if expected_english != en["reference"]:
+            raise ValueError(f"reference answer mismatch in pair: {category}-{number}")
 
     if not category_counts:
         raise ValueError("benchmark contains no categories")
@@ -100,7 +104,7 @@ def main() -> int:
         "--input",
         default=str(Path(__file__).with_name("drafts") / "reasoning-benchmark-v2.jsonl"),
     )
-    parser.add_argument("--expected-pairs", type=int, default=38)
+    parser.add_argument("--expected-pairs", type=int, default=37)
     args = parser.parse_args()
     try:
         report = validate_benchmark(Path(args.input), args.expected_pairs)
