@@ -36,8 +36,14 @@ def _clip_path(root: Path, relative: str) -> Path:
         raise ValueError("metadata contains an unsafe clip path")
     if len(posix.parts) != 1 or posix.suffix.lower() != ".mp3":
         raise ValueError("Common Voice path must be a clip filename ending in .mp3")
-    clips = (root / "clips").resolve()
-    candidate = (clips / posix.name).resolve()
+    clips_source = root / "clips"
+    if clips_source.is_symlink():
+        raise ValueError("clips directory must not be a symlink")
+    clips = clips_source.resolve()
+    candidate_source = clips / posix.name
+    if candidate_source.is_symlink():
+        raise ValueError("audio clip must not be a symlink")
+    candidate = candidate_source.resolve()
     if candidate.parent != clips:
         raise ValueError("clip path escapes the clips directory")
     return candidate
@@ -45,6 +51,8 @@ def _clip_path(root: Path, relative: str) -> Path:
 
 def audit_split(root: Path, split: str) -> dict:
     metadata = root / f"{split}.tsv"
+    if metadata.is_symlink():
+        raise ValueError(f"split metadata must not be a symlink: {metadata.name}")
     if not metadata.is_file():
         raise ValueError(f"missing split metadata: {metadata.name}")
     with metadata.open("r", encoding="utf-8-sig", newline="") as handle:
@@ -126,9 +134,9 @@ def audit(archive: Path, root: Path, dataset_id: str, version: str,
         raise ValueError("this first audit implementation is restricted to locale hi")
     archive = archive.resolve()
     root = root.resolve()
-    if not archive.is_file():
-        raise ValueError("downloaded archive file does not exist")
-    if not (root / "clips").is_dir():
+    if archive.is_symlink() or not archive.is_file():
+        raise ValueError("downloaded archive must be a regular file, not a symlink")
+    if (root / "clips").is_symlink() or not (root / "clips").is_dir():
         raise ValueError("extracted locale root must contain clips/")
     archive_hash = sha256_file(archive)
     if expected_sha256 is not None:
