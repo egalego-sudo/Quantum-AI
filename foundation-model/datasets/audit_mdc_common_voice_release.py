@@ -132,6 +132,11 @@ def audit(archive: Path, root: Path, dataset_id: str, version: str,
         raise ValueError("exact dataset version is required")
     if locale != "hi":
         raise ValueError("this first audit implementation is restricted to locale hi")
+    # Check the original path before resolve(): resolving first follows a
+    # symlink and would hide that the caller supplied a link rather than the
+    # original downloaded archive.
+    if archive.is_symlink():
+        raise ValueError("archive must not be a symlink")
     archive = archive.resolve()
     root = root.resolve()
     if not archive.is_file():
