@@ -1,0 +1,234 @@
+#!/usr/bin/env python3
+"""Audit an extracted official Common Voice Scripted Speech release (audit only).
+
+The caller must obtain the archive through Mozilla Data Collective, extract it
+safely, and supply the exact dataset ID/version. This tool hashes the archive
+and matched clips, checks train/dev/test TSV integrity and speaker separation,
+and never approves data or prints transcript/audio contents.
+"""
+from __future__ import annotations
+
+import argparse
+import csv
+import hashlib
+import json
+import re
+import sys
+from pathlib import Path, PurePosixPath
+
+SHA256_RE = re.compile(r"^[0-9a-f]{64}$")
+SPLITS = ("train", "dev", "test")
+
+
+def sha256_file(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as handle:
+        for chunk in iter(lambda: handle.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def _clip_path(root: Path, relative: str) -> Path:
+    if not relative or not relative.strip():
+        raise ValueError("metadata contains an empty clip path")
+    posix = PurePosixPath(relative)
+    if posix.is_absolute() or any(part in {"", ".", ".."} for part in posix.parts):
+        raise ValueError("metadata contains an unsafe clip path")
+    if len(posix.parts) != 1 or posix.suffix.lower() != ".mp3":
+        raise ValueError("Common Voice path must be a clip filename ending in .mp3")
+    clips = (root / "clips").resolve()
+    candidate = (clips / posix.name).resolve()
+    if candidate.parent != clips:
+        raise ValueError("clip path escapes the clips directory")
+    return candidate
+
+
+def audit_split(root: Path, split: str) -> dict:
+    metadata = root / f"{split}.tsv"
+    if not metadata.is_file():
+        raise ValueError(f"missing split metadata: {metadata.name}")
+    with metadata.open("r", encoding="utf-8-sig", newline="") as handle:
+        reader = csv.DictReader(handle, delimiter="\t")
+        fields = set(reader.fieldnames or [])
+        required = {"path", "sentence", "client_id"}
+        if not required.issubset(fields):
+            raise ValueError(f"{metadata.name}: required columns missing: {sorted(required - fields)}")
+        rows = list(reader)
+
+    seen: set[str] = set()
+    speakers: set[str] = set()
+    matched = []
+    missing = []
+    empty_audio = []
+    duplicates = []
+    blank_transcripts = 0
+    blank_speaker_rows = 0
+    for line, row in enumerate(rows, 2):
+        name = (row.get("path") or "").strip()
+        if name in seen:
+            duplicates.append(line)
+            continue
+        seen.add(name)
+        if not (row.get("sentence") or "").strip():
+            blank_transcripts += 1
+        client_id = (row.get("client_id") or "").strip()
+        if client_id:
+            speakers.add(client_id)
+        else:
+            blank_speaker_rows += 1
+        clip = _clip_path(root, name)
+        if not clip.is_file():
+            missing.append(name)
+            continue
+        if clip.stat().st_size == 0:
+            empty_audio.append(name)
+            continue
+        matched.append({
+            "path": f"clips/{name}",
+            "size_bytes": clip.stat().st_size,
+            "sha256": sha256_file(clip),
+        })
+
+    aggregate = hashlib.sha256()
+    for item in sorted(matched, key=lambda entry: entry["path"]):
+        aggregate.update(item["path"].encode("utf-8"))
+        aggregate.update(b"\0")
+        aggregate.update(item["sha256"].encode("ascii"))
+        aggregate.update(b"\n")
+    return {
+        "split": split,
+        "metadata_rows": len(rows),
+        "unique_clip_paths": len(seen),
+        "matched_nonempty_audio": len(matched),
+        "missing_audio_count": len(missing),
+        "missing_audio_examples": missing[:20],
+        "empty_audio_count": len(empty_audio),
+        "empty_audio_examples": empty_audio[:20],
+        "duplicate_path_count": len(duplicates),
+        "duplicate_line_examples": duplicates[:20],
+        "blank_transcript_rows": blank_transcripts,
+        "speaker_id_rows_missing": blank_speaker_rows,
+        "distinct_speaker_ids": len(speakers),
+        "matched_audio_total_bytes": sum(item["size_bytes"] for item in matched),
+        "matched_audio_manifest_sha256": aggregate.hexdigest(),
+        "file_hashes": matched,
+        "_speaker_ids": speakers,
+    }
+
+
+def audit(archive: Path, root: Path, dataset_id: str, version: str,
+          locale: str = "hi", expected_sha256: str | None = None) -> dict:
+    if not dataset_id.strip():
+        raise ValueError("exact Mozilla Data Collective dataset ID is required")
+    if not version.strip():
+        raise ValueError("exact dataset version is required")
+    if locale != "hi":
+        raise ValueError("this first audit implementation is restricted to locale hi")
+    archive = archive.resolve()
+    root = root.resolve()
+    if not archive.is_file():
+        raise ValueError("downloaded archive file does not exist")
+    if not (root / "clips").is_dir():
+        raise ValueError("extracted locale root must contain clips/")
+    archive_hash = sha256_file(archive)
+    if expected_sha256 is not None:
+        if not SHA256_RE.fullmatch(expected_sha256):
+            raise ValueError("expected archive SHA-256 must be 64 lowercase hex characters")
+        if archive_hash != expected_sha256:
+            raise ValueError("downloaded archive SHA-256 does not match the supplied official checksum")
+
+    reports = [audit_split(root, split) for split in SPLITS]
+    speaker_sets = {report["split"]: report.pop("_speaker_ids") for report in reports}
+    missing_speaker_ids = any(report["speaker_id_rows_missing"] for report in reports)
+    overlap_pairs = []
+    for index, left in enumerate(SPLITS):
+        for right in SPLITS[index + 1:]:
+            overlap_pairs.extend((left, right, speaker) for speaker in sorted(
+                speaker_sets[left] & speaker_sets[right]
+            ))
+    if missing_speaker_ids:
+        speaker_check = "not_assessable_some_client_ids_missing"
+    elif overlap_pairs:
+        speaker_check = "overlap_found"
+    else:
+        speaker_check = "no_overlap_in_supplied_client_ids"
+
+    structural_errors = []
+    for report in reports:
+        split = report["split"]
+        if report["matched_nonempty_audio"] == 0:
+            structural_errors.append(f"{split}: no matched non-empty audio")
+        for key, label in (
+            ("missing_audio_count", "metadata references missing audio"),
+            ("empty_audio_count", "zero-byte audio"),
+            ("duplicate_path_count", "duplicate clip paths"),
+            ("blank_transcript_rows", "blank transcripts"),
+        ):
+            if report[key]:
+                structural_errors.append(f"{split}: {label}")
+    if overlap_pairs:
+        structural_errors.append("speaker IDs overlap across train/dev/test")
+
+    return {
+        "status": "AUDIT_ONLY_NOT_APPROVED",
+        "candidate_only": True,
+        "training_permitted": False,
+        "evaluation_permitted": False,
+        "source": "Mozilla Data Collective",
+        "dataset_id": dataset_id,
+        "dataset_version": version,
+        "locale": locale,
+        "task": "ASR only; not general language-model pretraining",
+        "archive": {
+            "filename": archive.name,
+            "size_bytes": archive.stat().st_size,
+            "computed_sha256": archive_hash,
+            "official_checksum_supplied": expected_sha256 is not None,
+            "official_checksum_verified": expected_sha256 is not None and archive_hash == expected_sha256,
+        },
+        "speaker_leakage_check": speaker_check,
+        "speaker_overlap_count": len(overlap_pairs),
+        "speaker_overlap_examples": [
+            {"left_split": left, "right_split": right, "client_id": speaker}
+            for left, right, speaker in overlap_pairs[:20]
+        ],
+        "structural_errors": structural_errors,
+        "splits": reports,
+        "legal_privacy_consent_and_human_quality_review": "REQUIRED_NOT_PERFORMED",
+        "note": "Hashes identify downloaded bytes; they do not establish rights, consent, privacy compliance, or transcript correctness. Never attempt to identify speakers.",
+    }
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--archive", type=Path, required=True, help="Original MDC .tar.gz file")
+    parser.add_argument("--root", type=Path, required=True, help="Safely extracted locale directory containing clips/ and train/dev/test.tsv")
+    parser.add_argument("--dataset-id", required=True, help="Exact dataset ID shown by Mozilla Data Collective")
+    parser.add_argument("--version", required=True, help="Exact MDC/Common Voice release version")
+    parser.add_argument("--locale", default="hi")
+    parser.add_argument("--expected-sha256", help="Official catalog checksum, if published")
+    parser.add_argument("--output", type=Path, required=True)
+    args = parser.parse_args()
+    try:
+        report = audit(args.archive, args.root, args.dataset_id, args.version,
+                       args.locale, args.expected_sha256)
+        args.output.parent.mkdir(parents=True, exist_ok=True)
+        args.output.write_text(json.dumps(report, ensure_ascii=False, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    except (OSError, UnicodeError, ValueError, csv.Error) as exc:
+        print(f"ERROR: {exc}", file=sys.stderr)
+        return 2
+    print(json.dumps({
+        "status": report["status"],
+        "candidate_only": True,
+        "training_permitted": False,
+        "evaluation_permitted": False,
+        "archive_sha256": report["archive"]["computed_sha256"],
+        "speaker_leakage_check": report["speaker_leakage_check"],
+        "structural_errors": report["structural_errors"],
+        "report": str(args.output),
+    }, sort_keys=True))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
