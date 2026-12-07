@@ -49,7 +49,7 @@ private hidden chain-of-thought or claim guaranteed correctness.
         ),
         Check(
             "software",
-            Regex("""\b(code|coding|programming|software|android|python|javascript|typescript|java|kotlin|rust|golang|sql|verilog|systemverilog|bash|html|css|php|swift)\b|\b(c\+\+|c#)\b|\b(c|go)\s+(language|programming|code)\b|कोड|प्रोग्रामिंग|ऐप|सॉफ्टवेयर""", RegexOption.IGNORE_CASE),
+            Regex("""\b(code|coding|programming|software|android|python|javascript|typescript|java|kotlin|rust|golang|sql|verilog|systemverilog|bash|html|css|php|swift)\b|\bc\+\+|\bc#|\b(c|go)\s+(language|programming|code)\b|कोड|प्रोग्रामिंग|ऐप|सॉफ्टवेयर""", RegexOption.IGNORE_CASE),
             90,
             "SOFTWARE CHECK: inspect existing interfaces; make a minimal maintainable change; handle invalid input, errors, resource limits and security; add focused tests; report exactly which checks ran."
         ),
