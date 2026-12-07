@@ -172,3 +172,34 @@ The current public card carries a CC BY 4.0 repository label, but its own descri
 - Secondary narrow candidate: COMI-LINGUA CC BY 4.0, only for code-mixed Hindi/English after provenance review.
 - Sangraha remains unapproved pending source-level review despite the repository CC BY 4.0 label.
 - No source bytes or rows have been received in this pass. No artifact hashes exist. Production manifest remains empty and real training remains blocked.
+
+
+## 2026-12-08 deeper inspection — NVIDIA Indic corpus terms and hard blockers
+
+The official Hugging Face dataset cards were opened and their detailed terms inspected:
+- Indic-CC-v1: https://huggingface.co/datasets/nvidia/Nemotron-Pretraining-Indic-CC-v1
+- Indic-Specialized-v1: https://huggingface.co/datasets/nvidia/Nemotron-Pretraining-Indic-Specialized-v1
+
+### Indic-CC-v1: not a simple CC-BY corpus
+
+The repository uses a gated NVIDIA Data Agreement for Model Training (dated 2025-12-19), not a blanket CC-BY license. Its records derive from NVIDIA Nemotron-CC-v2, Nemotron-CC-v2.1 and HuggingFaceFW/finepdfs-edu. The card says the applicable terms depend on each source-derived component and preserves source fields; it also says source revisions are not pinned. The finepdfs-edu component has additional ODC Attribution terms. Therefore this candidate requires acceptance/review of the actual agreement, exact record-level source filtering, immutable source revisions and attribution/ODC compliance. No agreement has been accepted on the user's behalf. No download or training authorized.
+
+### Indic-Specialized-v1: possible bounded source-filtered subset, not approved
+
+The detailed card states that this collection is commercially usable subject to source-specific terms. For Specialized-v1, most components are CC BY 4.0, but Nemotron-Pretraining-Wiki-Rewrite and Nemotron-Pretraining-Scientific-Coding are CC BY-SA 4.0 plus GFDL. The separate Specialized-v1.1 source is CC BY 4.0. Every record carries source_repo, source_config, subset_key, tier, source_file and license. However, the card explicitly says source revisions are not pinned; source-derived obligations vary by component; the full collection is 351 GB; and the dataset contains synthetic content produced by several model families. If used to train a distributed model, Qwen, DeepSeek and Phi model-license obligations may apply. Automated translation scores are not human validation, and source privacy/license risks can propagate.
+
+**Decision:** do not use the full collection. A future investigation may isolate a small Hindi native-script configuration and only records whose exact source-derived component is confirmed CC BY 4.0, excluding CC BY-SA/GFDL and all ambiguous rows. Before approval, pin the immutable dataset commit and source revisions, read the complete applicable license/model terms, inspect exact Parquet rows and provenance, check privacy/PII and quality with bilingual human sampling, preserve attribution, and calculate exact artifact hashes. No source bytes or rows have yet been downloaded or inspected; no hash exists.
+
+### COMI-LINGUA: scope and safety caveat
+
+The official card confirms CC BY 4.0, Hindi/English code-mixing, six task configurations (LID, MLI, POS, NER, TN, MT), and manual annotation by three annotators. It calls itself a research preview with limited safety measures. It is a narrow Hinglish/code-mixing resource, not a general pretraining corpus. Its revision, raw data files, attribution chain, personal-data profile and redistribution obligations still require review. No download or row-level audit performed.
+
+### Current G09 status (unchanged)
+
+- Production training manifest: empty.
+- Approved train/evaluation corpora: zero.
+- Actual source artifacts downloaded/inspected: zero.
+- Exact artifact SHA-256 hashes: zero.
+- Real pretraining/fine-tuning runs: zero.
+- Best next bounded technical investigation: a small, source-filtered Hindi native-script shard from Indic-Specialized-v1, only after pinning an immutable revision and reviewing model/source terms; alternatively seek written clearance for Indic-CC-v1 agreement components. COMI-LINGUA is only a separate narrow Hinglish task candidate.
+- This metadata research does not constitute legal advice or authorized dataset approval. Do not start real training until the authorized maintainer approves exact artifacts and manifest evidence.
