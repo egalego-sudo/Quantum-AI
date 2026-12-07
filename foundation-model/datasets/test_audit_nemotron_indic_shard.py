@@ -9,8 +9,11 @@ except ImportError:
 
 def row(**overrides):
     value = {
-        "language_code": "hi-Deva-IN",
+        "uuid": "row-0001",
         "text": "नमूना वाक्य",
+        "language_code": "hi-Deva-IN",
+        "source_text": "Sample source sentence",
+        "metadata": '{"models_used":["Qwen3-30B-A3B"]}',
         "_source_repo": "nvidia/Nemotron-Pretraining-Specialized-v1.1",
         "_source_config": "train",
         "_subset_key": "example",
@@ -30,13 +33,14 @@ class NemotronIndicAuditTests(unittest.TestCase):
         self.assertFalse(REVISION_RE.fullmatch("A" * 40))
         self.assertFalse(REVISION_RE.fullmatch("a" * 39))
 
-    def test_report_counts_provenance_without_approving_training(self):
+    def test_report_counts_provenance_and_models_without_approving_training(self):
         report = summarize_rows([row(), row()], "hi-Deva-IN")
         self.assertEqual(report["rows"], 2)
         self.assertEqual(report["license_counts"], {"cc-by-4.0": 2})
         self.assertEqual(report["source_repo_counts"], {
             "nvidia/Nemotron-Pretraining-Specialized-v1.1": 2
         })
+        self.assertEqual(report["models_used_counts"], {"Qwen3-30B-A3B": 2})
         self.assertTrue(report["candidate_only"])
         self.assertFalse(report["training_permitted"])
 
@@ -51,13 +55,14 @@ class NemotronIndicAuditTests(unittest.TestCase):
         self.assertEqual(report["missing_required_fields"]["license"], 1)
         self.assertEqual(report["missing_required_fields"]["_source_repo"], 1)
 
-    def test_wrong_language_and_empty_text_are_counted(self):
+    def test_wrong_language_and_empty_target_and_source_text_are_counted(self):
         report = summarize_rows([
             row(language_code="hi-Latn-IN"),
-            row(text="  "),
+            row(text="  ", source_text=" "),
         ], "hi-Deva-IN")
         self.assertEqual(report["invalid_config_rows"], 1)
-        self.assertEqual(report["empty_text_rows"], 1)
+        self.assertEqual(report["empty_target_text_rows"], 1)
+        self.assertEqual(report["empty_source_text_rows"], 1)
 
 
 if __name__ == "__main__":
