@@ -2,10 +2,10 @@
 {"id":"hi-logic-01","category":"logic","prompt":"निर्देशानुसार उत्तर दें: सभी गौरैयाँ पक्षी हैं। क्या हर गौरैया पक्षी है?","reference":"हाँ"}
 {"id":"en-logic-02","category":"logic","prompt":"Answer as requested: All squares are rectangles. No rectangle is a circle. Can any square be a circle?","reference":"No"}
 {"id":"hi-logic-02","category":"logic","prompt":"निर्देशानुसार उत्तर दें: सभी वर्ग आयत हैं। कोई भी आयत वृत्त नहीं है। क्या कोई वर्ग वृत्त हो सकता है?","reference":"नहीं"}
-{"id":"en-logic-03","category":"logic","prompt":"Answer as requested: A is taller than B, and B is taller than C. Who is tallest?","reference":"A"}
-{"id":"hi-logic-03","category":"logic","prompt":"निर्देशानुसार उत्तर दें: A की लंबाई B से अधिक है और B की लंबाई C से अधिक है। सबसे लंबा कौन है?","reference":"A"}
-{"id":"en-logic-04","category":"logic","prompt":"Answer as requested: An event is impossible. What is its probability? Give a number between 0 and 1.","reference":"0"}
-{"id":"hi-logic-04","category":"logic","prompt":"निर्देशानुसार उत्तर दें: कोई घटना असंभव है। उसकी प्रायिकता क्या होगी? 0 और 1 के बीच संख्या लिखें।","reference":"0"}
+{"id":"en-logic-03","category":"logic","prompt":"Answer as requested: A is longer than B, and B is longer than C. Who is longest?","reference":"A"}
+{"id":"hi-logic-03","category":"logic","prompt":"निर्देशानुसार उत्तर दें: A की लंबाई B से अधिक है और B की लंबाई C से अधिक है। किसकी लंबाई सबसे अधिक है?","reference":"A"}
+{"id":"en-logic-04","category":"logic","prompt":"Answer as requested: An event is impossible. What is its probability? Give a number from 0 through 1, inclusive.","reference":"0"}
+{"id":"hi-logic-04","category":"logic","prompt":"निर्देशानुसार उत्तर दें: कोई घटना असंभव है। उसकी प्रायिकता क्या होगी? 0 से 1 तक (दोनों सहित) संख्या लिखें।","reference":"0"}
 {"id":"en-logic-05","category":"logic","prompt":"Answer as requested: Each term is twice the previous term. What number comes next: 2, 4, 8, 16, ...?","reference":"32"}
 {"id":"hi-logic-05","category":"logic","prompt":"निर्देशानुसार उत्तर दें: हर अगली संख्या पिछली संख्या की दोगुनी है। अगली संख्या क्या होगी: 2, 4, 8, 16, ...?","reference":"32"}
 {"id":"en-mathematics-01","category":"mathematics","prompt":"Answer as requested: What is 18 + 24?","reference":"42"}
@@ -63,7 +63,7 @@
 {"id":"en-computer_science-02","category":"computer_science","prompt":"Answer as requested: What is the worst-case time complexity of binary search on a sorted array of n items? Answer in Big-O notation.","reference":"O(log n)"}
 {"id":"hi-computer_science-02","category":"computer_science","prompt":"निर्देशानुसार उत्तर दें: n तत्वों की sorted array पर binary search की worst-case समय जटिलता क्या है? Big-O notation में उत्तर दें।","reference":"O(log n)"}
 {"id":"en-computer_science-03","category":"computer_science","prompt":"Answer as requested: In SQL, which clause filters rows before GROUP BY? Answer with the clause name only.","reference":"WHERE"}
-{"id":"hi-computer_science-03","category":"computer_science","prompt":"निर्देशानुसार उत्तर दें: SQL में GROUP BY से पहले पंक्तियों को छाँटने के लिए कौन-सा clause उपयोग होता है? केवल clause का नाम लिखें।","reference":"WHERE"}
+{"id":"hi-computer_science-03","category":"computer_science","prompt":"निर्देशानुसार उत्तर दें: SQL में GROUP BY से पहले पंक्तियों को फ़िल्टर करने के लिए कौन-सा clause उपयोग होता है? केवल clause का नाम लिखें।","reference":"WHERE"}
 {"id":"en-programming-01","category":"programming","prompt":"Answer as requested: In Python, which built-in function returns the number of elements in a list named items? Give the function call.","reference":"len(items)"}
 {"id":"hi-programming-01","category":"programming","prompt":"निर्देशानुसार उत्तर दें: Python में items नाम की सूची के तत्वों की संख्या बताने वाला built-in function कौन-सा है? Function call लिखें।","reference":"len(items)"}
 {"id":"en-programming-02","category":"programming","prompt":"Answer as requested: In Python, what expression accesses the first element of a non-empty list named items?","reference":"items[0]"}
