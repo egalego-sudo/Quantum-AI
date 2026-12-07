@@ -8,8 +8,8 @@ from collections import Counter, defaultdict
 from pathlib import Path
 
 FIELDS = {"id", "category", "prompt", "reference"}
-ID_RE = re.compile(r"^(hi|en)-([a-z][a-z0-9_]*)-(\d{2})$")
-DEVANAGARI_RE = re.compile(r"[\u0900-\u097F]")
+ID_RE = re.compile(r"^(hi|en)-([a-z][a-z0-9_]*)-(\\d{2})$")
+DEVANAGARI_RE = re.compile(r"[\\u0900-\\u097F]")
 LATIN_RE = re.compile(r"[A-Za-z]")
 EXPECTED_CATEGORY_PAIR_COUNTS = {
     "logic": 5,
@@ -25,9 +25,18 @@ EXPECTED_CATEGORY_PAIR_COUNTS = {
 }
 
 
-def validate_benchmark(\n    path: Path,\n    expected_pairs: int = 37,\n    expected_category_pair_counts: dict[str, int] | None = None,\n) -> dict[str, object]:
+def validate_benchmark(
+    path: Path,
+    expected_pairs: int = 37,
+    expected_category_pair_counts: dict[str, int] | None = None,
+) -> dict[str, object]:
     if expected_pairs < 1:
         raise ValueError("expected_pairs must be positive")
+    if expected_category_pair_counts is not None:
+        if any(not isinstance(count, int) or count < 1 for count in expected_category_pair_counts.values()):
+            raise ValueError("expected category pair counts must be positive integers")
+        if sum(expected_category_pair_counts.values()) != expected_pairs:
+            raise ValueError("expected category pair counts must sum to expected_pairs")
     try:
         lines = path.read_text(encoding="utf-8").splitlines()
     except (OSError, UnicodeError) as exc:
@@ -64,7 +73,7 @@ def validate_benchmark(\n    path: Path,\n    expected_pairs: int = 37,\n    exp
             raise ValueError(f"duplicate prompt: {item['id']}")
         if len(prompt) > 1000 or len(item["reference"]) > 200:
             raise ValueError(f"line {line_number}: prompt or reference exceeds limits")
-        if "\n" in prompt or "\n" in item["reference"]:
+        if "\\n" in prompt or "\\n" in item["reference"]:
             raise ValueError(f"line {line_number}: embedded newlines are not allowed")
         if language == "hi" and not DEVANAGARI_RE.search(prompt):
             raise ValueError(f"line {line_number}: Hindi prompt has no Devanagari characters")
@@ -85,7 +94,13 @@ def validate_benchmark(\n    path: Path,\n    expected_pairs: int = 37,\n    exp
         en = records[("en", category, number)]
         if hi["category"] != en["category"]:
             raise ValueError(f"category mismatch in pair: {category}-{number}")
-        translated_answers = {"हाँ": "Yes", "नहीं": "No", "थाइमिन": "Thymine", "ऑक्सीजन": "Oxygen", "दूरी": "Distance"}
+        translated_answers = {
+            "हाँ": "Yes",
+            "नहीं": "No",
+            "थाइमिन": "Thymine",
+            "ऑक्सीजन": "Oxygen",
+            "दूरी": "Distance",
+        }
         expected_english = translated_answers.get(hi["reference"], hi["reference"])
         if expected_english != en["reference"]:
             raise ValueError(f"reference answer mismatch in pair: {category}-{number}")
@@ -96,6 +111,17 @@ def validate_benchmark(\n    path: Path,\n    expected_pairs: int = 37,\n    exp
         if counts["hi"] != counts["en"]:
             raise ValueError(f"unbalanced category {category}: {dict(counts)}")
 
+    actual_category_pair_counts = {
+        category: counts["hi"] for category, counts in sorted(category_counts.items())
+    }
+    if expected_category_pair_counts is not None:
+        expected_counts = dict(sorted(expected_category_pair_counts.items()))
+        if actual_category_pair_counts != expected_counts:
+            raise ValueError(
+                "category pair distribution mismatch: "
+                f"expected {expected_counts}, got {actual_category_pair_counts}"
+            )
+
     return {
         "tasks": len(records),
         "pairs": len(pair_keys),
@@ -103,9 +129,7 @@ def validate_benchmark(\n    path: Path,\n    expected_pairs: int = 37,\n    exp
             "hi": sum(c["hi"] for c in category_counts.values()),
             "en": sum(c["en"] for c in category_counts.values()),
         },
-        "category_pair_counts": {
-            category: counts["hi"] for category, counts in sorted(category_counts.items())
-        },
+        "category_pair_counts": actual_category_pair_counts,
         "status": "STRUCTURE_VALID — BILINGUAL_HUMAN_REVIEW_REQUIRED",
     }
 
@@ -119,7 +143,10 @@ def main() -> int:
     parser.add_argument("--expected-pairs", type=int, default=37)
     args = parser.parse_args()
     try:
-        expected_categories = EXPECTED_CATEGORY_PAIR_COUNTS if args.expected_pairs == 37 else None\n        report = validate_benchmark(\n            Path(args.input), args.expected_pairs, expected_categories\n        )
+        expected_categories = EXPECTED_CATEGORY_PAIR_COUNTS if args.expected_pairs == 37 else None
+        report = validate_benchmark(
+            Path(args.input), args.expected_pairs, expected_categories
+        )
     except ValueError as exc:
         parser.error(str(exc))
     print(json.dumps(report, ensure_ascii=False, indent=2))
