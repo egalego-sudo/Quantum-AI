@@ -339,3 +339,19 @@ Added a seventh test confirming that the pinned mirror's `test/metadata.csv` is 
 - CC0 is meaningful license evidence, but it does not replace source/version pinning, exact-file integrity checks, privacy/consent review, speaker-split validation, and human transcript-quality review.
 
 **Decision:** production dataset manifest remains empty; no real training or evaluation is authorized or started. PR #87 remains draft and unmerged.
+
+### Official Common Voice 27.0 Hindi source decision (2026-12-08)
+
+The official Mozilla Data Collective catalogue lists **Common Voice Scripted Speech 27.0 - Hindi** as locale `hi`, task ASR, MP3, license CC0-1.0, listed size **546.57 MB**. Mozilla's release announcement confirms Scripted Speech v27.0 was released on 2026-09-18. The current Mozilla terms (effective 2025-10-31) say the datasets are available exclusively through Mozilla Data Collective and request that users do not mirror or redistribute them elsewhere. Mozilla documentation also prohibits attempts to identify speakers.
+
+This resolves the source choice: the official MDC v27.0 Hindi release is the preferred candidate for a future local audit; the third-party `dhruvkys/hi-asr-1k` mirror is not the preferred acquisition path. This does **not** yet authorize model training. The exact MDC dataset ID/version artifact, downloadable archive SHA-256, metadata schema, split speaker information, and human transcript-quality checks still need to be captured from the authenticated official download. No archive has been downloaded in this environment.
+
+References:
+- Mozilla Data Collective catalogue: https://commonvoice.mozilla.org/dav/datasets
+- Mozilla Scripted Speech v27.0 release announcement: https://discourse.mozilla.org/t/common-voice-scripted-speech-v27-0-and-spontaneous-speech-v5-0-released/149490
+- Mozilla current dataset access and data-format docs: https://common-voice.github.io/common-voice-docs/en/datasets/
+- Mozilla legal terms effective 2025-10-31: https://commonvoice.mozilla.org/terms/en.html
+
+### CI repair follow-up
+
+The three failures from run #208 were corrected in the ASR audit test file. A second inspection caught and corrected a fixture-escaping issue in the blank-`client_id` test; the latest verified test source now contains actual tab/newline separators. Latest test commit: `9442bf475764cb95ee0ce9c462f5b1579313f225`. The latest PR head remains unverified until the Foundation Model Lab CI runs against it and passes.
