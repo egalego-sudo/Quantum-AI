@@ -37,7 +37,7 @@ class TatoebaCc0PreparationTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "expected 4"):
                 read_sentences(source)
 
-    def test_linked_hindi_english_pair_stays_in_one_group_and_split(self):
+    def test_link_relationship_is_split_only_and_never_approved_as_parallel_pair(self):
         with tempfile.TemporaryDirectory() as tmp:
             sentences = Path(tmp) / "sentences.tsv"
             links = Path(tmp) / "links.tsv"
@@ -49,11 +49,11 @@ class TatoebaCc0PreparationTests(unittest.TestCase):
             links.write_text("10\t11\n11\t10\n", encoding="utf-8")
             counts = prepare(sentences, links, output)
             records = [json.loads(line) for line in output.read_text(encoding="utf-8").splitlines()]
-            self.assertEqual(counts["linked_groups"], 1)
-            self.assertEqual(len({r["translation_group_sha256"] for r in records}), 1)
+            self.assertEqual(counts["link_components_for_split_only"], 1)
+            self.assertEqual(len({r["link_component_sha256"] for r in records}), 1)
             self.assertEqual(len({r["split"] for r in records}), 1)
             self.assertTrue(all(r["usage"] == "not_permitted" for r in records))
-            self.assertTrue(all(r["review_status"] == "pending" for r in records))
+            self.assertTrue(all(r["review_status"] == "pending" for r in records))\n            self.assertTrue(all(r["parallel_pair_eligible"] is False for r in records))\n            self.assertTrue(all(r["license_pair_review_required"] is True for r in records))
 
     def test_non_cc0_link_target_is_not_included(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -64,7 +64,7 @@ class TatoebaCc0PreparationTests(unittest.TestCase):
             links.write_text("10\t99\n", encoding="utf-8")
             counts = prepare(sentences, links, output)
             self.assertEqual(counts["sentences"], 1)
-            self.assertEqual(counts["linked_groups"], 0)
+            self.assertEqual(counts["link_components_for_split_only"], 0)
             record = json.loads(output.read_text(encoding="utf-8"))
             self.assertEqual(record["source_sentence_ids"], ["10"])
 
