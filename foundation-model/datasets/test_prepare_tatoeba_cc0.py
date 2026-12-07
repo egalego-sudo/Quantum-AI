@@ -1,8 +1,12 @@
 import json
+import sys
 import tempfile
 import unittest
 from pathlib import Path
 
+# unittest discovery imports this file as datasets.test_... from the
+# foundation-model directory, so expose the sibling importer explicitly.
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 from prepare_tatoeba_cc0 import prepare, read_sentences, read_components, split_for_group
 
 
