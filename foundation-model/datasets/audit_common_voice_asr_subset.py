@@ -15,7 +15,6 @@ import hashlib
 import json
 import re
 import sys
-from collections import Counter
 from pathlib import Path, PurePosixPath
 
 REVISION_RE = re.compile(r"^[0-9a-f]{40}$")
