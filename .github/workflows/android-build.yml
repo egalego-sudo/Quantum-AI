@@ -146,7 +146,9 @@ jobs:
           test -s app/src/main/assets/update_signer.pem
           echo "Embedded public update-verification certificate exported."
 
-      # Android unit tests are run and required by the dedicated QUANTUM AI Capability CI workflow.
+      - name: Run Android JVM unit tests
+        run: gradle --no-daemon testDebugUnitTest
+
       - name: Build debug APK
         run: gradle --no-daemon assembleDebug
 
