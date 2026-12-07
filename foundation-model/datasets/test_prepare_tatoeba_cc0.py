@@ -53,7 +53,9 @@ class TatoebaCc0PreparationTests(unittest.TestCase):
             self.assertEqual(len({r["link_component_sha256"] for r in records}), 1)
             self.assertEqual(len({r["split"] for r in records}), 1)
             self.assertTrue(all(r["usage"] == "not_permitted" for r in records))
-            self.assertTrue(all(r["review_status"] == "pending" for r in records))\n            self.assertTrue(all(r["parallel_pair_eligible"] is False for r in records))\n            self.assertTrue(all(r["license_pair_review_required"] is True for r in records))
+            self.assertTrue(all(r["review_status"] == "pending" for r in records))
+            self.assertTrue(all(r["parallel_pair_eligible"] is False for r in records))
+            self.assertTrue(all(r["license_pair_review_required"] is True for r in records))
 
     def test_non_cc0_link_target_is_not_included(self):
         with tempfile.TemporaryDirectory() as tmp:
