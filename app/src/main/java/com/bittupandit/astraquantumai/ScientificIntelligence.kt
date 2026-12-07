@@ -43,7 +43,7 @@ private hidden chain-of-thought or claim guaranteed correctness.
     private val CHECKS = listOf(
         Check(
             "root_cause",
-            Regex("""\b(root cause|debug|bug|error|failure)\b|मूल कारण|जड़ कारण|त्रुटि|विफल""", RegexOption.IGNORE_CASE),
+            Regex("""\b(root cause|debug\w*|bug|error|failure)\b|मूल कारण|जड़ कारण|त्रुटि|विफल""", RegexOption.IGNORE_CASE),
             100,
             "ROOT-CAUSE CHECK: define the symptom; separate symptoms from causes; rank plausible causes by evidence; test the leading cause; propose a reversible fix and regression check."
         ),
