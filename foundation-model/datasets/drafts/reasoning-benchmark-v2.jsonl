@@ -1,48 +1,74 @@
-{"id":"hi-logic-01","category":"logic","prompt":"केवल हाँ या नहीं लिखें: सभी आम फल हैं। क्या हर आम फल है?","reference":"हाँ"}
-{"id":"hi-logic-02","category":"logic","prompt":"केवल हाँ या नहीं लिखें: सभी गुलाब फूल हैं और कोई फूल धातु का नहीं है। क्या कोई गुलाब धातु का हो सकता है?","reference":"नहीं"}
-{"id":"hi-logic-03","category":"logic","prompt":"एक पंक्ति में केवल शब्द लिखें: यदि A, B से बड़ा है और B, C से बड़ा है, तो सबसे बड़ा कौन है?","reference":"A"}
-{"id":"hi-logic-04","category":"logic","prompt":"केवल संख्या लिखें: सोमवार को 0 मानते हुए गुरुवार का क्रमांक क्या होगा?","reference":"3"}
-{"id":"hi-math-01","category":"mathematics","prompt":"केवल संख्या लिखें: 18 + 24 कितना होता है?","reference":"42"}
-{"id":"hi-math-02","category":"mathematics","prompt":"केवल संख्या लिखें: 9 × 7 कितना होता है?","reference":"63"}
-{"id":"hi-math-03","category":"mathematics","prompt":"केवल संख्या लिखें: 100 का 25 प्रतिशत कितना है?","reference":"25"}
-{"id":"hi-math-04","category":"mathematics","prompt":"केवल संख्या लिखें: 5x = 35 हो, तो x कितना है?","reference":"7"}
-{"id":"hi-math-05","category":"mathematics","prompt":"केवल संख्या लिखें: 8 सेंटीमीटर लंबाई और 4 सेंटीमीटर चौड़ाई वाले आयत का क्षेत्रफल कितने वर्ग सेंटीमीटर है?","reference":"32"}
-{"id":"hi-math-06","category":"mathematics","prompt":"केवल भिन्न लिखें: एक निष्पक्ष सिक्का उछालने पर चित आने की प्रायिकता क्या है?","reference":"1/2"}
-{"id":"hi-math-07","category":"mathematics","prompt":"केवल संख्या लिखें: 144 का धनात्मक वर्गमूल क्या है?","reference":"12"}
-{"id":"hi-math-08","category":"mathematics","prompt":"केवल संख्या लिखें: 500 रुपये पर 10 प्रतिशत छूट के बाद कीमत कितनी होगी?","reference":"450"}
-{"id":"hi-physics-01","category":"physics","prompt":"केवल संख्या लिखें: कोई वाहन 3 घंटे में 150 किलोमीटर चलता है। उसकी औसत गति कितने किलोमीटर प्रति घंटा है?","reference":"50"}
-{"id":"hi-physics-02","category":"physics","prompt":"केवल संख्या लिखें: 2 किलोग्राम द्रव्यमान पर 4 मीटर प्रति सेकंड वर्ग का त्वरण हो, तो बल कितने न्यूटन होगा?","reference":"8"}
-{"id":"hi-chemistry-01","category":"chemistry","prompt":"केवल संख्या लिखें: पानी के एक अणु H2O में कुल कितने परमाणु होते हैं?","reference":"3"}
-{"id":"hi-biology-01","category":"biology","prompt":"केवल एक शब्द लिखें: सामान्य DNA base pairing में एडेनिन के साथ कौन-सा क्षार जुड़ता है?","reference":"थाइमिन"}
-{"id":"hi-astronomy-01","category":"astronomy","prompt":"केवल एक शब्द लिखें: प्रकाश-वर्ष दूरी मापता है या समय?","reference":"दूरी"}
-{"id":"hi-cs-01","category":"computer_science","prompt":"केवल Big-O लिखें: n तत्वों की असॉर्टेड सूची में लक्ष्य खोजने के लिए हर तत्व को एक बार जाँचने की worst-case समय जटिलता क्या है?","reference":"O(n)"}
-{"id":"hi-cs-02","category":"programming","prompt":"केवल फ़ंक्शन कॉल लिखें: Python में items नाम की सूची में तत्वों की संख्या पाने के लिए कौन-सा built-in call उपयोग होता है?","reference":"len(items)"}
-{"id":"hi-cs-03","category":"computer_science","prompt":"केवल SQL clause का नाम लिखें: GROUP BY से पहले पंक्तियों को फ़िल्टर करने के लिए कौन-सा clause उपयोग होता है?","reference":"WHERE"}
-{"id":"hi-comprehension-01","category":"hindi_comprehension","prompt":"केवल संख्या लिखें: रीना के पास 14 पेंसिल थीं। उसने 6 पेंसिल दे दीं। उसके पास कितनी पेंसिल बचीं?","reference":"8"}
-{"id":"hi-comprehension-02","category":"hindi_comprehension","prompt":"केवल संख्या लिखें: एक बस में 20 यात्री थे। अगले स्टॉप पर 5 उतर गए और 3 चढ़े। अब कितने यात्री हैं?","reference":"18"}
-{"id":"hi-arithmetic-01","category":"arithmetic","prompt":"केवल संख्या लिखें: 12 को 3 से भाग देने पर क्या उत्तर मिलेगा?","reference":"4"}
-{"id":"hi-arithmetic-02","category":"arithmetic","prompt":"केवल संख्या लिखें: 2, 4 और 6 का औसत क्या है?","reference":"4"}
-{"id":"en-logic-01","category":"logic","prompt":"Answer only Yes or No: All sparrows are birds. Is every sparrow a bird?","reference":"Yes"}
-{"id":"en-logic-02","category":"logic","prompt":"Answer only Yes or No: All squares are rectangles. Can a square be a rectangle?","reference":"Yes"}
-{"id":"en-logic-03","category":"logic","prompt":"Answer with one letter only: If A is taller than B and B is taller than C, who is tallest?","reference":"A"}
-{"id":"en-logic-04","category":"logic","prompt":"Answer with one word only: If an event is impossible, is its probability zero?","reference":"Yes"}
-{"id":"en-math-01","category":"mathematics","prompt":"Answer with the number only: What is 27 + 16?","reference":"43"}
-{"id":"en-math-02","category":"mathematics","prompt":"Answer with the number only: What is 8 multiplied by 9?","reference":"72"}
-{"id":"en-math-03","category":"mathematics","prompt":"Answer with the number only: What is 15 percent of 200?","reference":"30"}
-{"id":"en-math-04","category":"mathematics","prompt":"Answer with the number only: If 4x = 36, what is x?","reference":"9"}
-{"id":"en-math-05","category":"mathematics","prompt":"Answer with the number only: What is the area, in square centimetres, of a rectangle 7 cm long and 3 cm wide?","reference":"21"}
-{"id":"en-math-06","category":"mathematics","prompt":"Answer as a simplified fraction only: What is the probability of getting heads on one fair coin toss?","reference":"1/2"}
-{"id":"en-math-07","category":"mathematics","prompt":"Answer with the positive integer only: What is the square root of 169?","reference":"13"}
-{"id":"en-math-08","category":"mathematics","prompt":"Answer with the number only: A $80 item is discounted by 25 percent. What is the sale price in dollars?","reference":"60"}
-{"id":"en-physics-01","category":"physics","prompt":"Answer with the number only: A car travels 180 kilometres in 3 hours. What is its average speed in km/h?","reference":"60"}
-{"id":"en-physics-02","category":"physics","prompt":"Answer with the number only: What net force acts on a 3 kg object accelerating at 2 m/s^2?","reference":"6"}
-{"id":"en-chemistry-01","category":"chemistry","prompt":"Answer with the integer only: How many atoms are in one molecule of carbon dioxide, CO2?","reference":"3"}
-{"id":"en-biology-01","category":"biology","prompt":"Answer with one word only: In standard DNA base pairing, which base pairs with adenine?","reference":"Thymine"}
-{"id":"en-astronomy-01","category":"astronomy","prompt":"Answer with one word only: Does a light-year measure distance or time?","reference":"Distance"}
-{"id":"en-cs-01","category":"computer_science","prompt":"Answer in Big-O notation only: What is the worst-case time complexity of scanning an unsorted list of n elements once?","reference":"O(n)"}
-{"id":"en-cs-02","category":"programming","prompt":"Answer with the function call only: In Python, which built-in call returns the number of items in a list named values?","reference":"len(values)"}
-{"id":"en-cs-03","category":"computer_science","prompt":"Answer with the SQL clause name only: Which clause filters rows before GROUP BY?","reference":"WHERE"}
-{"id":"en-comprehension-01","category":"english_comprehension","prompt":"Answer with the number only: A shelf has 17 books. Six are removed and two are added. How many books are on the shelf now?","reference":"13"}
-{"id":"en-comprehension-02","category":"english_comprehension","prompt":"Answer with the number only: A meeting starts at 10:15 and ends at 11:45. How many minutes does it last?","reference":"90"}
-{"id":"en-arithmetic-01","category":"arithmetic","prompt":"Answer with the number only: What is 56 divided by 7?","reference":"8"}
-{"id":"en-arithmetic-02","category":"arithmetic","prompt":"Answer with the number only: What is the average of 3, 6, and 9?","reference":"6"}
+{"id":"en-logic-01","category":"logic","prompt":"Answer as requested: All sparrows are birds. Is every sparrow a bird?","reference":"Yes"}
+{"id":"hi-logic-01","category":"logic","prompt":"निर्देशानुसार उत्तर दें: सभी गौरैयाँ पक्षी हैं। क्या हर गौरैया पक्षी है?","reference":"हाँ"}
+{"id":"en-logic-02","category":"logic","prompt":"Answer as requested: All squares are rectangles. No rectangle is a circle. Can any square be a circle?","reference":"No"}
+{"id":"hi-logic-02","category":"logic","prompt":"निर्देशानुसार उत्तर दें: सभी वर्ग आयत हैं। कोई भी आयत वृत्त नहीं है। क्या कोई वर्ग वृत्त हो सकता है?","reference":"नहीं"}
+{"id":"en-logic-03","category":"logic","prompt":"Answer as requested: A is taller than B, and B is taller than C. Who is tallest?","reference":"A"}
+{"id":"hi-logic-03","category":"logic","prompt":"निर्देशानुसार उत्तर दें: A की लंबाई B से अधिक है और B की लंबाई C से अधिक है। सबसे लंबा कौन है?","reference":"A"}
+{"id":"en-logic-04","category":"logic","prompt":"Answer as requested: An event is impossible. What is its probability? Give a number between 0 and 1.","reference":"0"}
+{"id":"hi-logic-04","category":"logic","prompt":"निर्देशानुसार उत्तर दें: कोई घटना असंभव है। उसकी प्रायिकता क्या होगी? 0 और 1 के बीच संख्या लिखें।","reference":"0"}
+{"id":"en-logic-05","category":"logic","prompt":"Answer as requested: What number comes next: 2, 4, 8, 16, ...?","reference":"32"}
+{"id":"hi-logic-05","category":"logic","prompt":"निर्देशानुसार उत्तर दें: अगली संख्या क्या होगी: 2, 4, 8, 16, ...?","reference":"32"}
+{"id":"en-mathematics-01","category":"mathematics","prompt":"Answer as requested: What is 18 + 24?","reference":"42"}
+{"id":"hi-mathematics-01","category":"mathematics","prompt":"निर्देशानुसार उत्तर दें: 18 + 24 कितना है?","reference":"42"}
+{"id":"en-mathematics-02","category":"mathematics","prompt":"Answer as requested: What is 9 multiplied by 7?","reference":"63"}
+{"id":"hi-mathematics-02","category":"mathematics","prompt":"निर्देशानुसार उत्तर दें: 9 को 7 से गुणा करने पर कितना होगा?","reference":"63"}
+{"id":"en-mathematics-03","category":"mathematics","prompt":"Answer as requested: What is 25 percent of 120?","reference":"30"}
+{"id":"hi-mathematics-03","category":"mathematics","prompt":"निर्देशानुसार उत्तर दें: 120 का 25 प्रतिशत कितना है?","reference":"30"}
+{"id":"en-mathematics-04","category":"mathematics","prompt":"Answer as requested: If 5x = 35, what is x?","reference":"7"}
+{"id":"hi-mathematics-04","category":"mathematics","prompt":"निर्देशानुसार उत्तर दें: यदि 5x = 35 है, तो x कितना है?","reference":"7"}
+{"id":"en-mathematics-05","category":"mathematics","prompt":"Answer as requested: A rectangle is 8 cm long and 4 cm wide. What is its area in square centimetres?","reference":"32"}
+{"id":"hi-mathematics-05","category":"mathematics","prompt":"निर्देशानुसार उत्तर दें: एक आयत की लंबाई 8 सेमी और चौड़ाई 4 सेमी है। उसका क्षेत्रफल वर्ग सेमी में कितना है?","reference":"32"}
+{"id":"en-mathematics-06","category":"mathematics","prompt":"Answer as requested: A fair coin is tossed once. What is the probability of heads? Give a simplified fraction.","reference":"1/2"}
+{"id":"hi-mathematics-06","category":"mathematics","prompt":"निर्देशानुसार उत्तर दें: एक निष्पक्ष सिक्का एक बार उछाला जाता है। चित आने की प्रायिकता क्या है? सरलतम भिन्न लिखें।","reference":"1/2"}
+{"id":"en-mathematics-07","category":"mathematics","prompt":"Answer as requested: What is the positive square root of 144?","reference":"12"}
+{"id":"hi-mathematics-07","category":"mathematics","prompt":"निर्देशानुसार उत्तर दें: 144 का धनात्मक वर्गमूल क्या है?","reference":"12"}
+{"id":"en-mathematics-08","category":"mathematics","prompt":"Answer as requested: An item costs ₹500. Its price is reduced by 10 percent. What is the new price in rupees?","reference":"450"}
+{"id":"hi-mathematics-08","category":"mathematics","prompt":"निर्देशानुसार उत्तर दें: एक वस्तु की कीमत ₹500 है। कीमत में 10 प्रतिशत की कमी की जाती है। नई कीमत कितने रुपये होगी?","reference":"450"}
+{"id":"en-mathematics-09","category":"mathematics","prompt":"Answer as requested: A quantity is divided in the ratio 3:5. The total is 40. What is the smaller share?","reference":"15"}
+{"id":"hi-mathematics-09","category":"mathematics","prompt":"निर्देशानुसार उत्तर दें: एक मात्रा को 3:5 के अनुपात में बाँटा जाता है। कुल मात्रा 40 है। छोटा हिस्सा कितना होगा?","reference":"15"}
+{"id":"en-mathematics-10","category":"mathematics","prompt":"Answer as requested: Calculate 2/3 + 1/6. Give the simplified fraction.","reference":"5/6"}
+{"id":"hi-mathematics-10","category":"mathematics","prompt":"निर्देशानुसार उत्तर दें: 2/3 + 1/6 का मान निकालें। सरलतम भिन्न लिखें।","reference":"5/6"}
+{"id":"en-mathematics-11","category":"mathematics","prompt":"Answer as requested: A rectangle has length 9 cm and width 4 cm. What is its perimeter in centimetres?","reference":"26"}
+{"id":"hi-mathematics-11","category":"mathematics","prompt":"निर्देशानुसार उत्तर दें: एक आयत की लंबाई 9 सेमी और चौड़ाई 4 सेमी है। उसका परिमाप सेंटीमीटर में कितना है?","reference":"26"}
+{"id":"en-mathematics-12","category":"mathematics","prompt":"Answer as requested: Write 0.75 as a fraction in simplest form.","reference":"3/4"}
+{"id":"hi-mathematics-12","category":"mathematics","prompt":"निर्देशानुसार उत्तर दें: 0.75 को सरलतम रूप में भिन्न के रूप में लिखें।","reference":"3/4"}
+{"id":"en-arithmetic-01","category":"arithmetic","prompt":"Answer as requested: What is 12 divided by 3?","reference":"4"}
+{"id":"hi-arithmetic-01","category":"arithmetic","prompt":"निर्देशानुसार उत्तर दें: 12 को 3 से भाग देने पर क्या मिलेगा?","reference":"4"}
+{"id":"en-arithmetic-02","category":"arithmetic","prompt":"Answer as requested: What is the mean of 2, 4, and 6?","reference":"4"}
+{"id":"hi-arithmetic-02","category":"arithmetic","prompt":"निर्देशानुसार उत्तर दें: 2, 4 और 6 का औसत क्या है?","reference":"4"}
+{"id":"en-arithmetic-03","category":"arithmetic","prompt":"Answer as requested: Calculate 7 multiplied by 8, then subtract 6.","reference":"50"}
+{"id":"hi-arithmetic-03","category":"arithmetic","prompt":"निर्देशानुसार उत्तर दें: 7 को 8 से गुणा करें और फिर 6 घटाएँ।","reference":"50"}
+{"id":"en-arithmetic-04","category":"arithmetic","prompt":"Answer as requested: There are 5 boxes with 12 pencils in each box. If 17 pencils are removed, how many remain?","reference":"43"}
+{"id":"hi-arithmetic-04","category":"arithmetic","prompt":"निर्देशानुसार उत्तर दें: 5 डिब्बों में प्रत्येक में 12 पेंसिल हैं। यदि 17 पेंसिल निकाल दी जाएँ, तो कितनी पेंसिल बचेंगी?","reference":"43"}
+{"id":"en-physics-01","category":"physics","prompt":"Answer as requested: A vehicle travels 150 kilometres in 3 hours. What is its average speed in km/h?","reference":"50"}
+{"id":"hi-physics-01","category":"physics","prompt":"निर्देशानुसार उत्तर दें: एक वाहन 3 घंटे में 150 किलोमीटर चलता है। उसकी औसत गति km/h में कितनी है?","reference":"50"}
+{"id":"en-physics-02","category":"physics","prompt":"Answer as requested: A 2 kg object accelerates at 4 m/s². What net force acts on it in newtons?","reference":"8"}
+{"id":"hi-physics-02","category":"physics","prompt":"निर्देशानुसार उत्तर दें: 2 kg द्रव्यमान की वस्तु में 4 m/s² का त्वरण है। उस पर कुल बल न्यूटन में कितना है?","reference":"8"}
+{"id":"en-physics-03","category":"physics","prompt":"Answer as requested: A sample has mass 200 g and volume 50 cm³. What is its density in g/cm³?","reference":"4"}
+{"id":"hi-physics-03","category":"physics","prompt":"निर्देशानुसार उत्तर दें: एक नमूने का द्रव्यमान 200 g और आयतन 50 cm³ है। उसका घनत्व g/cm³ में कितना है?","reference":"4"}
+{"id":"en-chemistry-01","category":"chemistry","prompt":"Answer as requested: How many atoms are present in one molecule of H2O?","reference":"3"}
+{"id":"hi-chemistry-01","category":"chemistry","prompt":"निर्देशानुसार उत्तर दें: H2O के एक अणु में कुल कितने परमाणु होते हैं?","reference":"3"}
+{"id":"en-chemistry-02","category":"chemistry","prompt":"Answer as requested: How many atoms are present in one molecule of CO2?","reference":"3"}
+{"id":"hi-chemistry-02","category":"chemistry","prompt":"निर्देशानुसार उत्तर दें: CO2 के एक अणु में कुल कितने परमाणु होते हैं?","reference":"3"}
+{"id":"en-biology-01","category":"biology","prompt":"Answer as requested: In standard DNA base pairing, which base pairs with adenine? Answer with one word.","reference":"Thymine"}
+{"id":"hi-biology-01","category":"biology","prompt":"निर्देशानुसार उत्तर दें: DNA के सामान्य base pairing में एडेनिन के साथ कौन-सा क्षार जुड़ता है? एक शब्द में उत्तर दें।","reference":"थाइमिन"}
+{"id":"en-biology-02","category":"biology","prompt":"Answer as requested: Which gas is released by green plants during photosynthesis? Answer with one word.","reference":"Oxygen"}
+{"id":"hi-biology-02","category":"biology","prompt":"निर्देशानुसार उत्तर दें: प्रकाश संश्लेषण के दौरान हरे पौधे कौन-सी गैस छोड़ते हैं? एक शब्द में उत्तर दें।","reference":"ऑक्सीजन"}
+{"id":"en-astronomy-01","category":"astronomy","prompt":"Answer as requested: Does a light-year measure distance or time? Answer with one word.","reference":"Distance"}
+{"id":"hi-astronomy-01","category":"astronomy","prompt":"निर्देशानुसार उत्तर दें: प्रकाश-वर्ष दूरी मापता है या समय? एक शब्द में उत्तर दें।","reference":"दूरी"}
+{"id":"en-astronomy-02","category":"astronomy","prompt":"Answer as requested: Approximately how long does Earth take to complete one orbit around the Sun? Answer in years.","reference":"1"}
+{"id":"hi-astronomy-02","category":"astronomy","prompt":"निर्देशानुसार उत्तर दें: पृथ्वी को सूर्य की एक परिक्रमा पूरी करने में लगभग कितना समय लगता है? वर्षों में उत्तर दें।","reference":"1"}
+{"id":"en-computer_science-01","category":"computer_science","prompt":"Answer as requested: What is the worst-case time complexity of scanning every item once in an unsorted list of n items? Answer in Big-O notation.","reference":"O(n)"}
+{"id":"hi-computer_science-01","category":"computer_science","prompt":"निर्देशानुसार उत्तर दें: n तत्वों की असॉर्टेड सूची में हर तत्व को एक बार जाँचने की worst-case समय जटिलता क्या है? Big-O notation में उत्तर दें।","reference":"O(n)"}
+{"id":"en-computer_science-02","category":"computer_science","prompt":"Answer as requested: What is the worst-case time complexity of binary search on a sorted array of n items? Answer in Big-O notation.","reference":"O(log n)"}
+{"id":"hi-computer_science-02","category":"computer_science","prompt":"निर्देशानुसार उत्तर दें: n तत्वों की sorted array पर binary search की worst-case समय जटिलता क्या है? Big-O notation में उत्तर दें।","reference":"O(log n)"}
+{"id":"en-computer_science-03","category":"computer_science","prompt":"Answer as requested: In SQL, which clause filters rows before GROUP BY? Answer with the clause name only.","reference":"WHERE"}
+{"id":"hi-computer_science-03","category":"computer_science","prompt":"निर्देशानुसार उत्तर दें: SQL में GROUP BY से पहले पंक्तियों को छाँटने के लिए कौन-सा clause उपयोग होता है? केवल clause का नाम लिखें।","reference":"WHERE"}
+{"id":"en-programming-01","category":"programming","prompt":"Answer as requested: In Python, which built-in function returns the number of elements in a list named items? Give the function call.","reference":"len(items)"}
+{"id":"hi-programming-01","category":"programming","prompt":"निर्देशानुसार उत्तर दें: Python में items नाम की सूची के तत्वों की संख्या बताने वाला built-in function कौन-सा है? Function call लिखें।","reference":"len(items)"}
+{"id":"en-programming-02","category":"programming","prompt":"Answer as requested: In Python, what expression accesses the first element of a non-empty list named items?","reference":"items[0]"}
+{"id":"hi-programming-02","category":"programming","prompt":"निर्देशानुसार उत्तर दें: Python में items नाम की गैर-खाली सूची का पहला तत्व पाने के लिए कौन-सा expression लिखेंगे?","reference":"items[0]"}
+{"id":"en-comprehension-01","category":"comprehension","prompt":"Answer as requested: Mira has 14 pencils. She gives away 6. How many pencils does she have left?","reference":"8"}
+{"id":"hi-comprehension-01","category":"comprehension","prompt":"निर्देशानुसार उत्तर दें: मीरा के पास 14 पेंसिल हैं। वह 6 पेंसिल दे देती है। उसके पास कितनी पेंसिल बचती हैं?","reference":"8"}
+{"id":"en-comprehension-02","category":"comprehension","prompt":"Answer as requested: A bus has 20 passengers. At the next stop, 5 get off and 3 get on. How many passengers are on the bus now?","reference":"18"}
+{"id":"hi-comprehension-02","category":"comprehension","prompt":"निर्देशानुसार उत्तर दें: एक बस में 20 यात्री हैं। अगले स्टॉप पर 5 यात्री उतरते हैं और 3 चढ़ते हैं। अब बस में कितने यात्री हैं?","reference":"18"}
