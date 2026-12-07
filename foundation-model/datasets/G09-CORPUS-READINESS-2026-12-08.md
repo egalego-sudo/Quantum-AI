@@ -384,3 +384,7 @@ Current gate: official artifact acquisition and exact MDC dataset ID/checksum
 are still outstanding; manifest remains empty; no real ASR training has begun.
 The new tests must pass on the updated PR head before this code change is
 considered CI-verified.
+
+### CI request for official MDC auditor (2026-12-08)
+
+The official-release auditor and its regression tests are committed on the PR branch. A fresh Foundation Model Lab CI run is required for the new tests. The repository workflow supports pull-request and manual dispatch, but the connected GitHub actions available in this session do not expose workflow dispatch. A `request-checks: true` commit trailer is included below to request the checks through the repository's configured check-request mechanism. Until a run for the resulting head completes successfully, these new tests remain **not CI-verified**.
