@@ -63,11 +63,11 @@ class CommonVoiceAsrAuditTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temp:
             root = self._fixture(Path(temp), speaker_ids=True)
             (root / "train" / "metadata.tsv").write_text(
-                "file_name\\ttext\\tclient_id\\ntrain.mp3\\tनमस्ते दुनिया\\t\\n",
+                "file_name\ttext\tclient_id\ntrain.mp3\tनमस्ते दुनिया\t\n",
                 encoding="utf-8",
             )
             (root / "test" / "metadata.tsv").write_text(
-                "file_name\\ttext\\tclient_id\\ntest.mp3\\tनमस्ते दुनिया\\t\\n",
+                "file_name\ttext\tclient_id\ntest.mp3\tनमस्ते दुनिया\t\n",
                 encoding="utf-8",
             )
             report = audit(root, REVISION, "metadata.tsv", "metadata.tsv")
