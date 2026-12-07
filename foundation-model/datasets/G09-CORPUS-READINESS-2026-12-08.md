@@ -25,11 +25,11 @@ The official downloads page distinguishes the general sentence export (CC BY 2.0
 1. Obtain only the CC0 export, never silently substitute the general sentences export.
 2. Pin the export date/revision and exact filenames; preserve the original compressed file.
 3. Inspect the actual Hindi/English row counts, text quality, language identification, duplicates, offensive/PII material and translation/base relationships.
-4. If building parallel evaluation pairs, ensure both sides are in the CC0 export and group related translations into the same split to prevent leakage.
+4. Use the CC0 export's documented four-column format (sentence ID, language code, text, last-modified date). If building parallel evaluation pairs, join the separate `links.tar.bz2` relation file (sentence ID, translation ID), retain only links whose two sentence IDs both occur in the CC0 export, and keep connected translation groups in one split to prevent leakage.
 5. Manually inspect a stratified sample and record the review evidence.
 6. Hash the original source and each prepared output. Generated manifest records must remain pending/not_permitted until authorized review.
 
-The CC0 export's presence does not guarantee that enough Hindi-English translation pairs exist or that those pairs are correct. Tatoeba itself cautions that translation validity and factual accuracy are not guaranteed. It is not a gold-standard reasoning benchmark.
+The CC0 export's presence does not guarantee that enough Hindi-English translation pairs exist or that those pairs are correct. The official download documentation describes the translation-links file as reciprocal sentence-ID pairs; a preparation tool must treat links as connected groups rather than randomly splitting individual sentences. Tatoeba itself cautions that translation validity and factual accuracy are not guaranteed. It is not a gold-standard reasoning benchmark.
 
 ### 2. AI4Bharat Sangraha — previously identified; still not approved
 
