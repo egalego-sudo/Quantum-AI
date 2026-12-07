@@ -75,6 +75,14 @@ class CommonVoiceAsrAuditTests(unittest.TestCase):
                 "not_assessable_client_ids_empty_in_one_or_both_splits",
             )
 
+    def test_csv_named_test_metadata_is_read_as_tsv(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = self._fixture(Path(temp))
+            (root / "test" / "metadata.tsv").rename(root / "test" / "metadata.csv")
+            report = audit(root, REVISION, "metadata.tsv", "metadata.csv")
+            self.assertEqual(report["test"]["matched_nonempty_audio"], 1)
+            self.assertFalse(report["test"]["blank_transcript_rows"])
+
     def test_rejects_non_immutable_revision(self):
         with tempfile.TemporaryDirectory() as temp:
             root = self._fixture(Path(temp))
