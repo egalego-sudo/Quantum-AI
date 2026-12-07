@@ -295,7 +295,7 @@ Added:
 
 The inspector requires a full immutable 40-character revision, audits only the train/test clip folders and metadata mapping, validates safe relative paths, detects duplicate references, blank transcripts, missing/empty audio, and unreferenced MP3s, hashes each matched MP3 and produces a deterministic per-split aggregate hash. It checks speaker overlap only if non-empty `client_id` values are present in both splits; absent/empty speaker IDs are explicitly reported as not assessable, never as a clean split. It emits no transcript/audio contents and never approves or adds a manifest entry. It distinguishes the task as Hindi ASR only, not general language-model pretraining.
 
-Six synthetic fixture tests were added for hashing/non-approval, speaker overlap, empty speaker metadata, missing/unreferenced audio, immutable revision enforcement, and path traversal. **These newly added tests have not yet been run in GitHub Actions or in a local checkout in this environment.** The current environment could not resolve github.com for a local clone, and the GitHub connector exposes no workflow-dispatch action. Earlier successful CI (#196/#261) predates these latest commits and cannot be used to claim the new tests passed.
+Seven synthetic fixture tests cover hashing/non-approval, speaker overlap, empty speaker metadata, missing/unreferenced audio, tab-delimited metadata with a .csv suffix, immutable revision enforcement, and path traversal. **These newly added tests have not yet been run in GitHub Actions or in a local checkout in this environment.** The current environment could not resolve github.com for a local clone, and the GitHub connector exposes no workflow-dispatch action. Earlier successful CI (#196/#261) predates these latest commits and cannot be used to claim the new tests passed.
 
 ### Current decision and hard gates
 
@@ -315,3 +315,8 @@ Six synthetic fixture tests were added for hashing/non-approval, speaker overlap
 - Added a regression test for blank speaker IDs and aligned the metadata-without-audio assertion.
 - Latest audit code commits: `57b9182b231ea49acd993f5ab88b4c9f9c806d7b` (speaker-ID safety), `e6181510b9a9737eba1bb13120a3c4a83d6d74a9` (metadata/audio distinction), `57afb001e2815c95876aa166b8df7ff592115e4c` (test alignment).
 - The six new audit test methods remain unexecuted in this environment; latest PR head `57afb001e2815c95876aa166b8df7ff592115e4c` has no visible Actions runs/status checks yet.
+
+
+### Final ASR metadata-parser regression
+
+Added a seventh test confirming that the pinned mirror's `test/metadata.csv` is parsed as tab-separated data, matching the dataset card's explicit note. Removed an unused import from the auditor. Latest test/code commits: `a102e34a119def812ecf4c3089ba2c2d58c8701f` and `8dd37980118aa50cb1df6a7938321fcd6697f0b1`. These tests remain unexecuted until a CI run is available.
