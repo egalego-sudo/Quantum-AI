@@ -1,10 +1,14 @@
 """Tests for dataset manifest governance validation."""
 import unittest
+import hashlib
+import json
+import tempfile
+from pathlib import Path
 
 try:
-    from .validate_manifest import validate_manifest
+    from .validate_manifest import validate_manifest, verify_training_corpus
 except ImportError:  # Support direct execution from the repository root.
-    from validate_manifest import validate_manifest
+    from validate_manifest import validate_manifest, verify_training_corpus
 
 
 def valid_record(**overrides):
@@ -134,6 +138,50 @@ class DatasetManifestTests(unittest.TestCase):
     def test_non_object_record_is_rejected(self):
         errors = validate_manifest({"manifest_version": 1, "datasets": ["bad"]})
         self.assertTrue(any("must be an object" in error for error in errors))
+
+    def test_empty_manifest_cannot_authorize_training(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            manifest = root / "manifest.json"
+            corpus = root / "corpus.txt"
+            corpus.write_text("synthetic fixture only", encoding="utf-8")
+            manifest.write_text(json.dumps({"manifest_version": 1, "datasets": []}), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "exactly one manifest record"):
+                verify_training_corpus(manifest, "g09-candidate", corpus)
+
+    def test_pending_candidate_cannot_authorize_training(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            manifest = root / "manifest.json"
+            corpus = root / "corpus.txt"
+            corpus.write_text("candidate data", encoding="utf-8")
+            record = valid_record(
+                id="g09-candidate",
+                usage="train",
+                split="train",
+                review_status="pending",
+                sha256=hashlib.sha256(corpus.read_bytes()).hexdigest(),
+            )
+            manifest.write_text(json.dumps({"manifest_version": 1, "datasets": [record]}), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "manifest is invalid"):
+                verify_training_corpus(manifest, "g09-candidate", corpus)
+
+    def test_approved_training_requires_exact_artifact_hash(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            manifest = root / "manifest.json"
+            corpus = root / "corpus.txt"
+            corpus.write_text("actual corpus bytes", encoding="utf-8")
+            record = valid_record(
+                id="g09-approved-fixture",
+                usage="train",
+                split="train",
+                review_status="approved",
+                sha256="b" * 64,
+            )
+            manifest.write_text(json.dumps({"manifest_version": 1, "datasets": [record]}), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "SHA-256"):
+                verify_training_corpus(manifest, "g09-approved-fixture", corpus)
 
 
 if __name__ == "__main__":
