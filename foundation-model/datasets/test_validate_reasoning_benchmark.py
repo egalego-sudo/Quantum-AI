@@ -88,7 +88,7 @@ class BilingualBenchmarkValidationTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "expected 2 bilingual pairs"):
             validate_benchmark(self.write(pair()), expected_pairs=2)
 
-    def test_rejects_blank_lines(self):
+    def test_rejects_unexpected_category_distribution(self):\n        with self.assertRaisesRegex(ValueError, "category pair distribution mismatch"):\n            validate_benchmark(\n                self.write(pair()),\n                expected_pairs=1,\n                expected_category_pair_counts={"mathematics": 1},\n            )\n\n    def test_rejects_category_counts_not_summing_to_pair_count(self):\n        with self.assertRaisesRegex(ValueError, "must sum to expected_pairs"):\n            validate_benchmark(\n                self.write(pair()),\n                expected_pairs=1,\n                expected_category_pair_counts={"logic": 2},\n            )\n\n    def test_rejects_blank_lines(self):
         path = self.write(pair())
         path.write_text(path.read_text(encoding="utf-8") + "\n", encoding="utf-8")
         with self.assertRaisesRegex(ValueError, "blank line"):
