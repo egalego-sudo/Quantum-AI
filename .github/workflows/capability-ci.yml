@@ -29,8 +29,44 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  backend-test:
+    name: Backend tests (Node ${{ matrix.node-version }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        node-version: ["20.16.0", "22"]
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node-version }}
+
+      - name: Show Node and npm versions
+        run: node --version && npm --version
+
+      - name: Install backend dependencies
+        run: npm ci --ignore-scripts
+
+      - name: Audit backend dependencies
+        run: npm audit --audit-level=high
+
+      - name: Check backend server syntax
+        run: node --check server.js
+
+      - name: Run backend tests
+        run: npm test
+
   validate:
-    name: Unit tests and debug build
+    name: Android unit tests and debug build
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -50,12 +86,8 @@ jobs:
         with:
           node-version: "22"
 
-      - name: Install, audit and test backend
+      - name: Verify repository build inventory and navigation
         run: |
-          npm ci --ignore-scripts --prefix backend
-          npm audit --prefix backend --audit-level=high
-          node --check backend/server.js
-          npm test --prefix backend
           node scripts/verify-build-inventory.mjs
           node scripts/verify-android-navigation.mjs
 
