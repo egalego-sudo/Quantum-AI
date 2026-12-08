@@ -128,7 +128,7 @@ const MODES = [
   },
   {
     id: "scientific_analysis",
-    pattern: /\bscience\b|\bscientific method\b|\bscientific analysis\b|\bscientific explanation\b|वैज्ञानिक पद्धति|वैज्ञानिक विश्लेषण|विज्ञान का सिद्धांत|वैज्ञानिक आधार/i,
+    pattern: /\bscience\b|\bscientific method\b|\bscientific analysis\b|\bscientific explanation\b|वैज्ञानिक पद्धति|वैज्ञानिक विश्लेषण|विज्ञान का सिद्धांत|वैज्ञानिक आधार|वैज्ञानिक|विज्ञान/i,
     guide: "SCIENTIFIC CHECK: define quantities and units; state assumptions and applicable domain; check dimensions, boundary cases and uncertainty; distinguish observation, model, interpretation and hypothesis; do not overstate causality."
   }
 ];
