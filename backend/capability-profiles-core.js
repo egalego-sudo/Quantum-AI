@@ -11,7 +11,7 @@ const LANGUAGE_PROFILES = [
   { id: "python", pattern: /\bpython\b/i, guide: "PYTHON: target the stated Python version; use type hints where useful, pathlib/context managers, explicit exceptions, deterministic tests, dependency pinning and safe subprocess/file handling." },
   { id: "javascript_typescript", pattern: /\b(?:javascript|typescript|node\.js|nodejs)\b|\b(?:react|next\.js)\s+(?:app|application|component|project|framework|code)\b|\b(?:node|react|next)\s+(?:runtime|server|framework|application|component|project|code)\b/i, guide: "JAVASCRIPT/TYPESCRIPT: state runtime and module system; prefer TypeScript strictness when requested; validate untrusted input; handle async failures and cancellation; avoid unsafe HTML/eval; test browser and server behavior separately." },
   { id: "java_kotlin", pattern: /\bjava\b|\bkotlin\b|\bandroid\b|\bjetpack compose\b/i, guide: "JAVA/KOTLIN: state JDK/Android/Gradle versions; follow lifecycle and threading rules; use structured concurrency; handle nullability and errors; keep secrets out of source; test domain, UI and persistence layers." },
-  { id: "c_cpp", pattern: /\bc\+\+(?![a-z0-9_])|\bC\s+(?:program|programming|language|code|compiler|source|function|header|project)\b|\bC(?:11|17|23)\b/i, guide: "C/C++: state language standard and compiler; define ownership and lifetimes; avoid undefined behavior, unchecked arithmetic and unsafe buffers; use sanitizers/static analysis where available; test boundary conditions." },
+  { id: "c_cpp", matches: value => /\bc\+\+(?![a-z0-9_])/i.test(value) || /\bC\s+(?:program|programming|language|code|compiler|source|function|header|project)\b/.test(value) || /\bC(?:11|17|23)\b/.test(value), guide: "C/C++: state language standard and compiler; define ownership and lifetimes; avoid undefined behavior, unchecked arithmetic and unsafe buffers; use sanitizers/static analysis where available; test boundary conditions." },
   { id: "csharp", pattern: /\bc#(?![a-z0-9_])|\bc-sharp\b|\bcsharp\b|\bdotnet\b/i, guide: "C#: state .NET target; use nullable reference types, async cancellation, deterministic disposal and safe serialization; validate external input; test API contracts and concurrency." },
   { id: "go", pattern: /\bgolang\b|\bgo\s+(?:language|programming|module|routine|service)\b/i, guide: "GO: state Go version; propagate context cancellation and deadlines; handle errors; close resources; avoid goroutine leaks and data races; use race detection when available." },
   { id: "rust", pattern: /\b(?:rust\s+(?:language|code|program|programming|compiler|project|crate)|cargo\.toml|rustc)\b/i, guide: "RUST: state edition/toolchain; make ownership and borrowing explicit; minimize unsafe blocks and document invariants; model errors with Result; test concurrency and boundary cases." },
@@ -56,7 +56,7 @@ export function resolveLocalCapabilityProfiles(prompt) {
   }
 
   const languageProfiles = LANGUAGE_PROFILES
-    .filter(profile => profile.pattern.test(value))
+    .filter(profile => profile.matches ? profile.matches(value) : profile.pattern.test(value))
     .slice(0, 3);
   const appProfiles = APP_PROFILES
     .filter(profile => profile.pattern.test(value))
