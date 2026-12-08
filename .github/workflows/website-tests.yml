@@ -1,0 +1,61 @@
+name: QUANTUM AI Website Tests
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "website/**"
+      - ".github/workflows/website-tests.yml"
+  pull_request:
+    paths:
+      - "website/**"
+      - ".github/workflows/website-tests.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: website-tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  unit:
+    name: Website unit and server tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install pinned dependencies
+        working-directory: website
+        run: npm ci --no-audit --no-fund
+      - name: Upload generated npm lockfile
+        uses: actions/upload-artifact@v4
+        with:
+          name: quantum-ai-website-package-lock
+          path: website/package-lock.json
+          if-no-files-found: error
+          retention-days: 3
+      - name: Run unit and server tests
+        working-directory: website
+        run: npm test
+
+  browser:
+    name: Website Chromium acceptance tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install pinned dependencies
+        working-directory: website
+        run: npm ci --no-audit --no-fund
+      - name: Install Chromium and system dependencies
+        working-directory: website
+        run: npx playwright install --with-deps chromium
+      - name: Run browser tests
+        working-directory: website
+        run: npm run test:e2e

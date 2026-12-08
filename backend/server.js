@@ -4,6 +4,7 @@ import { createGroqModelRouterFromEnv } from "./model-routing.js";
 import { createAgentPreview, confirmAgentPreview } from "./agents/agent-preview.js";
 import { buildStructuredAgentPlan } from "./agents/agent-plan-generator.js";
 import { timingSafeEqual } from "node:crypto";
+import { isWebsiteGenerateAuthorized } from "./website-api-auth.js";
 import { clientAddress } from "./client-address.js";
 import { searchKnowledge, validateKnowledgeCitations } from "./knowledge.js";
 import { buildResearchQueries, rankResearchSources } from "./research-quality.js";
@@ -33,6 +34,7 @@ const VISION_MODEL = process.env.GROQ_VISION_MODEL || "qwen/qwen3.8-27b";
 const modelRouter = createGroqModelRouterFromEnv(process.env);
 const ALLOWED_ORIGINS = new Set(String(process.env.ALLOWED_ORIGINS || "").split(",").map(value => value.trim()).filter(Boolean));
 const APP_ACCESS_TOKEN = String(process.env.APP_ACCESS_TOKEN || "");
+const WEBSITE_API_TOKEN = String(process.env.WEBSITE_API_TOKEN || "");
 const supabaseAuth = createSupabaseAuth({
   url: process.env.SUPABASE_URL,
   anonKey: process.env.SUPABASE_ANON_KEY,
@@ -837,23 +839,26 @@ const server = http.createServer(async (req, res) => {
       return send(res, status, { error: error?.message || "Account request failed." }, requestOrigin);
     }
   }
-  if (!APP_ACCESS_TOKEN && !supabaseAuth.configured) {
-    return send(res, 503, { error: "Private API authentication is not configured." }, requestOrigin);
-  }
-  const expected = Buffer.from(APP_ACCESS_TOKEN, "utf8");
-  const supplied = Buffer.from(suppliedToken, "utf8");
-  const legacyTokenValid = expected.length > 0 && expected.length === supplied.length && timingSafeEqual(expected, supplied);
+  const websiteTokenValid = isWebsiteGenerateAuthorized(pathname, suppliedToken, WEBSITE_API_TOKEN);
   let accountIdentity = null;
-  if (!legacyTokenValid) {
-    if (!supabaseAuth.configured) {
-      return send(res, 401, { error: "Unauthorized. Sign in to QUANTUM AI or configure the private app access token." }, requestOrigin);
+  if (!websiteTokenValid) {
+    if (!APP_ACCESS_TOKEN && !supabaseAuth.configured) {
+      return send(res, 503, { error: "Private API authentication is not configured." }, requestOrigin);
     }
-    try {
-      accountIdentity = await supabaseAuth.authenticate(suppliedToken);
-      if (!accountIdentity) return send(res, 401, { error: "Unauthorized. Sign in to QUANTUM AI." }, requestOrigin);
-    } catch (error) {
-      const status = Number.isInteger(error?.statusCode) ? error.statusCode : 503;
-      return send(res, status, { error: error?.message || "Account authentication is unavailable." }, requestOrigin);
+    const expected = Buffer.from(APP_ACCESS_TOKEN, "utf8");
+    const supplied = Buffer.from(suppliedToken, "utf8");
+    const legacyTokenValid = expected.length > 0 && expected.length === supplied.length && timingSafeEqual(expected, supplied);
+    if (!legacyTokenValid) {
+      if (!supabaseAuth.configured) {
+        return send(res, 401, { error: "Unauthorized. Sign in to QUANTUM AI or configure the private app access token." }, requestOrigin);
+      }
+      try {
+        accountIdentity = await supabaseAuth.authenticate(suppliedToken);
+        if (!accountIdentity) return send(res, 401, { error: "Unauthorized. Sign in to QUANTUM AI." }, requestOrigin);
+      } catch (error) {
+        const status = Number.isInteger(error?.statusCode) ? error.statusCode : 503;
+        return send(res, status, { error: error?.message || "Account authentication is unavailable." }, requestOrigin);
+      }
     }
   }
   if (isAdminRoleRoute) {
