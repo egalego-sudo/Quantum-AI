@@ -93,7 +93,7 @@ const MODES = [
   },
   {
     id: "law_finance_economics",
-    pattern: /(?:\blegal\s+(?:advice|implications?|framework|and\s+financial)\b|\blawyer\b|\blawsuit\b|\blawful\b|\bstatute\b|\bregulations?\b|\bcourt\s+(?:ruling|judgment)\b|\bcontract(?:ual)?\s+(?:law|terms?|obligations?)\b|\btaxation\b|\bincome\s+tax\b|\btax\s+rate\b|\bfinance\b|\bfinancial\s+planning\b|\beconomics\b|\binvestment\b|\bstock\s+market\b|कानूनी\s+(?:सलाह|प्रभाव)|अधिनियम|विनियमन|न्यायालय\s+का\s+फैसला|अनुबंध(?:ात्मक)?\s+कानून|कराधान|आयकर|कर\s+की\s+दर|वित्तीय\s+योजना|अर्थशास्त्र|निवेश|शेयर\s+बाजार)/i,
+    pattern: /(?:\blegal\s+(?:advice|implications?|framework|and\s+financial)\b|\blawyer\b|\blawsuit\b|\blawful\b|\bstatute\b|\bregulations?\b|\bcourt\s+(?:ruling|judgment)\b|\bcontract(?:ual)?\s+(?:law|terms?|obligations?)\b|\btaxation\b|\bincome\s+tax\b|\btax\s+rate\b|\bfinance\b|\bfinancial\s+planning\b|\beconomics\b|\binvestment\b|\bstock\s+market\b|कानूनी\s+(?:सलाह|प्रभाव)|कानूनी\s+और\s+वित्तीय|वित्तीय\s+(?:नियम|विनियम|कानून)|अधिनियम|विनियमन|न्यायालय\s+का\s+फैसला|अनुबंध(?:ात्मक)?\s+कानून|कराधान|आयकर|कर\s+की\s+दर|वित्तीय\s+योजना|अर्थशास्त्र|निवेश|शेयर\s+बाजार)/i,
     guide: "LAW/FINANCE/ECONOMICS: state jurisdiction, date and assumptions; distinguish statute, regulation, judgment, policy and opinion; prefer primary official sources; explain uncertainty and material risks; do not present general information as individualized legal, tax or investment advice."
   },
   {
