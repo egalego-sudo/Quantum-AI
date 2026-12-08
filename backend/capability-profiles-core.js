@@ -65,7 +65,7 @@ export function resolveLocalCapabilityProfiles(prompt) {
     ...(evidenceBasedStudy ? ["evidence_based_study"] : [])
   ]);
 
-  const profileById = new Map([
+  const allProfiles = [
     ...languageProfiles,
     ...appProfiles,
     ...(progressiveLearning ? [{
@@ -76,9 +76,9 @@ export function resolveLocalCapabilityProfiles(prompt) {
       id: "evidence_based_study",
       guide: "EVIDENCE-BASED STUDY: convert the topic into answerable questions; prioritize relevant primary evidence (official records, original datasets, standards, statutes or original studies) and high-quality systematic reviews/meta-analyses where appropriate; assess source authority, provenance, publication date, methods, sample size, controls, conflicts of interest and stated limitations; corroborate material claims with independent sources; distinguish established consensus, contested findings, interpretation, hypothesis and speculation; attach a citation to each material factual claim only when the source was actually retrieved or supplied; never invent citations or bibliographic details; explicitly label claims with insufficient evidence UNVERIFIED and state what evidence would resolve them."
     }] : [])
-  ]);
+  ];
   const profiles = selectedProfiles
-    .map(id => profileById.get(id))
+    .map(id => allProfiles.find(profile => profile.id === id))
     .filter(Boolean)
     .map(profile => ({ id: profile.id, guide: profile.guide }));
 
