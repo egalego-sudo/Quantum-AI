@@ -25,12 +25,48 @@ permissions:
   contents: read
 
 concurrency:
-  group: quantum-capability-ci-${{ github.event.pull_request.number }}
+  group: quantum-capability-ci-\${{ github.event.pull_request.number }}
   cancel-in-progress: true
 
 jobs:
+  backend-test:
+    name: Backend tests (Node \${{ matrix.node-version }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        node-version: ["20.16.0", "22"]
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: \${{ matrix.node-version }}
+
+      - name: Show Node and npm versions
+        run: node --version && npm --version
+
+      - name: Install backend dependencies
+        run: npm ci --ignore-scripts
+
+      - name: Audit backend dependencies
+        run: npm audit --audit-level=high
+
+      - name: Check backend server syntax
+        run: node --check server.js
+
+      - name: Run backend tests
+        run: npm test
+
   validate:
-    name: Unit tests and debug build
+    name: Android unit tests and debug build
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -50,12 +86,8 @@ jobs:
         with:
           node-version: "22"
 
-      - name: Install, audit and test backend
+      - name: Verify repository build inventory and navigation
         run: |
-          npm ci --ignore-scripts --prefix backend
-          npm audit --prefix backend --audit-level=high
-          node --check backend/server.js
-          npm test --prefix backend
           node scripts/verify-build-inventory.mjs
           node scripts/verify-android-navigation.mjs
 
@@ -91,7 +123,7 @@ jobs:
       - name: Install Android NDK and CMake
         shell: bash
         run: |
-          SDK_ROOT="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          SDK_ROOT="\${ANDROID_HOME:-/usr/local/lib/android/sdk}"
           SDKMANAGER="$(find "$SDK_ROOT/cmdline-tools" -maxdepth 3 -type f -name sdkmanager | sort -V | tail -n 1)"
           test -n "$SDKMANAGER"
           yes | "$SDKMANAGER" --licenses || true
@@ -130,12 +162,12 @@ jobs:
           set -euo pipefail
           APK_DIR="app/build/outputs/apk/debug"
           mapfile -t APK_FILES < <(find "$APK_DIR" -maxdepth 1 -type f -name '*.apk' -print)
-          if [ "${#APK_FILES[@]}" -ne 1 ]; then
-            echo "Expected exactly one debug APK; found ${#APK_FILES[@]}." >&2
+          if [ "\${#APK_FILES[@]}" -ne 1 ]; then
+            echo "Expected exactly one debug APK; found \${#APK_FILES[@]}." >&2
             exit 1
           fi
-          sha256sum "${APK_FILES[0]}" > "${APK_FILES[0]}.sha256"
-          cat "${APK_FILES[0]}.sha256"
+          sha256sum "\${APK_FILES[0]}" > "\${APK_FILES[0]}.sha256"
+          cat "\${APK_FILES[0]}.sha256"
 
       - name: Upload validated debug APK and SHA-256 checksum
         uses: actions/upload-artifact@v4
@@ -226,7 +258,7 @@ jobs:
         with:
           name: QUANTUM-AI-PR-emulator-diagnostics
           path: |
-            ${{ runner.temp }}/quantum-emulator-logcat.txt
-            ${{ runner.temp }}/quantum-emulator-processes.txt
+            \${{ runner.temp }}/quantum-emulator-logcat.txt
+            \${{ runner.temp }}/quantum-emulator-processes.txt
           if-no-files-found: warn
           retention-days: 14
