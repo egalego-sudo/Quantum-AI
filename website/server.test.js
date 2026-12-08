@@ -96,9 +96,10 @@ test("sends the private backend bearer token only from the server proxy", async 
       });
     }
   });
-  const result = await proxy({ prompt: "Hello" });
+  const result = await proxy({ prompt: "Hello" }, { clientIp: "203.0.113.7" });
   assert.equal(captured.url, "https://backend.example/v1/generate");
   assert.equal(captured.options.headers.Authorization, "Bearer " + token);
+  assert.equal(captured.options.headers["CF-Connecting-IP"], "203.0.113.7");
   assert.deepEqual(JSON.parse(captured.options.body), { prompt: "Hello" });
   assert.deepEqual(JSON.parse(result.body), { text: "Verified backend response" });
 });
