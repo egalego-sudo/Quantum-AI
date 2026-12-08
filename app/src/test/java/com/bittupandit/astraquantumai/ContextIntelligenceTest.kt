@@ -36,7 +36,7 @@ class ContextIntelligenceTest {
             repeat(22) { add(ContextTurn(ContextRole.USER, "Unrelated conversation topic number $it")) }
         }
         val result = ContextIntelligence.buildPrompt(
-            question = "इलेक्ट्रॉन टनलिंग की वही गणना आगे करो",
+            question = "Electron tunneling की वही गणना आगे करो",
             history = history,
             includePersonalContext = true
         )
