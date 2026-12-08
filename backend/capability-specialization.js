@@ -12,22 +12,42 @@ import {
   selectUniversalCapabilityProfiles
 } from "./universal-capability-profiles.js";
 
+const EVIDENCE_GATE =
+  "IMPLEMENTATION EVIDENCE GATE: distinguish code drafted, code committed, build executed, tests executed and results independently verified. Name exact versions/environment. If a tool, compiler, hardware device, account or source is unavailable, state the limitation; do not imply it was used.";
+
+function normalizePrompt(prompt) {
+  return String(prompt ?? "").trim();
+}
+
 function resolveCapabilityProfiles(prompt) {
-  const local = resolveLocalCapabilityProfiles(prompt);
-  const universalProfiles = selectUniversalCapabilityProfiles(prompt);
+  const value = normalizePrompt(prompt);
+  if (!value) {
+    return {
+      local: resolveLocalCapabilityProfiles(""),
+      universalProfiles: [],
+      selectedProfiles: []
+    };
+  }
+
+  const local = resolveLocalCapabilityProfiles(value);
+  const universalProfiles = selectUniversalCapabilityProfiles(value);
   return {
     local,
     universalProfiles: [...universalProfiles],
-    selectedProfiles: [...new Set([...local.selectedProfiles, ...universalProfiles])]
+    selectedProfiles: [
+      ...new Set([...(local.selectedProfiles ?? []), ...universalProfiles])
+    ]
   };
 }
 
 export function selectCapabilityProfiles(prompt) {
-  return [...resolveCapabilityProfiles(prompt).selectedProfiles];
+  const value = normalizePrompt(prompt);
+  if (!value) return [];
+  return [...resolveCapabilityProfiles(value).selectedProfiles];
 }
 
 export function buildCapabilityInstructions(prompt) {
-  const value = String(prompt ?? "").trim();
+  const value = normalizePrompt(prompt);
   if (!value) return "";
 
   const resolved = resolveCapabilityProfiles(value);
@@ -39,6 +59,6 @@ export function buildCapabilityInstructions(prompt) {
   return [
     "[CAPABILITY-SPECIFIC EXECUTION CHECKLIST — task framing, not a capability guarantee]",
     ...guides,
-    "IMPLEMENTATION EVIDENCE GATE: distinguish code drafted, code committed, build executed, tests executed and results independently verified. Name exact versions/environment. If a tool, compiler, hardware device, account or source is unavailable, state the limitation; do not imply it was used."
+    EVIDENCE_GATE
   ].join("\n");
 }
