@@ -79,7 +79,26 @@ test("maps API handler failures to a safe 502", async () => withServer({
   assert.equal(r.status, 502);
   assert.doesNotMatch(await r.text(), /private detail/);
 }));
-test("validates backend URL and blocks embedded credentials", () => {
-  assert.throws(() => createBackendProxy("http://example.com"), /HTTPS/);
-  assert.throws(() => createBackendProxy("https://user:pass@example.com"), /Credentials/);
+test("validates backend URL, credentials and private access token", () => {
+  assert.throws(() => createBackendProxy("http://example.com", { accessToken: "a".repeat(64) }), /HTTPS/);
+  assert.throws(() => createBackendProxy("https://user:pass@example.com", { accessToken: "a".repeat(64) }), /Credentials/);
+  assert.throws(() => createBackendProxy("https://backend.example", { accessToken: "missing" }), /64-character lowercase hex/);
+});
+test("sends the private backend bearer token only from the server proxy", async () => {
+  let captured;
+  const token = "a".repeat(64);
+  const proxy = createBackendProxy("https://backend.example", {
+    accessToken: token,
+    fetchImpl: async (url, options) => {
+      captured = { url: String(url), options };
+      return new Response(JSON.stringify({ text: "Verified backend response" }), {
+        status: 200, headers: { "content-type": "application/json" }
+      });
+    }
+  });
+  const result = await proxy({ prompt: "Hello" });
+  assert.equal(captured.url, "https://backend.example/v1/generate");
+  assert.equal(captured.options.headers.Authorization, "Bearer " + token);
+  assert.deepEqual(JSON.parse(captured.options.body), { prompt: "Hello" });
+  assert.deepEqual(JSON.parse(result.body), { text: "Verified backend response" });
 });
