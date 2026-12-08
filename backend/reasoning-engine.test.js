@@ -329,29 +329,32 @@ test("public reasoning exports and instruction behavior remain stable", () => {
 });
 
 
-test("logic verification requires a specific logical phrase, not standalone keywords", () => {
+test("logic verification includes formal logic, contradictions and inconsistency while excluding ambiguous phrases", () => {
   for (const prompt of [
     "What is the proof of concept for this startup idea?",
     "Explain the business logic in this function",
-    "The proof is attached",
     "The proof is attached"
   ]) {
     assert.equal(selectReasoningModes(prompt).includes("logic_verification"), false, prompt);
   }
   for (const prompt of [
     "Find the logical fallacy in this argument",
+    "Summarize the logical fallacies in this argument",
     "Check the logic proof of this theorem",
     "Is this a valid argument?",
     "Explain circular reasoning",
-    "There is a contradiction in the story",
+    "There is a contradiction in the data",
     "The dataset is inconsistent",
+    "Use formal logic to evaluate this claim",
+    "विरोधाभास",
+    "असंगति",
     "इस तर्क में विरोधाभास और कुतर्क खोजो"
   ]) {
     assert.equal(selectReasoningModes(prompt).includes("logic_verification"), true, prompt);
   }
 });
 
-test("software mode does not trigger on generic build or program nouns", () => {
+test("software mode excludes generic build/program language and detects concrete app builds", () => {
   for (const prompt of [
     "Build a team for the new product",
     "Which TV program should I watch tonight?"
@@ -360,6 +363,7 @@ test("software mode does not trigger on generic build or program nouns", () => {
   }
   for (const prompt of [
     "Build an app for my business",
+    "Build a web app with a login page",
     "Build a mobile project",
     "Write a program in Python",
     "Write a program to rename files",
