@@ -147,3 +147,67 @@ test("redacts credential-like strings from adapter errors", async () => {
   assert.doesNotMatch(report.results[0].error, /abc\.def|secret-value/);
   assert.match(report.results[0].error, /REDACTED/);
 });
+
+
+test("redacts secrets and omits evaluator evidence, limitations and reasons that echo model output", async () => {
+  const response = "PRIVATE MODEL OUTPUT: password=hunter2; unique phrase for echo test.";
+  const report = await runCapabilityBenchmark({
+    cases: [CAPABILITY_BENCHMARK_CASES[0]],
+    invoke: async () => response,
+    evaluator: { id: "echoing-evaluator", evaluate: async () => ({
+      passed: true, score: 1,
+      evidence: [response, "A quoted fragment: PRIVATE MODEL OUTPUT: password=hunter2"],
+      limitations: ["token=secret-value"],
+      reason: "Evaluator copied this: " + response
+    }) },
+    provider: "test-provider", model: "test-model"
+  });
+  const result = report.results[0];
+  const serialized = JSON.stringify({ evidence: result.evidence, limitations: result.limitations, reason: result.reason });
+  assert.doesNotMatch(serialized, /PRIVATE MODEL OUTPUT|hunter2|secret-value|unique phrase/);
+  assert.deepEqual(result.evidence, []);
+  assert.equal(result.reason, "");
+  assert.match(result.limitations[0], /REDACTED/);
+});
+
+test("preserves token-count metadata while redacting credential assignments in evaluator text", async () => {
+  const report = await runCapabilityBenchmark({
+    cases: [CAPABILITY_BENCHMARK_CASES[0]],
+    invoke: async () => ({ text: "verified", inputTokens: 5, outputTokens: 7 }),
+    evaluator: { id: "metadata-evaluator", evaluate: async () => ({
+      passed: true, score: 1, evidence: ["password=hunter2", "Reviewed inputTokens: 5"]
+    }) },
+    provider: "test-provider", model: "test-model"
+  });
+  assert.deepEqual(report.results[0].evidence, ["password=[REDACTED]", "Reviewed inputTokens: 5"]);
+});
+
+test("scoreless evaluations count pass status but keep the dimension incomplete", async () => {
+  const report = await runCapabilityBenchmark({
+    cases: [CAPABILITY_BENCHMARK_CASES[0]], invoke: async () => "verified",
+    evaluator: { id: "pass-without-score", evaluate: async () => ({ passed: true }) },
+    provider: "test-provider", model: "test-model"
+  });
+  const dimension = report.summary.dimensions.find(item => item.capability === "complex_reasoning");
+  assert.equal(dimension.passed, 1);
+  assert.equal(dimension.passRate, 1);
+  assert.equal(dimension.score, null);
+  assert.equal(dimension.status, "incomplete");
+  assert.equal(report.summary.overallScore, null);
+});
+
+test("aborts a cooperative model adapter when its timeout expires", async () => {
+  let observedAbort = false;
+  const report = await runCapabilityBenchmark({
+    cases: [CAPABILITY_BENCHMARK_CASES[0]],
+    invoke: ({ signal }) => new Promise((resolve, reject) => {
+      signal.addEventListener("abort", () => {
+        observedAbort = true;
+        reject(signal.reason);
+      }, { once: true });
+    }),
+    evaluator, provider: "test-provider", model: "test-model", timeoutMs: 100
+  });
+  assert.equal(observedAbort, true);
+  assert.equal(report.results[0].errorCode, "BENCHMARK_TIMEOUT");
+});

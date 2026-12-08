@@ -27,11 +27,19 @@ Call \`runCapabilityBenchmark\` with:
   limitations.
 - \`provider\` and \`model\`: the exact identifiers used for this run.
 
-The runner records a SHA-256 digest rather than storing raw model output. It
-records invocation/evaluator errors as failed cases. Per-dimension scores are
-null unless all cases for that dimension were evaluated with numeric scores.
-The overall score is null unless every case in the submitted suite completed
-evaluation and produced a numeric score.
+The runner records a SHA-256 digest rather than storing raw model output. Evaluator
+evidence, limitations and reasons are secret-redacted; fields that echo the full
+model response or a substantial response excerpt are omitted. This is a
+defence-in-depth filter, not a substitute for reviewing evaluator output schemas.
+It records invocation/evaluator errors as failed cases.
+
+Per-dimension scores are null unless all cases for that dimension were evaluated
+with numeric scores. A scoreless evaluation can still count toward the pass
+rate, but its dimension remains `incomplete` and has no score. The overall
+score is available only when the complete twenty-dimension catalog is covered,
+every submitted case is evaluated, and every case has a numeric score. Smaller
+custom suites therefore never receive an `overallScore`; they can report only
+dimension-level results.
 
 ## Important evaluation limits
 

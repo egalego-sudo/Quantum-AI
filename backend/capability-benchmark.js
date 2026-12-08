@@ -42,12 +42,23 @@ function cleanText(value, maxBytes, label) {
   return clean;
 }
 
+function redactSecrets(value) {
+  return String(value)
+    .replace(/[\\r\\n\\t]+/g, " ")
+    .replace(/Bearer\\s+[A-Za-z0-9._~+\\/-]+=*/gi, "Bearer [REDACTED]")
+    .replace(/\\b(api[_-]?key|access[_-]?token|auth[_-]?token|token|password|secret)\\b(\\s*[:=]\\s*)[^\\s,;]+/gi, "$1$2[REDACTED]");
+}
+
 function safeMessage(error) {
-  return String(error?.message || error || "Unknown benchmark error")
-    .replace(/[\r\n\t]+/g, " ")
-    .replace(/Bearer\s+[A-Za-z0-9._~+\/-]+=*/gi, "Bearer [REDACTED]")
-    .replace(/(api[_-]?key|access[_-]?token|token|password|secret)(\s*[:=]\s*)[^\s,;]+/gi, "$1$2[REDACTED]")
-    .slice(0, 500);
+  return redactSecrets(error?.message || error || "Unknown benchmark error").slice(0, 500);
+}
+
+function safeEvaluatorText(value, responseText, maxLength) {
+  const clean = redactSecrets(value).trim();
+  const response = String(responseText || "").trim();
+  if (clean.length >= 12 && response.length >= 12 &&
+      (response.includes(clean) || clean.includes(response))) return "";
+  return clean.slice(0, maxLength);
 }
 
 function digest(value) {
@@ -68,7 +79,7 @@ function normalizeCase(testCase, index) {
   return Object.freeze({ id, capability, prompt, rubric, ordinal: index + 1 });
 }
 
-function normalizeEvaluation(value) {
+function normalizeEvaluation(value, responseText) {
   if (!value || typeof value !== "object" || Array.isArray(value) || typeof value.passed !== "boolean") {
     throw new TypeError("Evaluator must return an object with a boolean passed field.");
   }
@@ -76,22 +87,17 @@ function normalizeEvaluation(value) {
   if (score !== null && (!Number.isFinite(score) || score < 0 || score > 1)) {
     throw new TypeError("Evaluator score must be between 0 and 1.");
   }
-  const evidence = Array.isArray(value.evidence)
-    ? value.evidence.slice(0, BENCHMARK_LIMITS.maxEvidenceItems)
-      .map(item => String(item).trim().slice(0, BENCHMARK_LIMITS.maxEvidenceBytes))
-      .filter(Boolean)
-    : [];
-  const limitations = Array.isArray(value.limitations)
-    ? value.limitations.slice(0, BENCHMARK_LIMITS.maxEvidenceItems)
-      .map(item => String(item).trim().slice(0, BENCHMARK_LIMITS.maxEvidenceBytes))
+  const normalizeTextList = list => Array.isArray(list)
+    ? list.slice(0, BENCHMARK_LIMITS.maxEvidenceItems)
+      .map(item => safeEvaluatorText(item, responseText, BENCHMARK_LIMITS.maxEvidenceBytes))
       .filter(Boolean)
     : [];
   return {
     passed: value.passed,
     score,
-    evidence,
-    limitations,
-    reason: value.reason === undefined ? "" : String(value.reason).trim().slice(0, 1_000)
+    evidence: normalizeTextList(value.evidence),
+    limitations: normalizeTextList(value.limitations),
+    reason: value.reason === undefined ? "" : safeEvaluatorText(value.reason, responseText, 1_000)
   };
 }
 
@@ -153,9 +159,12 @@ function aggregate(results) {
 
 /**
  * Runs a reproducible suite against injected model and evaluator adapters.
- * Raw model responses are never persisted in the report; only SHA-256 digests
- * and evaluator-supplied evidence are retained. An incomplete run has no
- * overall score, preventing missing cases from being presented as success.
+ * Raw model responses are never persisted in the report. Evaluator evidence,
+ * limitations and reasons are secret-redacted and omitted when they echo the
+ * response or a substantial excerpt. Adapters must honor the supplied AbortSignal;
+ * a timeout cannot forcibly stop an adapter that ignores cancellation. An
+ * overall score is emitted only when all twenty dimensions and all submitted
+ * cases are evaluated with numeric scores.
  */
 export async function runCapabilityBenchmark({
   cases,
@@ -217,7 +226,7 @@ export async function runCapabilityBenchmark({
         boundedTimeout,
         { code: "BENCHMARK_EVALUATOR_TIMEOUT", message: "Benchmark evaluator timed out." }
       );
-      const evaluation = normalizeEvaluation(evaluated);
+      const evaluation = normalizeEvaluation(evaluated, responseText);
       results.push({
         caseId: testCase.id,
         capability: testCase.capability,
