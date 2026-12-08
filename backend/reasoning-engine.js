@@ -33,7 +33,7 @@ const MODES = [
   },
   {
     id: "decision",
-    pattern: /decision|decide between|choose between|compare (?:these|the|two|three|available) options|comparison of options|trade.?off|कौन सा विकल्प|किसे चुनूँ|विकल्पों की तुलना|निर्णय लेना|निर्णय में मदद/i,
+    pattern: /decision|decide between|choose between|compare (?:(?:these|the) )?(?:(?:two|three|available) )?options|comparison of options|trade.?off|कौन सा विकल्प|किसे चुनूँ|विकल्पों की तुलना|निर्णय लेना|निर्णय में मदद/i,
     guide: "DECISION CHECK: state the goal and hard constraints; compare viable options on benefits, cost, risk, reversibility and evidence; identify trade-offs; recommend one option with conditions that would change the recommendation."
   },
   {
