@@ -60,8 +60,11 @@ async function handleGenerate(req, res, apiHandler) {
     return send(res, 502, JSON.stringify({ error: "AI service unavailable" }));
   }
 }
-export function createBackendProxy(baseUrl, { fetchImpl = fetch, timeoutMs = 30000 } = {}) {
+export function createBackendProxy(baseUrl, { accessToken, fetchImpl = fetch, timeoutMs = 30000 } = {}) {
   if (!baseUrl) throw new Error("BACKEND_URL is required to configure the backend proxy");
+  if (typeof accessToken !== "string" || !/^[a-f0-9]{64}$/.test(accessToken)) {
+    throw new Error("BACKEND_APP_ACCESS_TOKEN must be the 64-character lowercase hex token configured on the QUANTUM AI backend");
+  }
   const upstream = new URL(baseUrl);
   if (upstream.protocol !== "https:" && upstream.hostname !== "127.0.0.1" && upstream.hostname !== "localhost") {
     throw new Error("BACKEND_URL must use HTTPS (except localhost development)");
@@ -73,7 +76,7 @@ export function createBackendProxy(baseUrl, { fetchImpl = fetch, timeoutMs = 300
     try {
       const response = await fetchImpl(new URL(API_PATH, upstream), {
         method: "POST",
-        headers: { "Content-Type": "application/json", "Accept": "application/json" },
+        headers: { "Content-Type": "application/json", "Accept": "application/json", "Authorization": "Bearer " + accessToken },
         body: JSON.stringify(payload), signal: controller.signal, redirect: "error"
       });
       const reader = response.body?.getReader();
@@ -120,7 +123,7 @@ export function createWebServer({ apiHandler = async () => ({
 const isMain = process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url);
 if (isMain) {
   try {
-    const handler = createBackendProxy(process.env.BACKEND_URL);
+    const handler = createBackendProxy(process.env.BACKEND_URL, { accessToken: process.env.BACKEND_APP_ACCESS_TOKEN });
     const port = Number(process.env.PORT || 8080);
     createWebServer({ apiHandler: handler }).listen(port, "0.0.0.0", () => {
       process.stdout.write("QUANTUM AI website listening on " + port + "\n");
