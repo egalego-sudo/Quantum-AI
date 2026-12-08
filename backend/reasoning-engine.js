@@ -93,7 +93,7 @@ const MODES = [
   },
   {
     id: "law_finance_economics",
-    pattern: /\blegal advice\b|\blaw(?:yer|suit|ful)?\b|statute|regulation|court ruling|court judgment|contract law|taxation|income tax|tax rate|finance|financial planning|economics|investment|stock market|कानून|कानूनी सलाह|अधिनियम|न्यायालय का फैसला|अनुबंध कानून|कराधान|आयकर|कर की दर|वित्तीय योजना|अर्थशास्त्र|निवेश|शेयर बाजार/i,
+    pattern: /\\blegal advice\\b|\\blegal implications?\\b|\\blaw(?:yer|suit|ful)?\\b|statute|regulation|court ruling|court judgment|contract(?:ual)?|taxation|income tax|tax rate|finance|financial planning|economics|investment|stock market|कानून|कानूनी सलाह|कानूनी प्रभाव|अधिनियम|न्यायालय का फैसला|अनुबंध(?:ात्मक)? कानून|कराधान|आयकर|कर की दर|वित्तीय योजना|अर्थशास्त्र|निवेश|शेयर बाजार/i,
     guide: "LAW/FINANCE/ECONOMICS: state jurisdiction, date and assumptions; distinguish statute, regulation, judgment, policy and opinion; prefer primary official sources; explain uncertainty and material risks; do not present general information as individualized legal, tax or investment advice."
   },
   {
