@@ -18,7 +18,7 @@ const MODES = [
   },
   {
     id: "pattern_analysis",
-    pattern: /(?:\bpattern\s+(?:recognition|analysis)\b|\bpatterns?\s+(?:(?:and|&)\\s+trends?|in\s+(?:data|images?|text))\b|\bpattern\s+और\s+trend\b|\bidentify\s+patterns?\b|\brecognize\s+patterns?\b|\btrend\s+analysis\b|\banomal(?:y|ies)\b|\brecurring\s+patterns?\b|\brecurring\s+structure\b|\brepeated\s+(?:patterns?|structure)\b|पैटर्न\s+(?:पहचान|विश्लेषण|और\s+रुझान)|रुझान\s+विश्लेषण|असामान्यता|दोहराव|आवर्ती\s+संरचना)/i,
+    pattern: /(?:\bpattern\s+(?:recognition|analysis)\b|\bpatterns?\s+(?:(?:and|&)\s+trends?|in\s+(?:data|images?|text))\b|\bpattern\s+और\s+trend\b|\bidentify\s+patterns?\b|\brecognize\s+patterns?\b|\btrend\s+analysis\b|\banomal(?:y|ies)\b|\brecurring\s+patterns?\b|\brecurring\s+structure\b|\brepeated\s+(?:patterns?|structure)\b|पैटर्न\s+(?:पहचान|विश्लेषण|और\s+रुझान)|रुझान\s+विश्लेषण|असामान्यता|दोहराव|आवर्ती\s+संरचना)/i,
     guide: "PATTERN ANALYSIS: define the observations and comparison baseline; identify repeated structure and exceptions; separate signal from noise; test sample size, selection effects, confounders and spurious correlation; report uncertainty and avoid causal claims from correlation alone."
   },
   {
