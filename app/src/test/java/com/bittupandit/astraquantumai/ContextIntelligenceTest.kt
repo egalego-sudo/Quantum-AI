@@ -85,7 +85,7 @@ class ContextIntelligenceTest {
         )
         assertTrue(result.contains("QUANTUM AI: नया उत्तर"))
         assertFalse(result.contains("उपयोगकर्ता: पुराना संदर्भ"))
-        assertFalse(result.contains("QUANTUM AI: नया उत"))
+        assertFalse(result.contains("QUANTUM AI: नया उत\n"))
     }
 
     @Test fun delimiterInjectionIsNeutralizedAndWrappedContextRemainsClosed() {
