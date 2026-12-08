@@ -8,7 +8,7 @@ import { buildCapabilityInstructions } from "./capability-specialization.js";
 const MODES = [
   {
     id: "root_cause",
-    pattern: /root cause|कारण|जड़|समस्या.*(क्यों|कहाँ)|त्रुटि|error|bug|debug|failure|विफल|breaks?/i,
+    pattern: /root cause|root-cause|error message|runtime error|stack trace|debugging|debug|bug report|reproduction steps|failure analysis|त्रुटि संदेश|तकनीकी खराबी|मूल कारण|जड़ कारण|विफलता का कारण|समस्या का कारण/i,
     guide: "ROOT-CAUSE CHECK: define the observed symptom; separate symptom from cause; list plausible causes; rank by evidence; test the leading cause; propose a reversible fix; specify a regression check."
   },
   {
@@ -33,12 +33,12 @@ const MODES = [
   },
   {
     id: "decision",
-    pattern: /decide|decision|choose|compare|comparison|कौन.*(सही|बेहतर)|तुलना|निर्णय|विकल्प|strategy|रणनीति/i,
+    pattern: /decision|decide between|choose between|compare (?:these|the|two|three|available) options|comparison of options|trade.?off|कौन सा विकल्प|किसे चुनूँ|विकल्पों की तुलना|निर्णय लेना|निर्णय में मदद/i,
     guide: "DECISION CHECK: state the goal and hard constraints; compare viable options on benefits, cost, risk, reversibility and evidence; identify trade-offs; recommend one option with conditions that would change the recommendation."
   },
   {
     id: "research",
-    pattern: /research|शोध|paper|प्रमाण|source|citation|literature|अध्ययन|स्रोत|सत्यापन|verify/i,
+    pattern: /research|literature review|research paper|peer.?reviewed|citation|bibliography|systematic review|meta.?analysis|शोध|अनुसंधान|साहित्य समीक्षा|शोधपत्र|संदर्भ सूची|स्रोतों सहित|प्रमाण-आधारित अध्ययन/i,
     guide: "RESEARCH CHECK: define the question and scope; distinguish primary research, reviews, metadata and tertiary sources; evaluate methods, date, sample and limitations; compare agreement/conflict; cite only supplied or actually retrieved sources; mark unsupported claims UNVERIFIED."
   },
   {
@@ -53,7 +53,7 @@ const MODES = [
   },
   {
     id: "ai_engineering",
-    pattern: /transformer|neural network|tokenizer|pretrain|fine.?tun|llm|foundation model|rag|retrieval|agent|multimodal|quantization|inference|language model|एआई मॉडल|एआई|कृत्रिम बुद्धिमत्ता/i,
+    pattern: /transformer model|neural network|tokenizer|pre.?training|fine.?tun(?:e|ing)|\bllm\b|foundation model|\brag\b|retrieval.?augmented|AI agent|agentic workflow|multimodal model|quantization|model inference|language model|एआई मॉडल|कृत्रिम बुद्धिमत्ता|मशीन लर्निंग मॉडल/i,
     guide: "AI ENGINEERING CHECK: distinguish prompt orchestration from trained model capability; define data provenance/licensing, architecture, compute budget and evaluation split; prevent train/test contamination; measure quality, latency, memory and safety; compare against a baseline; do not claim capability without benchmark evidence."
   },
   {
@@ -83,17 +83,17 @@ const MODES = [
   },
   {
     id: "history_archaeology",
-    pattern: /history|historical|archaeolog|epigraph|inscription|chronolog|इतिहास|पुरातत्व|अभिलेख|शिलालेख|सभ्यता|कालक्रम/i,
+    pattern: /historical evidence|historical event|history of|archaeolog|epigraph|inscription|chronolog|इतिहास का विश्लेषण|ऐतिहासिक साक्ष्य|ऐतिहासिक घटना|पुरातत्व|अभिलेख|शिलालेख|कालक्रम/i,
     guide: "HISTORY/ARCHAEOLOGY: separate contemporary primary sources, inscriptions/material evidence, later chronicles, oral tradition and modern interpretation; check provenance, dating method, stratigraphic context and chronology; identify contested interpretations and avoid projecting modern categories backwards."
   },
   {
     id: "philosophy_ethics",
-    pattern: /philosoph|ethic|epistemolog|metaphysic|moral theory|दर्शन|दर्शनशास्त्र|नीतिशास्त्र|ज्ञानमीमांसा|तत्वमीमांसा/i,
+    pattern: /philosoph(?:y|ical|er)|ethic(?:s|al)|epistemolog|metaphysic|moral theory|philosophical argument|दर्शनशास्त्र|दार्शनिक विचार|नीतिशास्त्र|ज्ञानमीमांसा|तत्वमीमांसा/i,
     guide: "PHILOSOPHY/ETHICS: define the central concepts and question type; identify premises and normative assumptions; compare relevant schools fairly; present the strongest counterargument; distinguish conceptual analysis, empirical claim and value judgment."
   },
   {
     id: "law_finance_economics",
-    pattern: /legal|law|statute|regulation|court|contract|tax|finance|financial|economics|investment|market|कानून|कानूनी|अधिनियम|न्यायालय|अनुबंध|कर|वित्त|अर्थशास्त्र|निवेश|बाजार/i,
+    pattern: /\blegal advice\b|\blaw(?:yer|suit|ful)?\b|statute|regulation|court ruling|court judgment|contract law|taxation|income tax|tax rate|finance|financial planning|economics|investment|stock market|कानून|कानूनी सलाह|अधिनियम|न्यायालय का फैसला|अनुबंध कानून|कराधान|आयकर|कर की दर|वित्तीय योजना|अर्थशास्त्र|निवेश|शेयर बाजार/i,
     guide: "LAW/FINANCE/ECONOMICS: state jurisdiction, date and assumptions; distinguish statute, regulation, judgment, policy and opinion; prefer primary official sources; explain uncertainty and material risks; do not present general information as individualized legal, tax or investment advice."
   },
   {
@@ -113,7 +113,7 @@ const MODES = [
   },
   {
     id: "mathematics",
-    pattern: /mathematics|algebra|geometry|calculus|theorem|proof|probability|statistics|गणित|बीजगणित|ज्यामिति|कलन|प्रमेय|प्रमाण|प्रायिकता|सांख्यिकी/i,
+    pattern: /mathematics|algebra|geometry|calculus|theorem|mathematical proof|probability|statistics|गणित|बीजगणित|ज्यामिति|कलन|प्रमेय|गणितीय प्रमाण|प्रायिकता|सांख्यिकी/i,
     guide: "MATHEMATICS: state definitions and assumptions; show a verifiable derivation; distinguish proof from numerical evidence or heuristic; check domains, edge cases, units and alternative solution paths."
   },
   {
@@ -128,7 +128,7 @@ const MODES = [
   },
   {
     id: "scientific_analysis",
-    pattern: /physics|chemistry|biology|math|calculus|algebra|science|scientific|वैज्ञानिक|विज्ञान|भौतिक|रसायन|जीव|गणित|सूत्र|equation/i,
+    pattern: /\bscience\b|\bscientific method\b|\bscientific analysis\b|\bscientific explanation\b|वैज्ञानिक पद्धति|वैज्ञानिक विश्लेषण|विज्ञान का सिद्धांत|वैज्ञानिक आधार/i,
     guide: "SCIENTIFIC CHECK: define quantities and units; state assumptions and applicable domain; check dimensions, boundary cases and uncertainty; distinguish observation, model, interpretation and hypothesis; do not overstate causality."
   }
 ];
@@ -146,16 +146,29 @@ export function extractCurrentUserRequest(prompt) {
   return request.trim();
 }
 
+const SCIENTIFIC_DOMAIN_MODES = new Set([
+  "physics", "chemistry", "biology", "mathematics", "astronomy_space"
+]);
+
+function getSelectedModes(prompt) {
+  const request = extractCurrentUserRequest(prompt);
+  if (!request) return [];
+  const matched = MODES.filter(mode => mode.id !== "scientific_analysis" && mode.pattern.test(request));
+  const hasSpecificScientificDomain = matched.some(mode => SCIENTIFIC_DOMAIN_MODES.has(mode.id));
+  if (!hasSpecificScientificDomain && MODES.find(mode => mode.id === "scientific_analysis")?.pattern.test(request)) {
+    matched.push(MODES.find(mode => mode.id === "scientific_analysis"));
+  }
+  return matched.slice(0, 20);
+}
+
 export function selectReasoningModes(prompt) {
-  const value = String(prompt || "").trim();
-  if (!value) return [];
-  return MODES.filter(mode => mode.pattern.test(value)).map(mode => mode.id);
+  return getSelectedModes(prompt).map(mode => mode.id);
 }
 
 export function buildReasoningInstructions(prompt) {
-  const modes = MODES.filter(mode => mode.pattern.test(String(prompt || "")));
-  if (!String(prompt || "").trim()) return "";
-  const selected = modes.slice(0, 20);
+  const request = extractCurrentUserRequest(prompt);
+  if (!request) return "";
+  const selected = getSelectedModes(request);
   const guides = selected.map(mode => mode.guide);
   if (!guides.length) {
     guides.push("GENERAL ANALYSIS CHECK: identify the actual question, constraints and unknowns; separate facts, assumptions and inference; address each requested part; check for contradictions and edge cases; state limitations.");
@@ -164,7 +177,7 @@ export function buildReasoningInstructions(prompt) {
     "[TASK-SPECIFIC QUALITY CHECKLIST — use silently; do not reveal private chain-of-thought]",
     "UNIVERSAL REASONING WORKFLOW: identify the goal, constraints and every sub-question; decompose complex work into testable parts; distinguish verified facts, assumptions, estimates, hypotheses and unknowns; separate symptoms from root causes; compare plausible explanations and alternatives; inspect premises, contradictions, counterexamples and edge cases; design research or falsifiable tests when evidence is missing; verify calculations, units and examples; give ordered steps, risks and success criteria; audit the answer for omissions, prior-response errors and limitations.",
     ...guides,
-    buildCapabilityInstructions(prompt),
+    buildCapabilityInstructions(request),
     "FINAL SELF-CHECK: answer the user's actual request; do not invent facts, sources, tool use or test results. Give a concise rationale, evidence, uncertainty and limitations—not hidden internal reasoning."
   ].filter(Boolean).join("\n");
 }
