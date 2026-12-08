@@ -44,9 +44,9 @@ function cleanText(value, maxBytes, label) {
 
 function redactSecrets(value) {
   return String(value)
-    .replace(/[\\r\\n\\t]+/g, " ")
-    .replace(/Bearer\\s+[A-Za-z0-9._~+\\/-]+=*/gi, "Bearer [REDACTED]")
-    .replace(/\\b(api[_-]?key|access[_-]?token|auth[_-]?token|token|password|secret)\\b(\\s*[:=]\\s*)[^\\s,;]+/gi, "$1$2[REDACTED]");
+    .replace(/[\r\n\t]+/g, " ")
+    .replace(/Bearer\s+[A-Za-z0-9._~+\/-]+=*/gi, "Bearer [REDACTED]")
+    .replace(/\b(api[_-]?key|access[_-]?token|auth[_-]?token|token|password|secret)\b(\s*[:=]\s*)[^\s,;]+/gi, "$1$2[REDACTED]");
 }
 
 function safeMessage(error) {

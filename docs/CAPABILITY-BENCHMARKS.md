@@ -22,6 +22,10 @@ Call \`runCapabilityBenchmark\` with:
   a prompt and a review rubric.
 - \`invoke\`: an adapter that actually calls the configured model/provider and
   returns response text, optionally with provider/model/token metadata.
+  It must honor the supplied `AbortSignal` (for example, pass it to the provider SDK's
+  request/fetch call). On timeout the runner aborts the signal, but JavaScript
+  cannot forcibly stop an adapter that ignores cancellation; such an adapter
+  may continue consuming resources or incurring provider charges.
 - \`evaluator\`: an evaluator with a stable \`id\` and an async \`evaluate\` method.
   It returns \`passed\`, optional normalized \`score\` from 0 to 1, evidence and
   limitations.
