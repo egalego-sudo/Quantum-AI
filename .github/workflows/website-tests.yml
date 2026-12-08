@@ -30,7 +30,7 @@ jobs:
           node-version: 22
       - name: Install pinned dependencies
         working-directory: website
-        run: npm install --no-audit --no-fund
+        run: npm ci --no-audit --no-fund
       - name: Upload generated npm lockfile
         uses: actions/upload-artifact@v4
         with:
@@ -52,7 +52,7 @@ jobs:
           node-version: 22
       - name: Install pinned dependencies
         working-directory: website
-        run: npm install --no-audit --no-fund
+        run: npm ci --no-audit --no-fund
       - name: Install Chromium and system dependencies
         working-directory: website
         run: npx playwright install --with-deps chromium
