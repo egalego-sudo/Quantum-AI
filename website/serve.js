@@ -1,4 +1,5 @@
 import { createServer } from "node:http";
+import { isIP } from "node:net";
 import { readFile } from "node:fs/promises";
 import { resolve, extname, sep } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -54,7 +55,9 @@ async function handleGenerate(req, res, apiHandler) {
     return send(res, 400, JSON.stringify({ error: "Invalid prompt" }));
   }
   try {
-    const result = await apiHandler(payload);
+    const rawClientIp = String(req.headers["cf-connecting-ip"] || "").trim();
+    const clientIp = isIP(rawClientIp) ? rawClientIp : "";
+    const result = await apiHandler(payload, { clientIp });
     return send(res, result.status ?? 200, result.body ?? JSON.stringify({ error: "Empty response" }));
   } catch {
     return send(res, 502, JSON.stringify({ error: "AI service unavailable" }));
@@ -70,13 +73,14 @@ export function createBackendProxy(baseUrl, { accessToken, fetchImpl = fetch, ti
     throw new Error("BACKEND_URL must use HTTPS (except localhost development)");
   }
   if (upstream.username || upstream.password) throw new Error("Credentials must not be embedded in BACKEND_URL");
-  return async payload => {
+  return async (payload, { clientIp = "" } = {}) => {
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), timeoutMs);
     try {
       const response = await fetchImpl(new URL(API_PATH, upstream), {
         method: "POST",
-        headers: { "Content-Type": "application/json", "Accept": "application/json", "Authorization": "Bearer " + accessToken },
+        headers: { "Content-Type": "application/json", "Accept": "application/json", "Authorization": "Bearer " + accessToken,
+          ...(isIP(clientIp) ? { "CF-Connecting-IP": clientIp } : {}) },
         body: JSON.stringify(payload), signal: controller.signal, redirect: "error"
       });
       const reader = response.body?.getReader();
