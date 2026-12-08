@@ -270,3 +270,60 @@ test("generic Hindi what-is/how-it-works questions do not force education mode",
   assert.equal(selectReasoningModes("यह कैसे काम करता है?").includes("education"), false);
   assert.equal(selectReasoningModes("इसे समझाइए").includes("education"), true);
 });
+
+
+test("ordinary prompts do not trigger broad reasoning modes", () => {
+  const cases = [
+    ["Explain how photosynthesis works", "education"],
+    ["Write a Python script to rename files", "language_literature"],
+    ["इस ऐप का प्रयोग कैसे करें?", "experiment"],
+    ["What is Ohm's law?", "law_finance_economics"],
+    ["Show me the chat history of my last session", "history_archaeology"],
+    ["Explain genetic algorithms for optimization", "biology"],
+    ["What design pattern should I use for a plugin system?", "pattern_analysis"],
+    ["Is this a social engineering attack?", "engineering"],
+    ["Which mechanics does the car need?", "physics"],
+    ["What does the word evolution mean?", "biology"],
+    ["Explain the complexity of this situation", "computer_science"],
+    ["This pattern is useful", "pattern_analysis"]
+  ];
+  for (const [prompt, forbidden] of cases) {
+    assert.equal(selectReasoningModes(prompt).includes(forbidden), false, prompt);
+  }
+});
+
+test("specific scientific terms still select their domain modes", () => {
+  const cases = [
+    ["Explain photosynthesis", "biology"],
+    ["How does DNA replication work?", "biology"],
+    ["What is RNA?", "biology"],
+    ["Explain enzymes in digestion", "biology"],
+    ["Describe mitosis in cells", "biology"],
+    ["What is a genetic disorder?", "biology"],
+    ["Explain quantum mechanics", "physics"],
+    ["Analyze fluid mechanics", "physics"],
+    ["Design a scientific experiment", "experiment"],
+    ["प्रयोगशाला में वैज्ञानिक प्रयोग की योजना बनाइए", "experiment"],
+    ["जीव विज्ञान में कोशिका विभाजन समझाइए", "biology"],
+    ["इस engineering design की reliability जाँचें", "engineering"],
+    ["भारत के इतिहास का विश्लेषण करें", "history_archaeology"],
+    ["इस कानूनी प्रभाव का विश्लेषण करें", "law_finance_economics"],
+    ["इस डेटा में pattern और trend पहचानो", "pattern_analysis"]
+  ];
+  for (const [prompt, expected] of cases) {
+    assert.ok(selectReasoningModes(prompt).includes(expected), prompt);
+  }
+});
+
+test("general scientific fallback is used only without a specific domain", () => {
+  assert.ok(selectReasoningModes("Explain the scientific method").includes("scientific_analysis"));
+  assert.equal(selectReasoningModes("Explain photosynthesis").includes("scientific_analysis"), false);
+  assert.equal(selectReasoningModes("What is Ohm's law?").includes("scientific_analysis"), false);
+});
+
+test("public reasoning exports and instruction behavior remain stable", () => {
+  assert.deepEqual(selectReasoningModes(""), []);
+  assert.equal(typeof buildReasoningInstructions, "function");
+  assert.match(buildReasoningInstructions("Explain photosynthesis"), /BIOLOGY CHECK/);
+  assert.match(buildReasoningInstructions("नमस्ते"), /GENERAL ANALYSIS CHECK/);
+});

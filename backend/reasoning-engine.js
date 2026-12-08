@@ -18,7 +18,7 @@ const MODES = [
   },
   {
     id: "pattern_analysis",
-    pattern: /pattern|trend|anomal|recurring|repeated|पैटर्न|रुझान|असामान्यता|दोहराव|आवर्ती/i,
+    pattern: /(?:\bpattern\s+(?:recognition|analysis)\b|\bpatterns?\s+(?:and|in)\s+(?:trends?|data|images?|text)\b|\bidentify\s+patterns?\b|\brecognize\s+patterns?\b|\btrend\s+analysis\b|\banomal(?:y|ies)\b|\brecurring\s+(?:pattern|structure)\b|\brepeated\s+(?:pattern|structure)\b|पैटर्न\s+(?:पहचान|विश्लेषण|और\s+रुझान)|रुझान\s+विश्लेषण|असामान्यता|दोहराव|आवर्ती\s+संरचना)/i,
     guide: "PATTERN ANALYSIS: define the observations and comparison baseline; identify repeated structure and exceptions; separate signal from noise; test sample size, selection effects, confounders and spurious correlation; report uncertainty and avoid causal claims from correlation alone."
   },
   {
@@ -43,7 +43,7 @@ const MODES = [
   },
   {
     id: "experiment",
-    pattern: /hypothes|परिकल्पना|experiment|प्रयोग|test.*(plan|design)|परीक्षण.*(योजना|डिजाइन)|simulation|सिमुलेशन/i,
+    pattern: /(?:\bhypothes(?:is|es|e)\b|\bscientific\s+experiment\b|\blab(?:oratory)?\s+experiment\b|\bexperiment\s+(?:design|plan|protocol|results?)\b|\bexperimental\s+(?:study|design|method|setup)\b|\bconduct\s+(?:an?\s+)?experiment\b|\bsimulation\b|परिकल्पना|वैज्ञानिक\s+प्रयोग|प्रयोगशाला|प्रायोगिक|प्रयोग\s+(?:की\s+)?(?:योजना|डिजाइन|विधि)|परीक्षण\s*(?:योजना|डिजाइन)|सिमुलेशन)/i,
     guide: "EXPERIMENT CHECK: state a falsifiable hypothesis; define independent/dependent variables, controls, sample/data, procedure and metrics; identify confounders and safety limits; predefine what result supports or rejects the hypothesis."
   },
   {
@@ -58,7 +58,7 @@ const MODES = [
   },
   {
     id: "physics",
-    pattern: /physics|mechanics|electromagnet|thermodynamic|optics|quantum mechanics|quantum physics|quantum computing|भौतिकी|यांत्रिकी|विद्युतचुंबकत्व|ऊष्मागतिकी|प्रकाशिकी|क्वांटम यांत्रिकी|क्वांटम भौतिकी|क्वांटम कंप्यूटिंग/i,
+    pattern: /(?:\bphysics\b|\bquantum\s+mechanics\b|\bclassical\s+mechanics\b|\bfluid\s+mechanics\b|\bcelestial\s+mechanics\b|\bmechanics\s+of\s+(?:materials|motion|fluids)\b|\belectromagnet(?:ism|ic)\b|\bthermodynamic(?:s)?\b|\boptics\b|\bquantum\s+physics\b|\bquantum\s+computing\b|भौतिकी|भौतिक\s+विज्ञान|यांत्रिकी\s+(?:विज्ञान|का\s+सिद्धांत)|विद्युतचुंबकत्व|ऊष्मागतिकी|प्रकाशिकी|क्वांटम\s+यांत्रिकी|क्वांटम\s+भौतिकी|क्वांटम\s+कंप्यूटिंग)/i,
     guide: "PHYSICS CHECK: define the physical system, reference frame, initial/boundary conditions and SI units; identify the governing laws and their validity range; check dimensions, conservation laws, approximations and measurement uncertainty; distinguish model predictions from observations."
   },
   {
@@ -68,7 +68,7 @@ const MODES = [
   },
   {
     id: "biology",
-    pattern: /biology|biological|genetic|genome|cell biology|ecology|evolution|जीवविज्ञान|जीव विज्ञान|आनुवंशिकी|जीनोम|कोशिका|पारिस्थितिकी|विकासवाद/i,
+    pattern: /(?:\bbiology\b|\bbiological\b|\bgenetic\s+(?:disorder|disease|mutation|inheritance|variation|testing|research)\b|\bgenetics\b|\bgenome\b|\bcell\s+biology\b|\becology\b|\bphotosynthesis\b|\bDNA\b|\bRNA\b|\benzymes?\b|\bmitosis\b|\bmeiosis\b|\bcell\s+division\b|\bprotein\s+synthesis\b|\bbiological\s+evolution\b|\bevolution\s+of\s+species\b|जीवविज्ञान|जीव\s+विज्ञान|आनुवंशिकी|आनुवंशिक\s+(?:विकार|रोग|उत्परिवर्तन)|जीनोम|डीएनए|आरएनए|प्रकाश\s+संश्लेषण|एंजाइम|कोशिका\s+विभाजन|समसूत्री|अर्धसूत्री|पारिस्थितिकी|प्रजातियों\s+का\s+विकास)/i,
     guide: "BIOLOGY CHECK: identify organism, biological level and environmental context; distinguish mechanism, correlation and evolutionary explanation; assess study design, sample size, controls, reproducibility and species limits; avoid extending population findings to an individual without evidence."
   },
   {
@@ -78,12 +78,12 @@ const MODES = [
   },
   {
     id: "engineering",
-    pattern: /engineering|mechanical design|electrical design|civil engineering|systems engineering|इंजीनियरिंग|अभियांत्रिकी|यांत्रिक डिजाइन|विद्युत डिजाइन|सिविल इंजीनियरिंग/i,
+    pattern: /(?:\bengineering\s+(?:design|analysis|project|principles|feasibility|requirements?)\b|\bmechanical\s+engineering\b|\belectrical\s+engineering\b|\bcivil\s+engineering\b|\bsystems\s+engineering\b|\bsoftware\s+engineering\b|\bengineering\s+calculations?\b|अभियांत्रिकी\s+(?:डिजाइन|विश्लेषण|परियोजना|व्यवहार्यता)|इंजीनियरिंग\s+(?:डिजाइन|विश्लेषण|परियोजना|व्यवहार्यता)|यांत्रिक\s+अभियांत्रिकी|विद्युत\s+अभियांत्रिकी|सिविल\s+इंजीनियरिंग)/i,
     guide: "ENGINEERING CHECK: define requirements, operating environment, interfaces and failure modes; compare designs against safety factors, reliability, maintainability, cost and constraints; state standards/version assumptions; use calculations, simulation and physical testing as distinct evidence levels."
   },
   {
     id: "history_archaeology",
-    pattern: /historical evidence|historical event|history of|archaeolog|epigraph|inscription|chronolog|इतिहास का विश्लेषण|ऐतिहासिक साक्ष्य|ऐतिहासिक घटना|पुरातत्व|अभिलेख|शिलालेख|कालक्रम/i,
+    pattern: /(?:\bhistorical\s+(?:evidence|event|records?|sources?)\b|\bhistory\s+of\s+(?:science|technology|india|ancient\s+rome|ancient\s+egypt|computing|art|literature|civilization|civilisations?)\b|\barchaeolog(?:y|ical)\b|\bepigraph(?:y|ic)\b|\binscriptions?\b|\bchronolog(?:y|ical)\b|इतिहास\s+का\s+विश्लेषण|ऐतिहासिक\s+(?:साक्ष्य|घटना|अभिलेख)|पुरातत्व|अभिलेख|शिलालेख|कालक्रम)/i,
     guide: "HISTORY/ARCHAEOLOGY: separate contemporary primary sources, inscriptions/material evidence, later chronicles, oral tradition and modern interpretation; check provenance, dating method, stratigraphic context and chronology; identify contested interpretations and avoid projecting modern categories backwards."
   },
   {
@@ -93,7 +93,7 @@ const MODES = [
   },
   {
     id: "law_finance_economics",
-    pattern: /\blegal advice\b|\blegal implications?\b|\blaw(?:yer|suit|ful)?\b|statute|regulation|court ruling|court judgment|contract(?:ual)?|taxation|income tax|tax rate|finance|financial planning|economics|investment|stock market|कानून|कानूनी सलाह|कानूनी प्रभाव|अधिनियम|न्यायालय का फैसला|अनुबंध(?:ात्मक)? कानून|कराधान|आयकर|कर की दर|वित्तीय योजना|अर्थशास्त्र|निवेश|शेयर बाजार/i,
+    pattern: /(?:\blegal\s+advice\b|\blegal\s+implications?\b|\blawyer\b|\blawsuit\b|\blawful\b|\bstatute\b|\bregulations?\b|\bcourt\s+(?:ruling|judgment)\b|\bcontract(?:ual)?\s+(?:law|terms?|obligations?)\b|\btaxation\b|\bincome\s+tax\b|\btax\s+rate\b|\bfinance\b|\bfinancial\s+planning\b|\beconomics\b|\binvestment\b|\bstock\s+market\b|कानूनी\s+(?:सलाह|प्रभाव)|अधिनियम|विनियमन|न्यायालय\s+का\s+फैसला|अनुबंध(?:ात्मक)?\s+कानून|कराधान|आयकर|कर\s+की\s+दर|वित्तीय\s+योजना|अर्थशास्त्र|निवेश|शेयर\s+बाजार)/i,
     guide: "LAW/FINANCE/ECONOMICS: state jurisdiction, date and assumptions; distinguish statute, regulation, judgment, policy and opinion; prefer primary official sources; explain uncertainty and material risks; do not present general information as individualized legal, tax or investment advice."
   },
   {
@@ -103,7 +103,7 @@ const MODES = [
   },
   {
     id: "language_literature",
-    pattern: /linguistic|language science|literature|literary|grammar|translation|transliteration|script|भाषाविज्ञान|भाषा विज्ञान|साहित्य|व्याकरण|अनुवाद|लिपि/i,
+    pattern: /(?:\blinguistic\b|\blanguage\s+science\b|\bliterature\b|\bliterary\b|\bgrammar\b|\btranslation\b|\btransliteration\b|\bwriting\s+system\b|\bscript\s+(?:writing|translation|transliteration)\b|भाषाविज्ञान|भाषा\s+विज्ञान|साहित्य|व्याकरण|अनुवाद|लिपि\s+(?:लेखन|अनुवाद))/i,
     guide: "LANGUAGE/LITERATURE: identify language, dialect, script, period and genre; distinguish literal translation from interpretation; note textual variants and transliteration choices; support historical language claims with dated primary evidence."
   },
   {
@@ -123,7 +123,7 @@ const MODES = [
   },
   {
     id: "education",
-    pattern: /\b(teach|explain|learn|lesson|beginner|expert)\b|समझाओ|समझाइए|सीखना|शिक्षा|पढ़ाई/i,
+    pattern: /(?:\bteach\s+me\b|\bteaching\s+(?:guide|plan|material)\b|\blearning\s+path\b|\bstudy\s+guide\b|\blesson\s+plan\b|\btutorial\b|\bbeginner(?:'s)?\s+guide\b|\bfrom\s+beginner\s+to\s+(?:advanced|expert)\b|\bfrom\s+scratch\b|\bexplain\s+(?:the\s+)?(?:concept|basics|fundamentals|in\s+simple\s+terms)\b|समझाइए|समझाओ|मुझे\s+सिखाइए|सीखने\s+का\s+मार्ग|पढ़ाई\s+की\s+योजना|पाठ\s+योजना|शुरुआत\s+से)/i,
     guide: "EDUCATION CHECK: identify the learner's starting level; define terms; explain from foundations to the requested depth; use a worked example and a misconception check; distinguish established knowledge from simplified analogy."
   },
   {
