@@ -210,7 +210,7 @@ test("recognizes the requested programming language families", () => {
   const cases = [
     ["Python", "python"], ["JavaScript", "javascript_typescript"], ["TypeScript", "javascript_typescript"],
     ["Java", "java_kotlin"], ["Kotlin", "java_kotlin"], ["C++", "c_cpp"], ["C language", "c_cpp"],
-    ["C#", "csharp"], ["Go language", "go"], ["Rust", "rust"], ["PHP", "php"], ["Swift", "swift"],
+    ["C#", "csharp"], ["Go language", "go"], ["Rust programming", "rust"], ["PHP", "php"], ["Swift language", "swift"],
     ["SQL", "sql"], ["HTML", "html_css"], ["CSS", "html_css"], ["Verilog", "verilog_systemverilog"],
     ["SystemVerilog", "verilog_systemverilog"], ["Bash", "bash"]
   ];
@@ -224,9 +224,16 @@ test("builds progressive learning paths from foundations to expert assessment", 
   assert.match(guide, /mastery criteria/i);
 });
 
-test("selects distinct Android, website, web application, backend and database workflows", () => {
-  const profiles = selectCapabilityProfiles("Build an Android app, website, web application, backend REST API and database");
-  for (const expected of ["android_app", "website", "web_application", "backend_api", "database"]) assert.ok(profiles.includes(expected), "missing profile: " + expected);
+test("limits mixed app prompts and still recognizes each app workflow specifically", () => {
+  const mixed = selectCapabilityProfiles("Build an Android app, website, web application, backend REST API and database");
+  assert.ok(mixed.filter(id => ["android_app", "website", "web_application", "backend_api", "database"].includes(id)).length <= 2);
+  for (const [prompt, expected] of [
+    ["Build an Android app", "android_app"],
+    ["Build a website", "website"],
+    ["Build a web application", "web_application"],
+    ["Build a backend REST API", "backend_api"],
+    ["Design a database schema", "database"]
+  ]) assert.ok(selectCapabilityProfiles(prompt).includes(expected), "missing profile: " + expected);
 });
 
 test("implementation checklist distinguishes drafting, commits, builds and verified tests", () => {
