@@ -39,3 +39,28 @@ test("integrates the actual universal capability profiles", () => {
   assert.match(guide, /MATHEMATICS/i);
   assert.match(guide, /PATENT \/ FEASIBILITY/i);
 });
+
+
+test("full integration keeps ambiguous ordinary English and Hindi prompts unclassified", () => {
+  const cases = [
+    ["Is vitamin c good for skin?", "c_cpp"],
+    ["Explain how a lymph node works", "javascript_typescript"],
+    ["Give me a study plan for exams", "evidence_based_study"],
+    ["Fix this bug step by step", "progressive_learning"],
+    ["Learn from my mistakes in code review", "progressive_learning"],
+    ["Improve accessibility of my Python desktop GUI", "html_css"],
+    ["इस संदर्भ में क्या बदलें?", "evidence_based_study"]
+  ];
+  for (const [prompt, forbidden] of cases) {
+    assert.equal(selectCapabilityProfiles(prompt).includes(forbidden), false, prompt);
+  }
+});
+
+test("standalone ambiguous technology words do not select language profiles", () => {
+  for (const word of ["react", "node", "rust", "swift"]) {
+    const profiles = selectCapabilityProfiles(word);
+    assert.equal(profiles.includes("javascript_typescript"), false, word);
+    assert.equal(profiles.includes("rust"), false, word);
+    assert.equal(profiles.includes("swift"), false, word);
+  }
+});
