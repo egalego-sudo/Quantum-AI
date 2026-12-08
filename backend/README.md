@@ -133,3 +133,11 @@ Opt-in cloud memory API (requires a signed-in account JWT; the legacy shared app
 Cloud memory is durable PostgreSQL JSONB storage with per-user row-level security, owner indexes and bounded tags/content. Retrieval is lexical, not embeddings/vector search. The app must present a clear opt-in and controls to inspect/delete memory before exposing these endpoints in its UI.
 
 - `POST /v1/auth/delete-account` — bearer session plus JSON `{ "password" }`; requires current-password reauthentication and deletes the Supabase Auth user. The database foreign-key cascades remove the profile and that account's cloud memory. Treat this as an irreversible user-requested operation.
+
+## Website server-to-server access
+
+- Optional `WEBSITE_API_TOKEN` authorizes the QUANTUM AI website proxy for `POST /v1/generate` only.
+- The value must be exactly 64 lowercase hexadecimal characters, generated with `openssl rand -hex 32`.
+- Configure the same value as `WEBSITE_API_TOKEN` on this backend and `BACKEND_APP_ACCESS_TOKEN` on the website web service.
+- This token does not authorize research, memory, quantum, agent, account, or admin routes. It does not replace or rotate `APP_ACCESS_TOKEN`, and the Android app continues using its existing authentication.
+- Keep the token in the hosting provider's private environment settings. Never commit it or expose it to browser JavaScript.
