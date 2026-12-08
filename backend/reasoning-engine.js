@@ -88,7 +88,7 @@ const MODES = [
   },
   {
     id: "philosophy_ethics",
-    pattern: /philosoph(?:y|ical|er)|ethic(?:s|al)|epistemolog|metaphysic|moral theory|philosophical argument|दर्शनशास्त्र|दार्शनिक विचार|नीतिशास्त्र|ज्ञानमीमांसा|तत्वमीमांसा/i,
+    pattern: /philosoph(?:y|ical|er)|ethic(?:s|al)|epistemolog|metaphysic|moral theory|philosophical argument|दर्शनशास्त्र|दर्शन(?:शास्त्र)?|दार्शनिक विचार|नीतिशास्त्र|ज्ञानमीमांसा|तत्वमीमांसा/i,
     guide: "PHILOSOPHY/ETHICS: define the central concepts and question type; identify premises and normative assumptions; compare relevant schools fairly; present the strongest counterargument; distinguish conceptual analysis, empirical claim and value judgment."
   },
   {
@@ -128,7 +128,7 @@ const MODES = [
   },
   {
     id: "scientific_analysis",
-    pattern: /\bscience\b|\bscientific method\b|\bscientific analysis\b|\bscientific explanation\b|वैज्ञानिक पद्धति|वैज्ञानिक विश्लेषण|विज्ञान का सिद्धांत|वैज्ञानिक आधार|वैज्ञानिक|विज्ञान/i,
+    pattern: /\bscience\b|\bscientific method\b|\bscientific analysis\b|\bscientific explanation\b|वैज्ञानिक पद्धति|वैज्ञानिक विश्लेषण|विज्ञान का सिद्धांत|वैज्ञानिक आधार|वैज्ञानिक|(?<![\\p{L}\\p{N}_])विज्ञान(?![\\p{L}\\p{N}_])/iu,
     guide: "SCIENTIFIC CHECK: define quantities and units; state assumptions and applicable domain; check dimensions, boundary cases and uncertainty; distinguish observation, model, interpretation and hypothesis; do not overstate causality."
   }
 ];
