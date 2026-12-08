@@ -58,6 +58,14 @@ function safeEvaluatorText(value, responseText, maxLength) {
   const response = String(responseText || "").trim();
   if (original.length >= 12 && response.length >= 12 &&
       (response.includes(original) || original.includes(response))) return "";
+  // Catch quoted excerpts even when the evaluator adds a prefix/suffix.
+  const windowSize = 24;
+  const step = 8;
+  if (response.length >= windowSize) {
+    for (let offset = 0; offset <= response.length - windowSize; offset += step) {
+      if (original.includes(response.slice(offset, offset + windowSize))) return "";
+    }
+  }
   return redactSecrets(original).slice(0, maxLength);
 }
 
