@@ -9,6 +9,7 @@ import { searchKnowledge, validateKnowledgeCitations } from "./knowledge.js";
 import { buildResearchQueries, rankResearchSources } from "./research-quality.js";
 import { buildReasoningInstructions, extractCurrentUserRequest } from "./reasoning-engine.js";
 import { buildCapabilityInstructions } from "./capability-specialization.js";
+import { buildExplicitLanguageGuide } from "./explicit-language.js";
 import { fitContentToByteBudget, estimateInputBytes, truncateUtf8 } from "./token-budget.js";
 import { classifyCrossrefDoiResult } from "./doi-verification.js";
 import { readLimitedResponseJson, readLimitedResponseText } from "./response-limits.js";
@@ -159,6 +160,8 @@ async function generate(input) {
         "\nEvidence type: " + record.evidence_type + "; review status: " + record.review_status).join("\n\n") +
       "\nUse [KB:record-id] only for claims directly supported by that record. Include its source URL. If it does not answer the question, ignore it. Do not treat retrieval as proof or invent missing details."
     : "";
+  // Detect only the original user prompt. Attachment text/images are separate content parts.
+  const languageGuide = buildExplicitLanguageGuide(prompt);
   const reasoningQuestion = extractCurrentUserRequest(prompt);
   const reasoningGuide = buildReasoningInstructions(reasoningQuestion);
   const capabilityGuide = buildCapabilityInstructions(reasoningQuestion);
@@ -167,6 +170,7 @@ async function generate(input) {
     text: prompt +
       (reasoningGuide ? "\n\n" + reasoningGuide : "") +
       (capabilityGuide ? "\n\n" + capabilityGuide : "") +
+      (languageGuide ? "\n\n" + languageGuide : "") +
       knowledgeContext
   });
   const boundedContent = fitContentToByteBudget(content, Buffer.byteLength(ASTRA_INSTRUCTIONS), GROQ_MAX_INPUT_BYTES);
