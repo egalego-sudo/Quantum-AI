@@ -18,7 +18,7 @@ const MODES = [
   },
   {
     id: "pattern_analysis",
-    pattern: /(?:\bpattern\s+(?:recognition|analysis)\b|\bpatterns?\s+(?:and|in)\s+(?:trends?|data|images?|text)\b|\bidentify\s+patterns?\b|\brecognize\s+patterns?\b|\btrend\s+analysis\b|\banomal(?:y|ies)\b|\brecurring\s+(?:pattern|structure)\b|\brepeated\s+(?:pattern|structure)\b|पैटर्न\s+(?:पहचान|विश्लेषण|और\s+रुझान)|रुझान\s+विश्लेषण|असामान्यता|दोहराव|आवर्ती\s+संरचना)/i,
+    pattern: /(?:\bpattern\s+(?:recognition|analysis)\b|\bpatterns?\s+(?:(?:and|&)\\s+trends?|in\s+(?:data|images?|text))\b|\bpattern\s+और\s+trend\b|\bidentify\s+patterns?\b|\brecognize\s+patterns?\b|\btrend\s+analysis\b|\banomal(?:y|ies)\b|\brecurring\s+patterns?\b|\brecurring\s+structure\b|\brepeated\s+(?:patterns?|structure)\b|पैटर्न\s+(?:पहचान|विश्लेषण|और\s+रुझान)|रुझान\s+विश्लेषण|असामान्यता|दोहराव|आवर्ती\s+संरचना)/i,
     guide: "PATTERN ANALYSIS: define the observations and comparison baseline; identify repeated structure and exceptions; separate signal from noise; test sample size, selection effects, confounders and spurious correlation; report uncertainty and avoid causal claims from correlation alone."
   },
   {
@@ -93,7 +93,7 @@ const MODES = [
   },
   {
     id: "law_finance_economics",
-    pattern: /(?:\blegal\s+advice\b|\blegal\s+implications?\b|\blawyer\b|\blawsuit\b|\blawful\b|\bstatute\b|\bregulations?\b|\bcourt\s+(?:ruling|judgment)\b|\bcontract(?:ual)?\s+(?:law|terms?|obligations?)\b|\btaxation\b|\bincome\s+tax\b|\btax\s+rate\b|\bfinance\b|\bfinancial\s+planning\b|\beconomics\b|\binvestment\b|\bstock\s+market\b|कानूनी\s+(?:सलाह|प्रभाव)|अधिनियम|विनियमन|न्यायालय\s+का\s+फैसला|अनुबंध(?:ात्मक)?\s+कानून|कराधान|आयकर|कर\s+की\s+दर|वित्तीय\s+योजना|अर्थशास्त्र|निवेश|शेयर\s+बाजार)/i,
+    pattern: /(?:\blegal\s+(?:advice|implications?|framework|and\s+financial)\b|\blawyer\b|\blawsuit\b|\blawful\b|\bstatute\b|\bregulations?\b|\bcourt\s+(?:ruling|judgment)\b|\bcontract(?:ual)?\s+(?:law|terms?|obligations?)\b|\btaxation\b|\bincome\s+tax\b|\btax\s+rate\b|\bfinance\b|\bfinancial\s+planning\b|\beconomics\b|\binvestment\b|\bstock\s+market\b|कानूनी\s+(?:सलाह|प्रभाव)|अधिनियम|विनियमन|न्यायालय\s+का\s+फैसला|अनुबंध(?:ात्मक)?\s+कानून|कराधान|आयकर|कर\s+की\s+दर|वित्तीय\s+योजना|अर्थशास्त्र|निवेश|शेयर\s+बाजार)/i,
     guide: "LAW/FINANCE/ECONOMICS: state jurisdiction, date and assumptions; distinguish statute, regulation, judgment, policy and opinion; prefer primary official sources; explain uncertainty and material risks; do not present general information as individualized legal, tax or investment advice."
   },
   {
@@ -118,7 +118,7 @@ const MODES = [
   },
   {
     id: "computer_science",
-    pattern: /computer science|algorithm|data structure|operating system|distributed system|complexity|कंप्यूटर विज्ञान|संगणक विज्ञान|एल्गोरिदम|डेटा संरचना|ऑपरेटिंग सिस्टम|वितरित प्रणाली/i,
+    pattern: /(?:\bcomputer\s+science\b|\btime\s+complexity\b|\bspace\s+complexity\b|\bcomputational\s+complexity\b|\balgorithm(?:ic)?\s+complexity\b|\balgorithms?\b|\bdata\s+structures?\b|\boperating\s+systems?\b|\bdistributed\s+systems?\b|कंप्यूटर\s+विज्ञान|संगणक\s+विज्ञान|एल्गोरिदम|डेटा\s+संरचना|ऑपरेटिंग\s+सिस्टम|वितरित\s+प्रणाली|समय\s+जटिलता|स्थान\s+जटिलता)/i,
     guide: "COMPUTER SCIENCE: define the computational model and input constraints; analyze time/space complexity; state invariants and failure cases; consider concurrency, memory safety, security and version/platform assumptions."
   },
   {
