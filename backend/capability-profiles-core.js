@@ -45,7 +45,8 @@ export function resolveLocalCapabilityProfiles(prompt) {
       appProfiles: [],
       progressiveLearning: false,
       evidenceBasedStudy: false,
-      selectedProfiles: []
+      selectedProfiles: [],
+      profiles: []
     };
   }
 
@@ -64,12 +65,30 @@ export function resolveLocalCapabilityProfiles(prompt) {
     ...(evidenceBasedStudy ? ["evidence_based_study"] : [])
   ]);
 
+  const profileById = new Map([
+    ...languageProfiles,
+    ...appProfiles,
+    ...(progressiveLearning ? [{
+      id: "progressive_learning",
+      guide: "PROGRESSIVE LEARNING PATH: assess prerequisites and target; organize material into foundations, core concepts, applied intermediate work and advanced/expert topics; state measurable outcomes and prerequisites per stage; teach with worked examples, exercises, feedback and cumulative projects; include misconception checks and mastery criteria; adapt pace to demonstrated understanding; never claim mastery without assessment."
+    }] : []),
+    ...(evidenceBasedStudy ? [{
+      id: "evidence_based_study",
+      guide: "EVIDENCE-BASED STUDY: convert the topic into answerable questions; prioritize relevant primary evidence (official records, original datasets, standards, statutes or original studies) and high-quality systematic reviews/meta-analyses where appropriate; assess source authority, provenance, publication date, methods, sample size, controls, conflicts of interest and stated limitations; corroborate material claims with independent sources; distinguish established consensus, contested findings, interpretation, hypothesis and speculation; attach a citation to each material factual claim only when the source was actually retrieved or supplied; never invent citations or bibliographic details; explicitly label claims with insufficient evidence UNVERIFIED and state what evidence would resolve them."
+    }] : [])
+  ]);
+  const profiles = selectedProfiles
+    .map(id => profileById.get(id))
+    .filter(Boolean)
+    .map(profile => ({ id: profile.id, guide: profile.guide }));
+
   return {
     languageProfiles: languageProfiles.map(profile => profile.id),
     appProfiles: appProfiles.map(profile => profile.id),
     progressiveLearning,
     evidenceBasedStudy,
-    selectedProfiles: [...selectedProfiles]
+    selectedProfiles: [...selectedProfiles],
+    profiles
   };
 }
 
@@ -81,19 +100,24 @@ export function buildLocalCapabilityGuides(prompt, resolved = resolveLocalCapabi
   const value = String(prompt ?? "").trim();
   if (!value) return [];
 
-  const languageGuides = resolved.languageProfiles
-    .map(id => LANGUAGE_PROFILES.find(profile => profile.id === id)?.guide)
-    .filter(Boolean);
-  const appGuides = resolved.appProfiles
-    .map(id => APP_PROFILES.find(profile => profile.id === id)?.guide)
-    .filter(Boolean);
-  const guides = [...languageGuides, ...appGuides];
+  const guides = Array.isArray(resolved?.profiles)
+    ? resolved.profiles.map(profile => profile?.guide).filter(guide => typeof guide === "string" && guide.length > 0)
+    : [
+        ...resolved.languageProfiles
+          .map(id => LANGUAGE_PROFILES.find(profile => profile.id === id)?.guide)
+          .filter(Boolean),
+        ...resolved.appProfiles
+          .map(id => APP_PROFILES.find(profile => profile.id === id)?.guide)
+          .filter(Boolean)
+      ];
 
-  if (resolved.progressiveLearning) {
-    guides.push("PROGRESSIVE LEARNING PATH: assess prerequisites and target; organize material into foundations, core concepts, applied intermediate work and advanced/expert topics; state measurable outcomes and prerequisites per stage; teach with worked examples, exercises, feedback and cumulative projects; include misconception checks and mastery criteria; adapt pace to demonstrated understanding; never claim mastery without assessment.");
-  }
-  if (resolved.evidenceBasedStudy) {
-    guides.push("EVIDENCE-BASED STUDY: convert the topic into answerable questions; prioritize relevant primary evidence (official records, original datasets, standards, statutes or original studies) and high-quality systematic reviews/meta-analyses where appropriate; assess source authority, provenance, publication date, methods, sample size, controls, conflicts of interest and stated limitations; corroborate material claims with independent sources; distinguish established consensus, contested findings, interpretation, hypothesis and speculation; attach a citation to each material factual claim only when the source was actually retrieved or supplied; never invent citations or bibliographic details; explicitly label claims with insufficient evidence UNVERIFIED and state what evidence would resolve them.");
+  if (!Array.isArray(resolved?.profiles)) {
+    if (resolved.progressiveLearning) {
+      guides.push("PROGRESSIVE LEARNING PATH: assess prerequisites and target; organize material into foundations, core concepts, applied intermediate work and advanced/expert topics; state measurable outcomes and prerequisites per stage; teach with worked examples, exercises, feedback and cumulative projects; include misconception checks and mastery criteria; adapt pace to demonstrated understanding; never claim mastery without assessment.");
+    }
+    if (resolved.evidenceBasedStudy) {
+      guides.push("EVIDENCE-BASED STUDY: convert the topic into answerable questions; prioritize relevant primary evidence (official records, original datasets, standards, statutes or original studies) and high-quality systematic reviews/meta-analyses where appropriate; assess source authority, provenance, publication date, methods, sample size, controls, conflicts of interest and stated limitations; corroborate material claims with independent sources; distinguish established consensus, contested findings, interpretation, hypothesis and speculation; attach a citation to each material factual claim only when the source was actually retrieved or supplied; never invent citations or bibliographic details; explicitly label claims with insufficient evidence UNVERIFIED and state what evidence would resolve them.");
+    }
   }
 
   return [...guides];
