@@ -340,7 +340,7 @@ jobs:
         run: |
           set -euo pipefail
           TAG="astra-build-${GITHUB_RUN_NUMBER}"
-          gh release create "$TAG" delta-output/*.patch delta-output/UPDATE-METADATA.json delta-output/UPDATE-METADATA.sig delta-output/ASTRA-QUANTUM-AI.apk --repo "$GITHUB_REPOSITORY" --title "QUANTUM AI Build ${GITHUB_RUN_NUMBER}" --notes "Signed per-build delta patches for the 20 most recent compatible releases. Full APK fallback only." --latest --target "$GITHUB_SHA"
+          gh release create "$TAG" delta-output/*.patch delta-output/UPDATE-METADATA.json delta-output/UPDATE-METADATA.sig delta-output/ASTRA-QUANTUM-AI.apk --repo "$GITHUB_REPOSITORY" --title "QUANTUM AI Build ${GITHUB_RUN_NUMBER}" --notes "Signed and verified QUANTUM AI update built from the CI-tested main commit. Includes compatible delta patches for up to five base builds and a full APK fallback." --latest --target "$GITHUB_SHA"
 
       - name: Upload verified APK binary delta
         if: env.RELEASE_PUBLISH_APPROVED == 'true' && env.ASTRA_KEYSTORE_BASE64 != '' && env.ASTRA_KEYSTORE_PASSWORD != '' && env.ASTRA_KEY_PASSWORD != ''
