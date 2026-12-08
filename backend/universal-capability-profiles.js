@@ -24,7 +24,7 @@ const PROFILES = [
   },
   {
     id: "data_science_and_finance",
-    pattern: /\b(data analysis|large dataset|data cleaning|excel|spreadsheet|csv|python|statistics analysis|stock market|share market|financial analysis|balance sheet|cash flow|budget|financial planning|crypto(?:currency)?|blockchain data|risk assessment)\b|डेटा विश्लेषण|बड़ा डेटासेट|डेटा सफाई|एक्सेल|शेयर बाजार|वित्तीय विश्लेषण|बैलेंस शीट|नकदी प्रवाह|बजट|वित्तीय योजना|क्रिप्टो|ब्लॉकचेन डेटा|जोखिम आकलन/i,
+    pattern: /\b(data analysis|large dataset|data cleaning|excel|spreadsheet|csv|python\s+(?:data analysis|data processing|pandas|numpy)|pandas|numpy|statistics analysis|stock market|share market|financial analysis|balance sheet|cash flow|budget|financial planning|crypto(?:currency)?|blockchain data|risk assessment)\b|डेटा विश्लेषण|बड़ा डेटासेट|डेटा सफाई|एक्सेल|शेयर बाजार|वित्तीय विश्लेषण|बैलेंस शीट|नकदी प्रवाह|बजट|वित्तीय योजना|क्रिप्टो|ब्लॉकचेन डेटा|जोखिम आकलन/i,
     guide: "DATA / FINANCE: inspect schema, units, missingness, duplicates, outliers, time zones and provenance before analysis; preserve raw data and document transformations; use reproducible calculations and uncertainty checks; distinguish descriptive analysis from causal inference and forecasts. For markets, state timestamp, source, fees, liquidity and survivorship/look-ahead bias. Never invent live prices or imply guaranteed returns."
   },
   {
@@ -89,7 +89,7 @@ const PROFILES = [
   },
   {
     id: "learning_and_explanation",
-    pattern: /\b(explain|teach|tutorial|learning path|from beginner|step.?by.?step)\b|समझाइए|सिखाइए|ट्यूटोरियल|सीखने का मार्ग|शुरुआत से|चरणबद्ध/i,
+    pattern: /\b(tutorial|learning path|from beginner|beginner to (?:advanced|expert)|from scratch|curriculum|syllabus)\b|ट्यूटोरियल|सीखने का मार्ग|शुरुआत से|क्रमबद्ध पाठ्यक्रम/i,
     guide: "EXPLANATION / LEARNING: adapt depth to the question; define prerequisites and terminology; show worked examples and checkable exercises; state common misconceptions; do not claim user mastery without an assessment."
   },
 
