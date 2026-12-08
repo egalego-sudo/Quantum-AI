@@ -732,7 +732,7 @@ private fun AstraApp(
                                 val question = prompt.trim().ifBlank { "इस फोटो में क्या दिखाई दे रहा है? विस्तार से हिंदी में विश्लेषण करें।" }
                                 val rawQuestionWithMemory = ContextIntelligence.buildPrompt(
                                     question = question,
-                                    history = chat.map { ContextTurn(it.from, it.text) },
+                                    history = chat.map { ContextTurn(ContextRole.fromLabel(it.from), it.text) },
                                     memories = memories,
                                     projects = projects,
                                     includePersonalContext = useMemoryInChat
