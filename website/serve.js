@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 export const API_PATH = "/v1/generate";
 export const MAX_REQUEST_BYTES = 64 * 1024;
 export const MAX_UPSTREAM_BYTES = 256 * 1024;
-const ROOT = fileURLToPath(new URL(".", import.meta.url));
+const ROOT = resolve(fileURLToPath(new URL(".", import.meta.url)));
 const STATIC_FILES = new Map([
   ["/", "index.html"], ["/index.html", "index.html"],
   ["/styles.css", "styles.css"], ["/app.js", "app.js"]
