@@ -68,8 +68,10 @@ test("selection and instruction building use the same resolver", () => {
   const prompt = "Build an Android app in Kotlin from scratch with an evidence-based research report";
   const resolved = resolveLocalCapabilityProfiles(prompt);
   const selected = selectLocalCapabilityProfiles(prompt);
+  assert.deepEqual(resolved.profiles.map(profile => profile.id), resolved.selectedProfiles);
+  assert.ok(resolved.profiles.every(profile => typeof profile.guide === "string" && profile.guide.length > 0));
   for (const id of resolved.selectedProfiles) assert.ok(selected.includes(id));
-  const guide = buildLocalCapabilityGuides(prompt).join("\n");
+  const guide = buildLocalCapabilityGuides(prompt, resolved).join("\n");
   assert.match(guide, /ANDROID APP WORKFLOW/);
   assert.match(guide, /PROGRESSIVE LEARNING PATH/);
   assert.match(guide, /EVIDENCE-BASED STUDY/);
@@ -83,7 +85,12 @@ test("returned arrays are fresh and caller mutation cannot leak", () => {
 
   const resolved = resolveLocalCapabilityProfiles("Write a Python program");
   resolved.languageProfiles.push("poisoned_profile");
-  assert.equal(resolveLocalCapabilityProfiles("Write a Python program").languageProfiles.includes("poisoned_profile"), false);
+  resolved.profiles[0].guide = "poisoned guide";
+  resolved.profiles.push({ id: "poisoned_profile", guide: "poisoned" });
+  const freshResolved = resolveLocalCapabilityProfiles("Write a Python program");
+  assert.equal(freshResolved.languageProfiles.includes("poisoned_profile"), false);
+  assert.equal(freshResolved.profiles.some(profile => profile.id === "poisoned_profile"), false);
+  assert.notEqual(freshResolved.profiles[0].guide, "poisoned guide");
 });
 
 test("empty input returns fresh empty results and no guidance", () => {
@@ -92,4 +99,5 @@ test("empty input returns fresh empty results and no guidance", () => {
   assert.deepEqual(selectLocalCapabilityProfiles(""), []);
   assert.deepEqual(buildLocalCapabilityGuides("  "), []);
   assert.deepEqual(resolveLocalCapabilityProfiles("").selectedProfiles, []);
+  assert.deepEqual(resolveLocalCapabilityProfiles("").profiles, []);
 });
