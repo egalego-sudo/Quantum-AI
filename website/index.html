@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#101827"><meta name="description" content="QUANTUM AI — a bilingual AI assistant.">
+<title>QUANTUM AI</title><link rel="stylesheet" href="/styles.css"><script type="module" src="/app.js"></script>
+</head>
+<body>
+<a class="skip-link" href="#question">Skip to chat</a>
+<main class="shell">
+<header class="site-header"><p class="eyebrow">PERSONAL AI ASSISTANT</p><h1>QUANTUM AI</h1><p class="subtitle">Ask a question. Explore an idea. Build something useful.</p></header>
+<section class="chat-panel" aria-labelledby="chat-heading">
+<h2 id="chat-heading">AI Chat</h2>
+<form id="chatForm">
+<label for="question">Your question</label>
+<textarea id="question" name="question" rows="4" maxlength="4000" placeholder="Type your question in English or Hindi…" required></textarea>
+<div class="form-footer"><p id="status" class="status" role="status" aria-live="polite"></p><button id="sendButton" type="submit">Send</button></div>
+</form>
+<div id="messages" class="messages" aria-live="polite" aria-relevant="additions"></div>
+</section>
+<footer>Creator by Bittu Pandit</footer>
+</main>
+</body></html>
