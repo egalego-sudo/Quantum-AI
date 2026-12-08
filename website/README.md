@@ -16,31 +16,30 @@ npm run test:e2e
 
 ## Run with the existing QUANTUM AI backend
 
-The proxy is designed for the repository's existing Node.js backend. It forwards requests to `POST /v1/generate`, sends `Authorization: Bearer <token>` from the server only, and accepts the backend's JSON `{"text":"..." }` response. The browser never receives the backend access token.
+The proxy forwards requests to the existing backend's `POST /v1/generate` endpoint, sends `Authorization: Bearer <token>` from the server only, and accepts its JSON `{"text":"..." }` response. The browser never receives the backend access token.
 
 Set these variables on the website hosting service:
 
 - `BACKEND_URL`: backend origin, for example `https://astraquantum-ai.onrender.com`.
-- `BACKEND_APP_ACCESS_TOKEN`: the exact 64-character lowercase hexadecimal `APP_ACCESS_TOKEN` already configured on the QUANTUM AI backend. This is a private server-side secret. Do not paste it into source code, browser settings, or chat.
+- `BACKEND_APP_ACCESS_TOKEN`: the dedicated 64-character lowercase hexadecimal `WEBSITE_API_TOKEN` configured on the QUANTUM AI backend. It is separate from the Android app's `APP_ACCESS_TOKEN`.
 
-The existing backend README documents `APP_ACCESS_TOKEN` and the required format. The website's `BACKEND_APP_ACCESS_TOKEN` must match that existing value exactly. The integration has been checked against the backend source contract, but the secret value is intentionally not readable through the Render integration; configure it in the Render Dashboard's website service Environment page before enabling live chat.
+Set `WEBSITE_API_TOKEN` on the existing backend service and `BACKEND_APP_ACCESS_TOKEN` on the website service to the same value. Generate a strong value with `openssl rand -hex 32`. This token authorizes only `POST /v1/generate`; it does not authorize research, memory, quantum, agent, account, or admin routes. It does not rotate or replace the Android app token.
 
-Start locally:
+The secret value must remain in Render's private Environment settings. Never paste it into source code, browser settings, or chat. The existing backend code and the website proxy both validate the exact 64-character lowercase hexadecimal format.
+
+## Local run
 
 ```bash
 BACKEND_URL=https://your-backend.example BACKEND_APP_ACCESS_TOKEN=64_character_private_token npm start
 ```
 
-## Security and integration boundaries
+## Security and deployment
 
 - The backend URL must use HTTPS (localhost is allowed for development).
-- The backend token is validated server-side and is never included in HTML or client JavaScript.
-- The server limits request and upstream response sizes, applies request validation, and sends security headers.
-- The backend applies its own private-token authentication and per-IP rate limiting.
-- The website does not enable browser-to-backend CORS; browser traffic terminates at the website server, which makes the authenticated server-to-server request.
+- The private website token is validated server-side and is never included in HTML or client JavaScript.
+- The server limits request and upstream response sizes, validates prompts, and sends security headers.
+- The backend applies its own per-IP rate limit and constant-time token comparison.
+- Browser requests terminate at the website server; the website makes the authenticated server-to-server request, so browser CORS is not needed.
 - Browser acceptance tests use a local fake API. They do not call Groq or production services.
-- Do not configure the website as live-connected until the matching secret has been added and a live health/chat smoke test succeeds.
-
-## Deployment
-
-Deploy this directory as a Node.js web service with root directory `website`, build command `npm install`, and start command `npm start`. Add the two environment variables above in the hosting provider's secret settings. Keep the existing Android backend service and its secrets unchanged.
+- Deploy as a Node.js web service with root directory `website`, build command `npm install`, and start command `npm start`. Add the two environment variables in Render's private Environment settings before expecting live chat to work.
+- Keep the existing Android backend service and its `APP_ACCESS_TOKEN` unchanged.
