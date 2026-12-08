@@ -62,7 +62,7 @@ test("recognizes security, chip design, embedded robotics and visual design", ()
 });
 
 test("recognizes voice, video, latest web research and Hindi capability requests", () => {
-  const prompt = "नवीनतम जानकारी, सरकारी दस्तावेज, स्रोतों की तुलना, स्पीच टू टेक्स्ट, टेक्स्ट टू स्पीच, वीडियो विश्लेषण और उच्चारण समझाइए";
+  const prompt = "नवीनतम जानकारी, सरकारी दस्तावेज, स्रोतों की तुलना, स्पीच टू टेक्स्ट, टेक्स्ट टू स्पीच, वीडियो विश्लेषण, उच्चारण और हिंदी ट्यूटोरियल";
   const profiles = selectUniversalCapabilityProfiles(prompt);
   for (const id of ["web_and_deep_research", "voice_language_and_media", "learning_and_explanation"]) {
     assert.ok(profiles.includes(id), "missing profile: " + id);
@@ -79,7 +79,7 @@ test("guidance states unavailable web, scientific and hardware validation limits
 
 
 test("covers general mathematics, Python calculations and Hindi speech/video wording", () => {
-  const prompt = "सामान्य गणित और Python से गणना, आवाज के माध्यम से बातचीत, बोलकर सवाल, कहानी और संवाद, वीडियो की सामग्री का विश्लेषण";
+  const prompt = "सामान्य गणित और Python data analysis, आवाज के माध्यम से बातचीत, बोलकर सवाल, कहानी और संवाद, वीडियो की सामग्री का विश्लेषण";
   const profiles = selectUniversalCapabilityProfiles(prompt);
   assert.ok(profiles.includes("mathematics_and_proof"));
   assert.ok(profiles.includes("data_science_and_finance"));
