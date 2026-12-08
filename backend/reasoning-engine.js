@@ -13,7 +13,7 @@ const MODES = [
   },
   {
     id: "logic_verification",
-    pattern: /(?:\blogic(?:al)?\s+(?:fallac(?:y|ies)|arguments?|proofs?|reasoning|validity|puzzles?|flaws?)\b|\bproof\s+(?:that|of\s+(?:the\s+)?(?:theorem|claim|statement|lemma|argument))\b|\bcircular\s+reasoning\b|\binvalid\s+argument\b|\bvalid\s+argument\b|\bcontradictory\s+(?:claims?|statements?|premises?)\b|\binconsisten(?:t|cy)\s+(?:claims?|statements?|premises?)\b|कुतर्क|तार्किक\s+(?:दोष|प्रमाण|विरोधाभास)|तर्क\s+में\s+(?:दोष|विरोधाभास)|सही\s+तर्क|गलत\s+तर्क)/i,
+    pattern: /(?:\blogic(?:al)?\s+(?:fallac(?:y|ies)|arguments?|proofs?|reasoning|validity|puzzles?|flaws?)\b|\bproof\s+(?:that|of\s+(?:the\s+)?(?:theorem|claim|statement|lemma|argument))\b|\bcircular\s+reasoning\b|\binvalid\s+argument\b|\bvalid\s+argument\b|\bcontradiction\b|\binconsisten\w*\b|\bcontradictory\s+(?:claims?|statements?|premises?)\b|कुतर्क|तार्किक\s+(?:दोष|प्रमाण|विरोधाभास)|तर्क\s+में\s+(?:दोष|विरोधाभास)|सही\s+तर्क|गलत\s+तर्क)/i,
     guide: "LOGIC VERIFICATION: list the explicit premises and conclusion; test whether the conclusion follows; distinguish validity from truth of premises; look for hidden assumptions, equivocation, circular reasoning, counterexamples and contradictions; state what evidence would settle disputed premises."
   },
   {

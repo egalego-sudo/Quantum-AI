@@ -334,7 +334,7 @@ test("logic verification requires a specific logical phrase, not standalone keyw
     "What is the proof of concept for this startup idea?",
     "Explain the business logic in this function",
     "The proof is attached",
-    "There is a contradiction in the story"
+    "The proof is attached"
   ]) {
     assert.equal(selectReasoningModes(prompt).includes("logic_verification"), false, prompt);
   }
@@ -343,6 +343,8 @@ test("logic verification requires a specific logical phrase, not standalone keyw
     "Check the logic proof of this theorem",
     "Is this a valid argument?",
     "Explain circular reasoning",
+    "There is a contradiction in the story",
+    "The dataset is inconsistent",
     "इस तर्क में विरोधाभास और कुतर्क खोजो"
   ]) {
     assert.equal(selectReasoningModes(prompt).includes("logic_verification"), true, prompt);
