@@ -71,15 +71,17 @@ const cases = [
 
 test("routing regression set covers 62 Hindi and English positive/negative examples", () => {
   assert.equal(cases.length, 62);
+  const failures = [];
   for (const [prompt, expected, forbidden = []] of cases) {
     const actual = selectReasoningModes(prompt);
     for (const mode of expected) {
-      assert.ok(actual.includes(mode), `expected ${mode} for: ${prompt}; got ${actual.join(",")}`);
+      if (!actual.includes(mode)) failures.push(`expected ${mode} for: ${prompt}; got ${actual.join(",")}`);
     }
     for (const mode of forbidden) {
-      assert.ok(!actual.includes(mode), `unexpected ${mode} for: ${prompt}; got ${actual.join(",")}`);
+      if (actual.includes(mode)) failures.push(`unexpected ${mode} for: ${prompt}; got ${actual.join(",")}`);
     }
   }
+  assert.deepEqual(failures, [], failures.join("\\n"));
 });
 
 test("specific science domains suppress the generic scientific fallback", () => {
