@@ -54,11 +54,11 @@ function safeMessage(error) {
 }
 
 function safeEvaluatorText(value, responseText, maxLength) {
-  const clean = redactSecrets(value).trim();
+  const original = String(value).trim();
   const response = String(responseText || "").trim();
-  if (clean.length >= 12 && response.length >= 12 &&
-      (response.includes(clean) || clean.includes(response))) return "";
-  return clean.slice(0, maxLength);
+  if (original.length >= 12 && response.length >= 12 &&
+      (response.includes(original) || original.includes(response))) return "";
+  return redactSecrets(original).slice(0, maxLength);
 }
 
 function digest(value) {
