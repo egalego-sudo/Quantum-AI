@@ -69,7 +69,7 @@ const cases = [
   ["This is a simple greeting", []]
 ];
 
-test("routing regression set covers 60 Hindi and English positive/negative examples", () => {
+test("routing regression set covers 62 Hindi and English positive/negative examples", () => {
   assert.equal(cases.length, 62);
   for (const [prompt, expected, forbidden = []] of cases) {
     const actual = selectReasoningModes(prompt);
