@@ -102,6 +102,7 @@ class ContextIntelligenceTest {
     @Test fun stripsControlCharactersButKeepsNewlineAndTab() {
         val result = ContextIntelligence.buildPrompt(
             question = "प्रश्न",
+            history = emptyList(),
             memories = "पहली पंक्ति\nदूसरी\tपंक्ति\u0001गुप्त",
             includePersonalContext = true
         )
