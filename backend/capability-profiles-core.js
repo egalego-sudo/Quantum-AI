@@ -79,9 +79,8 @@ export function selectLocalCapabilityProfiles(prompt) {
 
 export function buildLocalCapabilityGuides(prompt, resolved = resolveLocalCapabilityProfiles(prompt)) {
   const value = String(prompt ?? "").trim();
-  if (!value) return "";
+  if (!value) return [];
 
-  const resolved = resolveLocalCapabilityProfiles(value);
   const languageGuides = resolved.languageProfiles
     .map(id => LANGUAGE_PROFILES.find(profile => profile.id === id)?.guide)
     .filter(Boolean);
