@@ -327,3 +327,47 @@ test("public reasoning exports and instruction behavior remain stable", () => {
   assert.match(buildReasoningInstructions("Explain photosynthesis"), /BIOLOGY CHECK/);
   assert.match(buildReasoningInstructions("नमस्ते"), /GENERAL ANALYSIS CHECK/);
 });
+
+
+test("logic verification requires a specific logical phrase, not standalone keywords", () => {
+  for (const prompt of [
+    "What is the proof of concept for this startup idea?",
+    "Explain the business logic in this function",
+    "The proof is attached",
+    "There is a contradiction in the story"
+  ]) {
+    assert.equal(selectReasoningModes(prompt).includes("logic_verification"), false, prompt);
+  }
+  for (const prompt of [
+    "Find the logical fallacy in this argument",
+    "Check the logic proof of this theorem",
+    "Is this a valid argument?",
+    "Explain circular reasoning",
+    "इस तर्क में विरोधाभास और कुतर्क खोजो"
+  ]) {
+    assert.equal(selectReasoningModes(prompt).includes("logic_verification"), true, prompt);
+  }
+});
+
+test("software mode does not trigger on generic build or program nouns", () => {
+  for (const prompt of [
+    "Build a team for the new product",
+    "Which TV program should I watch tonight?"
+  ]) {
+    assert.equal(selectReasoningModes(prompt).includes("software_engineering"), false, prompt);
+  }
+  for (const prompt of [
+    "Build an app for my business",
+    "Build a mobile project",
+    "Write a program in Python",
+    "Write a program to rename files",
+    "Create a build pipeline"
+  ]) {
+    assert.equal(selectReasoningModes(prompt).includes("software_engineering"), true, prompt);
+  }
+});
+
+test("education from-scratch phrase is restricted to learning intent", () => {
+  assert.equal(selectReasoningModes("शुरुआत से सोचो").includes("education"), false);
+  assert.equal(selectReasoningModes("शुरुआत से सीखना है").includes("education"), true);
+});

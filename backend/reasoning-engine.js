@@ -13,7 +13,7 @@ const MODES = [
   },
   {
     id: "logic_verification",
-    pattern: /logic|logical|fallacy|valid argument|invalid argument|contradiction|inconsisten|proof|तर्क|कुतर्क|विरोधाभास|असंगति|सही.*गलत.*तर्क|तार्किक/i,
+    pattern: /(?:\blogic(?:al)?\s+(?:fallac(?:y|ies)|arguments?|proofs?|reasoning|validity|puzzles?|flaws?)\b|\bproof\s+(?:that|of\s+(?:the\s+)?(?:theorem|claim|statement|lemma|argument))\b|\bcircular\s+reasoning\b|\binvalid\s+argument\b|\bvalid\s+argument\b|\bcontradictory\s+(?:claims?|statements?|premises?)\b|\binconsisten(?:t|cy)\s+(?:claims?|statements?|premises?)\b|कुतर्क|तार्किक\s+(?:दोष|प्रमाण|विरोधाभास)|तर्क\s+में\s+(?:दोष|विरोधाभास)|सही\s+तर्क|गलत\s+तर्क)/i,
     guide: "LOGIC VERIFICATION: list the explicit premises and conclusion; test whether the conclusion follows; distinguish validity from truth of premises; look for hidden assumptions, equivocation, circular reasoning, counterexamples and contradictions; state what evidence would settle disputed premises."
   },
   {
@@ -48,7 +48,7 @@ const MODES = [
   },
   {
     id: "software_engineering",
-    pattern: /\b(code|coding|program|programming|software|api|backend|frontend|android|kotlin|python|javascript|typescript|java|rust|golang|sql|database|github|pull request|deploy|build|compile|csharp|php|swift|verilog|systemverilog|bash|html|css)\b|c\+\+|c#|\b(c|go)\s+(language|programming|code)\b|कोड|प्रोग्रामिंग|ऐप|एप्लीकेशन|सॉफ्टवेयर/i,
+    pattern: /\b(code|coding|programming|software|api|backend|frontend|android|kotlin|python|javascript|typescript|java|rust|golang|sql|database|github|pull request|deploy|compile|csharp|php|swift|verilog|systemverilog|bash|html|css)\b|\bprogram\s+(?:in|to|that|for)\b|\bbuild\s+(?:a|an|the)?\s*(?:(?:web|mobile)\s+)?(?:app|project|package|library|tool|binary|docker\s+image|pipeline)\b|c\+\+|c#|\b(c|go)\s+(language|programming|code)\b|कोड|प्रोग्रामिंग|ऐप|एप्लीकेशन|सॉफ्टवेयर/i,
     guide: "SOFTWARE ENGINEERING CHECK: explicitly support Python, JavaScript/TypeScript, Java/Kotlin, C/C++, C#, Go, Rust, PHP, Swift, SQL, HTML/CSS, Verilog/SystemVerilog and Bash. Identify language/runtime version, target platform, inputs/outputs and dependencies. Inspect existing conventions before changing code; make the smallest maintainable implementation; handle invalid input, errors, resource bounds, security and complexity; add focused unit/integration/regression tests. For APIs/databases/auth/payments, define trust boundaries, validation, transactions and secret handling. For HDL, distinguish synthesizable RTL from testbench-only code and state clock/reset assumptions. Report exactly what was and was not run."
   },
   {
@@ -123,7 +123,7 @@ const MODES = [
   },
   {
     id: "education",
-    pattern: /(?:\bteach\s+me\b|\bteaching\s+(?:guide|plan|material)\b|\blearning\s+path\b|\bstudy\s+guide\b|\blesson\s+plan\b|\btutorial\b|\bbeginner(?:'s)?\s+guide\b|\bfrom\s+beginner\s+to\s+(?:advanced|expert)\b|\bfrom\s+scratch\b|\bexplain\s+(?:the\s+)?(?:concept|basics|fundamentals|in\s+simple\s+terms)\b|समझाइए|समझाओ|मुझे\s+सिखाइए|सीखने\s+का\s+मार्ग|पढ़ाई\s+की\s+योजना|पाठ\s+योजना|शुरुआत\s+से)/i,
+    pattern: /(?:\bteach\s+me\b|\bteaching\s+(?:guide|plan|material)\b|\blearning\s+path\b|\bstudy\s+guide\b|\blesson\s+plan\b|\btutorial\b|\bbeginner(?:'s)?\s+guide\b|\bfrom\s+beginner\s+to\s+(?:advanced|expert)\b|\b(?:learn|learning|teach|teaching|explain)\s+from\s+scratch\b|\bexplain\s+(?:the\s+)?(?:concept|basics|fundamentals|in\s+simple\s+terms)\b|समझाइए|समझाओ|मुझे\s+सिखाइए|सीखने\s+का\s+मार्ग|पढ़ाई\s+की\s+योजना|पाठ\s+योजना|शुरुआत\s+से\s+(?:सीखना|समझाओ|समझाइए))/i,
     guide: "EDUCATION CHECK: identify the learner's starting level; define terms; explain from foundations to the requested depth; use a worked example and a misconception check; distinguish established knowledge from simplified analogy."
   },
   {
