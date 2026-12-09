@@ -417,3 +417,20 @@ The prior CI pass on `df64ce7` does not verify these later changes. A fresh
 Foundation Model Lab CI and Agent Engine Tests run is required for the current
 branch head. The official MDC archive remains unavailable in this workspace;
 manifest stays empty; no real training or evaluation is permitted or started.
+
+
+### Duplicate-row speaker leakage regression (2026-12-09)
+
+A further review found that the auditor previously skipped all metadata on a
+duplicate clip-path row before collecting its `client_id`. A malformed TSV
+could therefore hide a speaker appearing in another split if that speaker ID
+occurred only on a duplicate-path row. The auditor now counts transcript and
+speaker metadata for every row before duplicate-path handling. A regression
+test reproduces the cross-split overlap and confirms that the duplicate is
+reported, the split-pair overlap is detected, and the raw speaker ID is not
+serialized in the report.
+
+The follow-up source and test changes are committed on this branch. They
+require fresh CI on the resulting branch head before they are considered
+verified. The official MDC archive is still not present; the production
+manifest remains empty; no real training/evaluation is authorized or started.
