@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """Prepare a Tatoeba CC0-only Hindi/English draft; never emits approved training data.
 
-Inputs must be locally obtained, pinned Tatoeba CC0 sentence TSV and links TSV.
-The tool deliberately accepts no general sentences export and marks every record
-not_permitted. It does not establish consent, privacy, translation quality, or
-legal suitability; human review is still required.
+Inputs are expected to be a locally obtained, pinned Tatoeba CC0 sentence TSV
+and matching links TSV. The tool cannot independently prove source provenance
+or license; every record is therefore marked not_permitted. It does not establish
+consent, privacy, translation quality, or legal suitability; human review is required.
 """
 from __future__ import annotations
 
@@ -166,7 +166,7 @@ def prepare(sentences_path: Path, links_path: Path, output_path: Path) -> dict[s
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--cc0-sentences-tsv", type=Path, required=True,
-                        help="Extracted sentences_CC0.tsv only; never the general sentences export")
+                        help="Operator-supplied extracted sentences_CC0.tsv; provenance is not independently verified")
     parser.add_argument("--links-tsv", type=Path, required=True,
                         help="Extracted links.tsv from the same pinned export date")
     parser.add_argument("--output", type=Path, required=True)
