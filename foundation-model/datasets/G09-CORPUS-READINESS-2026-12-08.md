@@ -451,3 +451,37 @@ No real corpus archive has been obtained, no human rights/privacy/quality
 approval has been recorded, and no real corpus training has started. Passing
 synthetic tests validates the software checks; it does not validate an
 unavailable third-party dataset artifact.
+
+
+### Source feasibility re-check (2026-12-09)
+
+A second pass compared the remaining small/large Hindi-English leads against
+the project's ₹0 and phone-first constraints:
+
+- **Tatoeba CC0 Hindi:** the official per-language export index dated
+  2026-12-05 lists `hin_sentences_CC0.tsv.bz2` at only **1,288 bytes**;
+  the English CC0 file is 1,288,887 bytes. These are compressed file sizes,
+  not row counts. The Hindi payload is too small to assume useful coverage;
+  the compressed file could not be opened through the available retrieval
+  path, so no rows or checksum are claimed. Keep it candidate-only.
+- **NVIDIA Nemotron Indic CC v1:** the official dataset card describes
+  34 language-script configurations and about **8.65 TiB** of Parquet data
+  overall. It is synthetic/translated from selected English sources; source
+  membership varies by configuration and is recorded per row. The card says
+  the applicable terms vary by source-derived component and are provided
+  through NVIDIA's Data Agreement for Model Training; source revisions are
+  not pinned. The repository-level commercial-use statement is therefore
+  not a blanket clearance for every record. Do not download the full corpus,
+  infer permission from its headline label, or accept the gated agreement
+  on the user's behalf. The existing Hindi shard auditor remains an
+  evidence collector only.
+- **Practical disposition:** no currently verified candidate satisfies all
+  of small artifact size, accessible exact bytes, pinned provenance,
+  source-level commercial-use permission, and human privacy/quality review.
+  Do not fill the manifest or train merely to make the project appear
+  complete. A user-authorized, personally obtained source artifact or a
+  genuinely small, explicitly reusable source is still required.
+
+The official Tatoeba per-language index and NVIDIA dataset card were inspected
+for this feasibility note. Their metadata does not replace local artifact
+inspection or legal review.
