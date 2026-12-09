@@ -74,6 +74,33 @@ class MdcCommonVoiceAuditTests(unittest.TestCase):
                 ],
             )
 
+    def test_duplicate_path_rows_still_contribute_to_speaker_leakage_check(self):
+        with tempfile.TemporaryDirectory() as temp:
+            base = Path(temp)
+            root = base / "hi"
+            root.mkdir()
+            archive = self._fixture(root)
+            (root / "train.tsv").write_text(
+                "client_id\\tpath\\tsentence\\n"
+                "speaker-train\\ttrain.mp3\\tमूल पंक्ति\\n"
+                "speaker-leak\\ttrain.mp3\\tदोहराया पथ\\n",
+                encoding="utf-8",
+            )
+            (root / "dev.tsv").write_text(
+                "client_id\\tpath\\tsentence\\n"
+                "speaker-leak\\tdev.mp3\\tनमस्ते दुनिया\\n",
+                encoding="utf-8",
+            )
+            report = audit(archive, root, "dataset-id-123", "27.0")
+            self.assertEqual(report["splits"][0]["duplicate_path_count"], 1)
+            self.assertEqual(report["speaker_leakage_check"], "overlap_found")
+            self.assertEqual(report["speaker_overlap_count"], 1)
+            self.assertEqual(
+                report["speaker_overlap_examples"],
+                [{"left_split": "train", "right_split": "dev"}],
+            )
+            self.assertNotIn("speaker-leak", json.dumps(report))
+
     def test_missing_speaker_ids_are_not_reported_as_clean(self):
         with tempfile.TemporaryDirectory() as temp:
             base = Path(temp)
