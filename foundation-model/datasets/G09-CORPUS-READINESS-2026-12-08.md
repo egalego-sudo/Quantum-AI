@@ -623,3 +623,13 @@ CI history for these changes:
 
 No third-party corpus was downloaded or approved. The production manifest
 remains empty and no real corpus training has occurred.
+
+The corpus-hash mutation regression test initially failed because its test
+module had not imported `unittest.mock.patch`; the production verifier was not
+implicated. The missing test import was added in
+`d39658cba20c9ad8ab3e8f22f92425c6bf93eced`. Exact-head CI then passed:
+- Foundation Model Lab CI [run #266](https://github.com/egalego-sudo/Quantum-AI/actions/runs/48338753086): **PASS**, 134 Python tests; manifest validation passed.
+- Agent Engine Tests [run #343](https://github.com/egalego-sudo/Quantum-AI/actions/runs/48338752991): **PASS**, 14/14.
+- The new mutation-during-hashing regression test passed, as did the ASR metadata confinement and symlink tests.
+
+The subsequent worklog-only commit will receive its own exact-head CI check.
