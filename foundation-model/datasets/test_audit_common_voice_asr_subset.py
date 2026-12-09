@@ -147,7 +147,7 @@ class CommonVoiceAsrAuditTests(unittest.TestCase):
             moved = root / "train" / "clips-real"
             clips.rename(moved)
             clips.symlink_to(moved, target_is_directory=True)
-            with self.assertRaisesRegex(ValueError, "clips directory must not be a symlink"):
+            with self.assertRaisesRegex(ValueError, "clips directory must be a real directory"):
                 audit(root, REVISION, "metadata.tsv", "metadata.tsv")
 
 
