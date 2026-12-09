@@ -5,7 +5,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from datasets.audit_common_voice_asr_subset import audit
+from datasets.audit_common_voice_asr_subset import audit, write_report
 
 
 REVISION = "0123456789abcdef0123456789abcdef01234567"
@@ -83,6 +83,16 @@ class CommonVoiceAsrAuditTests(unittest.TestCase):
             report = audit(root, REVISION, "metadata.tsv", "metadata.csv")
             self.assertEqual(report["test"]["matched_nonempty_audio"], 1)
             self.assertFalse(report["test"]["blank_transcript_rows"])
+
+
+    def test_existing_audit_report_is_never_overwritten(self):
+        with tempfile.TemporaryDirectory() as temp:
+            output = Path(temp) / "report.json"
+            sentinel = b"preserve this report"
+            output.write_bytes(sentinel)
+            with self.assertRaises(FileExistsError):
+                write_report(output, {"status": "AUDIT_ONLY_NOT_APPROVED"})
+            self.assertEqual(output.read_bytes(), sentinel)
 
     def test_rejects_non_immutable_revision(self):
         with tempfile.TemporaryDirectory() as temp:
