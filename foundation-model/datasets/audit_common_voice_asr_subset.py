@@ -232,9 +232,9 @@ def audit(root: Path, revision: str, train_metadata: str, test_metadata: str) ->
 def write_report(output_path: Path, report: dict) -> None:
     """Create a new audit report without overwriting an existing path."""
     output_path.parent.mkdir(parents=True, exist_ok=True)
-    with output_path.open("x", encoding="utf-8", newline="\\n") as output_file:
+    with output_path.open("x", encoding="utf-8", newline="\n") as output_file:
         json.dump(report, output_file, ensure_ascii=False, indent=2, sort_keys=True)
-        output_file.write("\\n")
+        output_file.write("\n")
 
 
 def main() -> int:
