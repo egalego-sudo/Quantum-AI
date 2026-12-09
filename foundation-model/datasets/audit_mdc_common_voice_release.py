@@ -73,10 +73,9 @@ def audit_split(root: Path, split: str) -> dict:
     blank_speaker_rows = 0
     for line, row in enumerate(rows, 2):
         name = (row.get("path") or "").strip()
-        if name in seen:
-            duplicates.append(line)
-            continue
-        seen.add(name)
+        # Count row-level transcript/speaker metadata before duplicate-path
+        # handling: a repeated path can still carry a distinct client_id, and
+        # dropping it here could conceal a cross-split speaker overlap.
         if not (row.get("sentence") or "").strip():
             blank_transcripts += 1
         client_id = (row.get("client_id") or "").strip()
@@ -84,6 +83,10 @@ def audit_split(root: Path, split: str) -> dict:
             speakers.add(client_id)
         else:
             blank_speaker_rows += 1
+        if name in seen:
+            duplicates.append(line)
+            continue
+        seen.add(name)
         clip = _clip_path(root, name)
         if not clip.is_file():
             missing.append(name)
