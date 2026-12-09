@@ -392,3 +392,28 @@ The official-release auditor and its regression tests are committed on the PR br
 ### MDC audit safety follow-up
 
 The official-release auditor now rejects symlinks for the source archive, split metadata, clips directory, and individual MP3 files. Its synthetic test suite now contains ten cases covering archive hashing/checksum comparison, three-way speaker overlap, missing speaker IDs, missing audio, duplicate references, blank transcripts, path traversal, symlink rejection, and source identity/locale gates. These tests are committed but still require a fresh GitHub Actions run on the current head; previous CI success does not verify them.
+
+
+### Privacy and filesystem hardening follow-up (2026-12-09)
+
+A final review of the official MDC audit report found that speaker-overlap
+examples included raw `client_id` values. Although these are pseudonymous
+dataset identifiers, emitting them was unnecessary for the required split
+integrity result. The report now records only the overlapping split pairs and
+does not serialize speaker IDs. The auditor also rejects a symlinked locale
+root before path resolution, closing a root-path symlink gap.
+
+Two regression assertions were added: (1) overlapping speaker IDs are absent
+from serialized audit JSON while the three overlapping split pairs remain
+visible; (2) a symlinked locale root is rejected. The README documents the
+privacy-safe report behavior.
+
+Commits:
+- `888dc00d581765ff43798e288f44033a6e4d988a` — auditor hardening.
+- `d91464b8e60586c7f25f49191e85dcac4082878f` — regression tests.
+- `33096488c7b5a08e168391ae840a4299a7616abd` — README guidance.
+
+The prior CI pass on `df64ce7` does not verify these later changes. A fresh
+Foundation Model Lab CI and Agent Engine Tests run is required for the current
+branch head. The official MDC archive remains unavailable in this workspace;
+manifest stays empty; no real training or evaluation is permitted or started.
