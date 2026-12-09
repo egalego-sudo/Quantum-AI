@@ -17,6 +17,17 @@ both IDs appear in the CC0 input, every record is marked `parallel_pair_eligible
 and `license_pair_review_required=true`; no bilingual pair is approved or emitted
 as training-ready.
 
+## Provenance and file safety
+
+Before parsing, the importer rejects symlinked inputs/output, non-regular source
+files, identical sentence/link inputs, and any output path that aliases either
+source file. This prevents an accidental output-path selection from destroying
+the downloaded source archive or TSV. It computes SHA-256 for both original input
+files and stores their filenames and hashes in every draft record and in the
+summary output. These hashes identify bytes; they do not prove that the inputs
+came from Tatoeba, establish the export date, or grant any rights. The operator
+must still preserve the original pinned export and verify its provenance.
+
 ## Run locally
 
 ```sh
