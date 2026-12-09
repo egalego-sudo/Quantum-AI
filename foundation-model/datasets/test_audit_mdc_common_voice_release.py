@@ -7,6 +7,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from datasets import audit_mdc_common_voice_release as auditor
 from datasets.audit_mdc_common_voice_release import audit, write_report
 
 
@@ -129,6 +130,47 @@ class MdcCommonVoiceAuditTests(unittest.TestCase):
             self.assertEqual(train["blank_transcript_rows"], 1)
             self.assertTrue(report["structural_errors"])
 
+
+
+    def test_rejects_symlinked_clips_directory_with_empty_metadata(self):
+        with tempfile.TemporaryDirectory() as temp:
+            base = Path(temp)
+            root = base / "hi"
+            root.mkdir()
+            archive = self._fixture(root)
+            for split in ("train", "dev", "test"):
+                (root / f"{split}.tsv").write_text(
+                    "client_id\\tpath\\tsentence\\n", encoding="utf-8"
+                )
+            clips = root / "clips"
+            moved = root / "clips-real"
+            clips.rename(moved)
+            clips.symlink_to(moved, target_is_directory=True)
+            with self.assertRaisesRegex(ValueError, "must contain clips"):
+                audit(archive, root, "dataset-id-123", "27.0")
+
+    def test_clip_hash_rejects_mutation_during_read(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            (root / "clips").mkdir()
+            clip = root / "clips" / "sample.mp3"
+            clip.write_bytes(b"original audio bytes")
+            original_sha256 = hashlib.sha256
+
+            class MutatingDigest:
+                def __init__(self):
+                    self._digest = original_sha256()
+
+                def update(self, chunk):
+                    self._digest.update(chunk)
+                    clip.write_bytes(clip.read_bytes() + b"changed")
+
+                def hexdigest(self):
+                    return self._digest.hexdigest()
+
+            with unittest.mock.patch.object(auditor.hashlib, "sha256", side_effect=MutatingDigest):
+                with self.assertRaisesRegex(ValueError, "changed while it was being audited"):
+                    auditor._hash_clip(root, "sample.mp3")
 
     def test_existing_audit_report_is_never_overwritten(self):
         with tempfile.TemporaryDirectory() as temp:
