@@ -75,6 +75,8 @@ def _sha256(path: Path) -> str:
 
 def audit_split(root: Path, split: str, metadata_name: str) -> dict:
     split_root = root / split
+    if split_root.is_symlink() or not split_root.is_dir():
+        raise ValueError(f"split directory must be a real directory: {split}")
     metadata_path = split_root / metadata_name
     if metadata_path.is_symlink():
         raise ValueError(f"metadata file must not be a symlink: {metadata_path}")
