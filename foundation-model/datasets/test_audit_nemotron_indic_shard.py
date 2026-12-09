@@ -1,11 +1,15 @@
 """Tests for the audit-only NVIDIA Indic Parquet shard inspector."""
+import hashlib
 import tempfile
 import unittest
+from unittest.mock import patch
 from pathlib import Path
 
 try:
+    from . import audit_nemotron_indic_shard as auditor
     from .audit_nemotron_indic_shard import REVISION_RE, audit_parquet, summarize_rows
 except ImportError:
+    import audit_nemotron_indic_shard as auditor
     from audit_nemotron_indic_shard import REVISION_RE, audit_parquet, summarize_rows
 
 
@@ -73,6 +77,39 @@ class NemotronIndicAuditTests(unittest.TestCase):
             root = Path(temp)
             with self.assertRaisesRegex(ValueError, "regular file"):
                 audit_parquet(root, "a" * 40, "hi-Deva-IN")
+
+
+    def _write_parquet_fixture(self, path: Path):
+        import pyarrow as pa
+        import pyarrow.parquet as pq
+
+        pq.write_table(pa.Table.from_pylist([row()]), path)
+
+    def test_audit_hash_matches_the_parquet_file_that_was_inspected(self):
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / "hi-shard.parquet"
+            self._write_parquet_fixture(path)
+            report = audit_parquet(path, "a" * 40, "hi-Deva-IN")
+            self.assertEqual(report["artifact_sha256"], hashlib.sha256(path.read_bytes()).hexdigest())
+            self.assertEqual(report["artifact_size_bytes"], path.stat().st_size)
+            self.assertEqual(report["rows"], 1)
+            self.assertEqual(report["status"], "AUDIT_ONLY_NOT_APPROVED")
+
+    def test_audit_refuses_file_mutated_during_row_inspection(self):
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / "hi-shard.parquet"
+            self._write_parquet_fixture(path)
+            original = auditor.summarize_rows
+
+            def mutate_after_read(rows, expected_config):
+                summary = original(rows, expected_config)
+                with path.open("ab") as changed:
+                    changed.write(b"concurrent mutation")
+                return summary
+
+            with patch.object(auditor, "summarize_rows", side_effect=mutate_after_read):
+                with self.assertRaisesRegex(ValueError, "changed while it was being audited"):
+                    audit_parquet(path, "a" * 40, "hi-Deva-IN")
 
     def test_wrong_language_and_empty_target_and_source_text_are_counted(self):
         report = summarize_rows([
