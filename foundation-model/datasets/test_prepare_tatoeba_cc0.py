@@ -123,7 +123,7 @@ class TatoebaCc0PreparationTests(unittest.TestCase):
             sentences = base / "sentences.tsv"
             links = base / "links.tsv"
             output = base / "draft.jsonl"
-            original = "10\\teng\\tOriginal text\\td\\n"
+            original = "10\teng\tOriginal text\td\\n"
             sentences.write_text(original, encoding="utf-8")
             links.write_text("", encoding="utf-8")
             original_hash = hashlib.sha256(original.encode("utf-8")).hexdigest()
@@ -132,7 +132,7 @@ class TatoebaCc0PreparationTests(unittest.TestCase):
             def read_then_mutate(path, label):
                 snapshot = real_reader(path, label)
                 if path == sentences:
-                    path.write_text("10\\teng\\tChanged after snapshot\\td\\n", encoding="utf-8")
+                    path.write_text("10\teng\tChanged after snapshot\td\\n", encoding="utf-8")
                 return snapshot
 
             with patch.object(importer, "_read_source_artifact", side_effect=read_then_mutate):
@@ -151,7 +151,7 @@ class TatoebaCc0PreparationTests(unittest.TestCase):
             base = Path(tmp)
             source = base / "source.tsv"
             alias = base / "alias.tsv"
-            source.write_text("10\\teng\\tHello\\td\\n", encoding="utf-8")
+            source.write_text("10\teng\tHello\td\\n", encoding="utf-8")
             alias.symlink_to(source)
             with self.assertRaises(OSError):
                 importer._read_source_artifact(alias, "CC0 sentences")
@@ -159,7 +159,7 @@ class TatoebaCc0PreparationTests(unittest.TestCase):
     def test_source_snapshot_reader_rejects_mutation_during_read(self):
         with tempfile.TemporaryDirectory() as tmp:
             source = Path(tmp) / "source.tsv"
-            source.write_text("10\\teng\\tHello\\td\\n", encoding="utf-8")
+            source.write_text("10\teng\tHello\td\\n", encoding="utf-8")
             real_fdopen = importer.os.fdopen
 
             class MutatingReader:
@@ -179,7 +179,7 @@ class TatoebaCc0PreparationTests(unittest.TestCase):
                     chunk = self.handle.read(size)
                     if chunk:
                         source.write_text(
-                            "10\\teng\\tChanged while reading\\td\\n",
+                            "10\teng\tChanged while reading\td\\n",
                             encoding="utf-8",
                         )
                     return chunk
