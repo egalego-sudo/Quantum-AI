@@ -6,9 +6,9 @@ import tempfile
 from pathlib import Path
 
 try:
-    from .validate_manifest import validate_manifest, verify_training_corpus
+    from .validate_manifest import validate_manifest, verify_evaluation_corpus, verify_training_corpus
 except ImportError:  # Support direct execution from the repository root.
-    from validate_manifest import validate_manifest, verify_training_corpus
+    from validate_manifest import validate_manifest, verify_evaluation_corpus, verify_training_corpus
 
 
 def valid_record(**overrides):
@@ -165,6 +165,62 @@ class DatasetManifestTests(unittest.TestCase):
             manifest.write_text(json.dumps({"manifest_version": 1, "datasets": [record]}), encoding="utf-8")
             with self.assertRaisesRegex(ValueError, "manifest is invalid"):
                 verify_training_corpus(manifest, "g09-candidate", corpus)
+
+
+    def test_training_verifier_rejects_symlinked_corpus(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            target = root / "real-corpus.txt"
+            target.write_text("approved synthetic fixture", encoding="utf-8")
+            alias = root / "corpus-link.txt"
+            alias.symlink_to(target)
+            manifest = root / "manifest.json"
+            record = valid_record(
+                id="approved-training-fixture",
+                usage="train",
+                split="train",
+                review_status="approved",
+                sha256=hashlib.sha256(target.read_bytes()).hexdigest(),
+            )
+            manifest.write_text(json.dumps({"manifest_version": 1, "datasets": [record]}), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "training corpus must not be a symlink"):
+                verify_training_corpus(manifest, record["id"], alias)
+
+    def test_evaluation_verifier_requires_approved_held_out_artifact(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            corpus = root / "evaluation.txt"
+            corpus.write_text("held-out synthetic fixture", encoding="utf-8")
+            manifest = root / "manifest.json"
+            record = valid_record(
+                id="approved-evaluation-fixture",
+                usage="evaluate",
+                split="test",
+                review_status="approved",
+                sha256=hashlib.sha256(corpus.read_bytes()).hexdigest(),
+            )
+            manifest.write_text(json.dumps({"manifest_version": 1, "datasets": [record]}), encoding="utf-8")
+            verified = verify_evaluation_corpus(manifest, record["id"], corpus)
+            self.assertEqual(verified["id"], record["id"])
+
+    def test_evaluation_verifier_rejects_symlinked_corpus(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            target = root / "real-evaluation.txt"
+            target.write_text("held-out synthetic fixture", encoding="utf-8")
+            alias = root / "evaluation-link.txt"
+            alias.symlink_to(target)
+            manifest = root / "manifest.json"
+            record = valid_record(
+                id="approved-evaluation-fixture",
+                usage="evaluate",
+                split="test",
+                review_status="approved",
+                sha256=hashlib.sha256(target.read_bytes()).hexdigest(),
+            )
+            manifest.write_text(json.dumps({"manifest_version": 1, "datasets": [record]}), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "evaluation corpus must not be a symlink"):
+                verify_evaluation_corpus(manifest, record["id"], alias)
 
     def test_approved_training_requires_exact_artifact_hash(self):
         with tempfile.TemporaryDirectory() as directory:
