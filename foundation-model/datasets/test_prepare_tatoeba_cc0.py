@@ -89,9 +89,9 @@ class TatoebaCc0PreparationTests(unittest.TestCase):
             sentences = base / "sentences.tsv"
             links = base / "links.tsv"
             output = base / "draft.jsonl"
-            sentences.write_text("10\\teng\\tHello\\td\\n", encoding="utf-8")
+            sentences.write_text("10\teng\tHello\td\n", encoding="utf-8")
             links.write_text("", encoding="utf-8")
-            output.write_text("keep existing bytes\\n", encoding="utf-8")
+            output.write_text("keep existing bytes\n", encoding="utf-8")
             original = output.read_bytes()
             with self.assertRaises(FileExistsError):
                 prepare(sentences, links, output)
