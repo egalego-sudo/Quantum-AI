@@ -485,3 +485,40 @@ the project's ₹0 and phone-first constraints:
 The official Tatoeba per-language index and NVIDIA dataset card were inspected
 for this feasibility note. Their metadata does not replace local artifact
 inspection or legal review.
+
+
+## 2026-12-09 Tatoeba importer safety and provenance hardening
+
+A source-level review of `prepare_tatoeba_cc0.py` found that an output path
+could alias and overwrite one of the downloaded input files. The importer now
+rejects symlinked inputs/outputs, non-regular inputs, identical input files,
+and output paths that resolve to or alias either source input. Regression tests
+verify that source bytes remain unchanged when an input is selected as output.
+
+The importer now computes and embeds the SHA-256 and filename of both supplied
+source artifacts (`sentences_CC0` and `links`) in each draft record and in its
+summary. It also rejects duplicate sentence IDs even when the first occurrence
+is in a non-target language row. These hashes establish byte identity only:
+they do not prove Tatoeba origin, export date, license, consent, or rights.
+The operator-supplied source provenance remains unverified until the exact
+official export is independently obtained and checked.
+
+Eight Tatoeba importer regression tests cover language filtering, duplicate IDs,
+malformed rows, split-only link handling, source artifact hashes, output/input
+collision protection, symlink rejection, and exclusion of link targets absent
+from the supplied CC0 sentence file. The source and tests were committed as
+`b994ed08e46944d63cdb2a9e0a1b348fc45e3d6b` and
+`514ed9e6db46bf42f30ac4f52c1376b2b3f60dc7`.
+
+CI on commit `514ed9e6`:
+- Foundation Model Lab CI run [#48330799860](https://github.com/egalego-sudo/Quantum-AI/actions/runs/48330799860): **PASS**.
+- Agent Engine Tests run [#48330800020](https://github.com/egalego-sudo/Quantum-AI/actions/runs/48330800020): **PASS**.
+
+A follow-up wording correction on commit `b7bcbeb0ddbbd8c73416939012d29a3055dfe0c0`
+makes explicit that the importer cannot independently verify whether the
+operator-supplied file is genuinely the CC0 export. The functional changes
+above passed both workflows; the final documentation/docstring-only head must
+still receive its own CI confirmation before being called fully verified.
+
+No Tatoeba source artifact has been downloaded or inspected. The production
+manifest remains empty; no training or evaluation is permitted or started.
