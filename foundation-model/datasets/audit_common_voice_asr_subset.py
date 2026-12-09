@@ -77,6 +77,16 @@ def audit_split(root: Path, split: str, metadata_name: str) -> dict:
     split_root = root / split
     if split_root.is_symlink() or not split_root.is_dir():
         raise ValueError(f"split directory must be a real directory: {split}")
+    metadata_component = PurePosixPath(metadata_name)
+    if (not isinstance(metadata_name, str) or not metadata_name
+            or metadata_component.is_absolute()
+            or len(metadata_component.parts) != 1
+            or metadata_component.name in {"", ".", ".."}
+            or "/" in metadata_name or "\\" in metadata_name):
+        raise ValueError("metadata filename must be a single filename inside its split directory")
+    clips_dir = split_root / "clips"
+    if clips_dir.is_symlink() or not clips_dir.is_dir():
+        raise ValueError(f"clips directory must be a real directory: {clips_dir}")
     metadata_path = split_root / metadata_name
     if metadata_path.is_symlink():
         raise ValueError(f"metadata file must not be a symlink: {metadata_path}")
@@ -122,9 +132,6 @@ def audit_split(root: Path, split: str, metadata_name: str) -> dict:
             "sha256": _sha256(clip),
         })
 
-    clips_dir = split_root / "clips"
-    if not clips_dir.is_dir():
-        raise ValueError(f"missing clips directory: {clips_dir}")
     actual = {
         p.relative_to(split_root).as_posix()
         for p in clips_dir.iterdir()
