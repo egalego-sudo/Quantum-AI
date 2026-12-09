@@ -81,14 +81,14 @@ class MdcCommonVoiceAuditTests(unittest.TestCase):
             root.mkdir()
             archive = self._fixture(root)
             (root / "train.tsv").write_text(
-                "client_id\\tpath\\tsentence\\n"
-                "speaker-train\\ttrain.mp3\\tमूल पंक्ति\\n"
-                "speaker-leak\\ttrain.mp3\\tदोहराया पथ\\n",
+                "client_id\tpath\tsentence\n"
+                "speaker-train\ttrain.mp3\tमूल पंक्ति\n"
+                "speaker-leak\ttrain.mp3\tदोहराया पथ\n",
                 encoding="utf-8",
             )
             (root / "dev.tsv").write_text(
-                "client_id\\tpath\\tsentence\\n"
-                "speaker-leak\\tdev.mp3\\tनमस्ते दुनिया\\n",
+                "client_id\tpath\tsentence\n"
+                "speaker-leak\tdev.mp3\tनमस्ते दुनिया\n",
                 encoding="utf-8",
             )
             report = audit(archive, root, "dataset-id-123", "27.0")
