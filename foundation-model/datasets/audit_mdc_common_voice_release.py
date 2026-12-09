@@ -137,6 +137,8 @@ def audit(archive: Path, root: Path, dataset_id: str, version: str,
     # original downloaded archive.
     if archive.is_symlink():
         raise ValueError("archive must not be a symlink")
+    if root.is_symlink():
+        raise ValueError("extracted locale root must not be a symlink")
     archive = archive.resolve()
     root = root.resolve()
     if not archive.is_file():
@@ -202,8 +204,8 @@ def audit(archive: Path, root: Path, dataset_id: str, version: str,
         "speaker_leakage_check": speaker_check,
         "speaker_overlap_count": len(overlap_pairs),
         "speaker_overlap_examples": [
-            {"left_split": left, "right_split": right, "client_id": speaker}
-            for left, right, speaker in overlap_pairs[:20]
+            {"left_split": left, "right_split": right}
+            for left, right, _speaker in overlap_pairs[:20]
         ],
         "structural_errors": structural_errors,
         "splits": reports,
