@@ -1,10 +1,12 @@
 """Tests for the audit-only NVIDIA Indic Parquet shard inspector."""
+import tempfile
 import unittest
+from pathlib import Path
 
 try:
-    from .audit_nemotron_indic_shard import REVISION_RE, summarize_rows
+    from .audit_nemotron_indic_shard import REVISION_RE, audit_parquet, summarize_rows
 except ImportError:
-    from audit_nemotron_indic_shard import REVISION_RE, summarize_rows
+    from audit_nemotron_indic_shard import REVISION_RE, audit_parquet, summarize_rows
 
 
 def row(**overrides):
@@ -54,6 +56,23 @@ class NemotronIndicAuditTests(unittest.TestCase):
         self.assertEqual(report["source_repo_counts"]["<missing>"], 1)
         self.assertEqual(report["missing_required_fields"]["license"], 1)
         self.assertEqual(report["missing_required_fields"]["_source_repo"], 1)
+
+
+    def test_rejects_symlinked_parquet_artifact_before_reading(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            target = root / "target.parquet"
+            target.write_bytes(b"not-parquet")
+            link = root / "linked.parquet"
+            link.symlink_to(target)
+            with self.assertRaisesRegex(ValueError, "must not be a symlink"):
+                audit_parquet(link, "a" * 40, "hi-Deva-IN")
+
+    def test_rejects_non_regular_parquet_path_before_reading(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            with self.assertRaisesRegex(ValueError, "regular file"):
+                audit_parquet(root, "a" * 40, "hi-Deva-IN")
 
     def test_wrong_language_and_empty_target_and_source_text_are_counted(self):
         report = summarize_rows([
