@@ -217,6 +217,15 @@ def audit(archive: Path, root: Path, dataset_id: str, version: str,
     }
 
 
+
+def write_report(output_path: Path, report: dict) -> None:
+    """Create a new audit report without overwriting an existing path."""
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    with output_path.open("x", encoding="utf-8", newline="\\n") as output_file:
+        json.dump(report, output_file, ensure_ascii=False, indent=2, sort_keys=True)
+        output_file.write("\\n")
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--archive", type=Path, required=True, help="Original MDC .tar.gz file")
@@ -230,8 +239,7 @@ def main() -> int:
     try:
         report = audit(args.archive, args.root, args.dataset_id, args.version,
                        args.locale, args.expected_sha256)
-        args.output.parent.mkdir(parents=True, exist_ok=True)
-        args.output.write_text(json.dumps(report, ensure_ascii=False, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+        write_report(args.output, report)
     except (OSError, UnicodeError, ValueError, csv.Error) as exc:
         print(f"ERROR: {exc}", file=sys.stderr)
         return 2
