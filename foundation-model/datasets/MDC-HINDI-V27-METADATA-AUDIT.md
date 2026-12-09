@@ -86,3 +86,21 @@ No account was created, no terms were accepted, no API key was generated or used
 - Mozilla Data Collective API documentation (public metadata vs authenticated download): https://mozilladatacollective.com/api-reference/docs
 
 **Conclusion:** This is now a precisely identified official Hindi ASR candidate with useful public metadata. It is not a downloaded or locally verified artifact, not an approved dataset, and not a training corpus for QUANTUM AI's general foundation-model pretraining.
+
+## Additional official-page privacy and provenance details
+
+A direct inspection of the exact MDC dataset page confirms the dataset ID
+`cmu5vlext009to107ev1s9lk8`, release date 2026-09-17, archive filename, and
+the published dataset details above. The page also documents that each clip row
+can include a hashed `client_id`, plus optional age, gender, accent, and
+language-variant fields. These are contributor-linked attributes; do not use
+them to infer identities or profile individual speakers. The page expressly
+forbids attempts to identify speakers and forbids re-hosting/re-sharing the
+dataset.
+
+The page reports 99.5% of text-corpus sentences as `sentence-collector` and
+0.5% as `Other`. The published CC0 declaration is useful license evidence,
+but a maintainer should still review the source mix, dataset-specific privacy
+information, and intended-use constraints before any approved training run.
+
+Directly verified source: https://mozilladatacollective.com/datasets/cmu5vlext009to107ev1s9lk8
