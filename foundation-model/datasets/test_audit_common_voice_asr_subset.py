@@ -119,6 +119,17 @@ class CommonVoiceAsrAuditTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "audio clip must not be a symlink"):
                 audit(root, REVISION, "metadata.tsv", "metadata.tsv")
 
+
+        with tempfile.TemporaryDirectory() as temp:
+            base = Path(temp)
+            root = self._fixture(base / "snapshot")
+            split = root / "train"
+            moved = root / "train-real"
+            split.rename(moved)
+            split.symlink_to(moved, target_is_directory=True)
+            with self.assertRaisesRegex(ValueError, "split directory must be a real directory"):
+                audit(root, REVISION, "metadata.tsv", "metadata.tsv")
+
         with tempfile.TemporaryDirectory() as temp:
             base = Path(temp)
             root = self._fixture(base / "snapshot")
