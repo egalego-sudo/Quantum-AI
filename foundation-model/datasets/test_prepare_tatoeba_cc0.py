@@ -3,11 +3,13 @@ import json
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 from pathlib import Path
 
 # unittest discovery imports this file as datasets.test_... from the
 # foundation-model directory, so expose the sibling importer explicitly.
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import prepare_tatoeba_cc0 as importer
 from prepare_tatoeba_cc0 import prepare, read_sentences
 
 
@@ -113,6 +115,82 @@ class TatoebaCc0PreparationTests(unittest.TestCase):
             output_alias.symlink_to(base / "outside.jsonl")
             with self.assertRaisesRegex(ValueError, "output must not be a symlink"):
                 prepare(sentences, links, output_alias)
+
+
+    def test_source_hash_is_bound_to_the_exact_parsed_snapshot(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            sentences = base / "sentences.tsv"
+            links = base / "links.tsv"
+            output = base / "draft.jsonl"
+            original = "10\\teng\\tOriginal text\\td\\n"
+            sentences.write_text(original, encoding="utf-8")
+            links.write_text("", encoding="utf-8")
+            original_hash = hashlib.sha256(original.encode("utf-8")).hexdigest()
+            real_reader = importer._read_source_artifact
+
+            def read_then_mutate(path, label):
+                snapshot = real_reader(path, label)
+                if path == sentences:
+                    path.write_text("10\\teng\\tChanged after snapshot\\td\\n", encoding="utf-8")
+                return snapshot
+
+            with patch.object(importer, "_read_source_artifact", side_effect=read_then_mutate):
+                counts = prepare(sentences, links, output)
+
+            record = json.loads(output.read_text(encoding="utf-8"))
+            self.assertEqual(record["text"], "Original text")
+            self.assertEqual(
+                counts["source_artifacts"]["sentences_cc0"]["sha256"],
+                original_hash,
+            )
+            self.assertNotEqual(record["text"], "Changed after snapshot")
+
+    def test_source_snapshot_reader_rejects_symlinks(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            source = base / "source.tsv"
+            alias = base / "alias.tsv"
+            source.write_text("10\\teng\\tHello\\td\\n", encoding="utf-8")
+            alias.symlink_to(source)
+            with self.assertRaises(OSError):
+                importer._read_source_artifact(alias, "CC0 sentences")
+
+    def test_source_snapshot_reader_rejects_mutation_during_read(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            source = Path(tmp) / "source.tsv"
+            source.write_text("10\\teng\\tHello\\td\\n", encoding="utf-8")
+            real_fdopen = importer.os.fdopen
+
+            class MutatingReader:
+                def __init__(self, handle):
+                    self.handle = handle
+
+                def __enter__(self):
+                    return self
+
+                def __exit__(self, *args):
+                    self.handle.close()
+
+                def fileno(self):
+                    return self.handle.fileno()
+
+                def read(self, size=-1):
+                    chunk = self.handle.read(size)
+                    if chunk:
+                        source.write_text(
+                            "10\\teng\\tChanged while reading\\td\\n",
+                            encoding="utf-8",
+                        )
+                    return chunk
+
+            def fdopen_with_mutation(descriptor, mode):
+                handle = real_fdopen(descriptor, mode)
+                return MutatingReader(handle) if mode == "rb" else handle
+
+            with patch.object(importer.os, "fdopen", side_effect=fdopen_with_mutation):
+                with self.assertRaisesRegex(ValueError, "changed while being read"):
+                    importer._read_source_artifact(source, "CC0 sentences")
 
     def test_non_cc0_link_target_is_not_included(self):
         with tempfile.TemporaryDirectory() as tmp:
