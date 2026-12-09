@@ -228,6 +228,15 @@ def audit(root: Path, revision: str, train_metadata: str, test_metadata: str) ->
     }
 
 
+
+def write_report(output_path: Path, report: dict) -> None:
+    """Create a new audit report without overwriting an existing path."""
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    with output_path.open("x", encoding="utf-8", newline="\\n") as output_file:
+        json.dump(report, output_file, ensure_ascii=False, indent=2, sort_keys=True)
+        output_file.write("\\n")
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--root", type=Path, required=True, help="Local snapshot root containing train/ and test/")
@@ -238,8 +247,7 @@ def main() -> int:
     args = parser.parse_args()
     try:
         report = audit(args.root, args.revision, args.train_metadata, args.test_metadata)
-        args.output.parent.mkdir(parents=True, exist_ok=True)
-        args.output.write_text(json.dumps(report, ensure_ascii=False, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+        write_report(args.output, report)
     except (OSError, UnicodeError, ValueError, csv.Error) as exc:
         print(f"ERROR: {exc}", file=sys.stderr)
         return 2
