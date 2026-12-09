@@ -434,3 +434,20 @@ The follow-up source and test changes are committed on this branch. They
 require fresh CI on the resulting branch head before they are considered
 verified. The official MDC archive is still not present; the production
 manifest remains empty; no real training/evaluation is authorized or started.
+
+
+### Final CI verification of duplicate-row leakage fix (2026-12-09)
+
+The source and regression-test changes are verified on commit
+`429d6a49a4b42d45bda2cf672b1cc85491a4898a`:
+
+- Foundation Model Lab CI run [#48327775870](https://github.com/egalego-sudo/Quantum-AI/actions/runs/48327775870): **PASS**. Manifest validation passed; **117 Python tests passed, 0 failed**.
+- Agent Engine Tests run [#48327775872](https://github.com/egalego-sudo/Quantum-AI/actions/runs/48327775872): **PASS**. **14 tests passed, 0 failed**.
+- The duplicate-metadata-row regression is included in the 117-test run.
+- Only non-fatal upstream deprecation warnings were reported for PyTorch/JIT and GitHub Actions Node runtimes.
+
+The PR remains Draft and unmerged. The production manifest is still empty.
+No real corpus archive has been obtained, no human rights/privacy/quality
+approval has been recorded, and no real corpus training has started. Passing
+synthetic tests validates the software checks; it does not validate an
+unavailable third-party dataset artifact.
