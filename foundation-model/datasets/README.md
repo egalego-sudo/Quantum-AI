@@ -153,3 +153,10 @@ The MDC download is not yet present in this repository or execution workspace.
 Do not fill the dataset ID, archive hash, or manifest by guesswork. Keep
 `manifest.json` empty until the exact official artifact has been downloaded,
 audited, independently reviewed, and explicitly approved.
+
+
+Privacy hardening: the official MDC auditor never serializes raw `client_id`
+values into its JSON report. It reports only which split pairs overlap, and
+rejects a symlinked locale root before resolving it. Treat audit reports and
+per-clip hashes as controlled audit artifacts; do not publish them with dataset
+payloads or attempt to identify contributors.
