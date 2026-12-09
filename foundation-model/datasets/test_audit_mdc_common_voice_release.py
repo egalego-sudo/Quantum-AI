@@ -7,7 +7,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from datasets.audit_mdc_common_voice_release import audit
+from datasets.audit_mdc_common_voice_release import audit, write_report
 
 
 class MdcCommonVoiceAuditTests(unittest.TestCase):
@@ -128,6 +128,16 @@ class MdcCommonVoiceAuditTests(unittest.TestCase):
             self.assertEqual(train["duplicate_path_count"], 1)
             self.assertEqual(train["blank_transcript_rows"], 1)
             self.assertTrue(report["structural_errors"])
+
+
+    def test_existing_audit_report_is_never_overwritten(self):
+        with tempfile.TemporaryDirectory() as temp:
+            output = Path(temp) / "report.json"
+            sentinel = b"preserve this report"
+            output.write_bytes(sentinel)
+            with self.assertRaises(FileExistsError):
+                write_report(output, {"status": "AUDIT_ONLY_NOT_APPROVED"})
+            self.assertEqual(output.read_bytes(), sentinel)
 
     def test_rejects_path_traversal(self):
         with tempfile.TemporaryDirectory() as temp:
