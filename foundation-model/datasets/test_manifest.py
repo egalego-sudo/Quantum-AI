@@ -4,6 +4,7 @@ import hashlib
 import json
 import tempfile
 from pathlib import Path
+from unittest.mock import patch
 
 try:
     from .validate_manifest import _sha256_regular_file, validate_manifest, verify_evaluation_corpus, verify_training_corpus
