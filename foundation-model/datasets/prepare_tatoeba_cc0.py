@@ -49,16 +49,18 @@ def _validate_paths(sentences_path: Path, links_path: Path, output_path: Path) -
 
 def read_sentences(path: Path) -> dict[str, dict[str, str]]:
     rows: dict[str, dict[str, str]] = {}
+    seen_ids: set[str] = set()
     with path.open("r", encoding="utf-8", newline="") as handle:
         for line_no, raw in enumerate(handle, 1):
-            fields = raw.rstrip("\\r\\n").split("\\t", 3)
+            fields = raw.rstrip("\r\n").split("\t", 3)
             if len(fields) != 4:
                 raise ValueError(f"sentences line {line_no}: expected 4 tab-separated fields")
             sentence_id, language, text, modified = fields
             if not sentence_id.isdecimal() or not text.strip():
                 raise ValueError(f"sentences line {line_no}: invalid id or empty text")
-            if sentence_id in rows:
+            if sentence_id in seen_ids:
                 raise ValueError(f"sentences line {line_no}: duplicate sentence id {sentence_id}")
+            seen_ids.add(sentence_id)
             if language not in LANGS:
                 continue
             rows[sentence_id] = {
@@ -74,7 +76,7 @@ def read_components(path: Path, sentence_ids: set[str]) -> list[list[str]]:
     graph: dict[str, set[str]] = {sid: set() for sid in sentence_ids}
     with path.open("r", encoding="utf-8", newline="") as handle:
         for line_no, raw in enumerate(handle, 1):
-            fields = raw.rstrip("\\r\\n").split("\\t")
+            fields = raw.rstrip("\r\n").split("\t")
             if len(fields) != 2:
                 raise ValueError(f"links line {line_no}: expected 2 tab-separated fields")
             left, right = fields
@@ -129,7 +131,7 @@ def prepare(sentences_path: Path, links_path: Path, output_path: Path) -> dict[s
         "unlinked_sentences": 0,
         "source_artifacts": source_artifacts,
     }
-    with output_path.open("w", encoding="utf-8", newline="\\n") as out:
+    with output_path.open("w", encoding="utf-8", newline="\n") as out:
         for group in groups:
             has_links = len(group) > 1
             if has_links:
@@ -156,7 +158,7 @@ def prepare(sentences_path: Path, links_path: Path, output_path: Path) -> dict[s
                     "human_quality_review_required": True,
                     "privacy_review_required": True,
                 })
-                out.write(json.dumps(record, ensure_ascii=False, sort_keys=True) + "\\n")
+                out.write(json.dumps(record, ensure_ascii=False, sort_keys=True) + "\n")
                 counts["sentences"] += 1
     return counts
 
