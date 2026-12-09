@@ -522,3 +522,24 @@ still receive its own CI confirmation before being called fully verified.
 
 No Tatoeba source artifact has been downloaded or inspected. The production
 manifest remains empty; no training or evaluation is permitted or started.
+
+### ASR/MDC audit input and report-output hardening (2026-12-09)
+
+The Hindi ASR snapshot auditor now rejects symlinks at the snapshot root, split
+directories, metadata files, clips directories, and individual audio paths.
+Path-traversal checks remain in place. Synthetic regression coverage includes
+these symlink cases.
+
+Both the Hindi ASR auditor and official Mozilla Data Collective Common Voice
+auditor now create report files exclusively (`open("x")`) rather than
+overwriting an existing report. This protects a prior audit result from
+accidental clobbering. Each auditor has a regression test that writes sentinel
+bytes, expects `FileExistsError`, and verifies the bytes remain unchanged.
+
+Verification on commit `0390e8690103abbf78150d77031743164ffa0d02`:
+- Foundation Model Lab CI run [#252](https://github.com/egalego-sudo/Quantum-AI/actions/runs/48333301916): **PASS**. Manifest validation and all 124 Python tests passed; both report no-overwrite regression tests and the ASR symlink regression test are included.
+- Agent Engine Tests run [#329](https://github.com/egalego-sudo/Quantum-AI/actions/runs/48333301848): **PASS**, 14/14.
+- This verifies the code and synthetic tests only. No third-party dataset bytes were downloaded or audited; no data rights, consent, privacy, or quality approval is claimed.
+
+The production manifest remains empty. No real corpus training has started.
+PR #87 remains Draft and unmerged.
