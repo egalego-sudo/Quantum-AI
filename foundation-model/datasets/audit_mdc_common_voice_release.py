@@ -21,11 +21,74 @@ SPLITS = ("train", "dev", "test")
 
 
 def sha256_file(path: Path) -> str:
-    digest = hashlib.sha256()
-    with path.open("rb") as handle:
+    """Hash one no-follow regular-file descriptor and reject concurrent mutation."""
+    import os
+    import stat
+
+    flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0)
+    descriptor = os.open(path, flags)
+    with os.fdopen(descriptor, "rb") as handle:
+        before = os.fstat(handle.fileno())
+        if not stat.S_ISREG(before.st_mode):
+            raise ValueError("artifact must be a regular file")
+        digest = hashlib.sha256()
         for chunk in iter(lambda: handle.read(1024 * 1024), b""):
             digest.update(chunk)
-    return digest.hexdigest()
+        after = os.fstat(handle.fileno())
+        identity = lambda item: (
+            item.st_dev, item.st_ino, item.st_size,
+            item.st_mtime_ns, item.st_ctime_ns,
+        )
+        if identity(before) != identity(after):
+            raise ValueError("artifact changed while its SHA-256 was being computed")
+        return digest.hexdigest()
+
+
+def _read_regular_metadata(path: Path) -> list[dict[str, str]]:
+    """Read split TSV through a no-follow regular-file descriptor."""
+    import os
+    import stat
+
+    flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0)
+    descriptor = os.open(path, flags)
+    with os.fdopen(descriptor, "r", encoding="utf-8-sig", newline="") as handle:
+        if not stat.S_ISREG(os.fstat(handle.fileno()).st_mode):
+            raise ValueError(f"split metadata must be a regular file: {path.name}")
+        reader = csv.DictReader(handle, delimiter="\\t")
+        fields = set(reader.fieldnames or [])
+        required = {"path", "sentence", "client_id"}
+        if not required.issubset(fields):
+            raise ValueError(f"{path.name}: required columns missing: {sorted(required - fields)}")
+        return list(reader)
+
+
+def _hash_clip(root: Path, name: str) -> tuple[int, str]:
+    """Open a clip without following a final symlink and hash the opened file."""
+    import os
+    import stat
+
+    clips_dir = root / "clips"
+    if clips_dir.is_symlink() or not clips_dir.is_dir():
+        raise ValueError("clips directory must be a real directory")
+    flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0)
+    descriptor = os.open(clips_dir / name, flags)
+    with os.fdopen(descriptor, "rb") as handle:
+        before = os.fstat(handle.fileno())
+        if not stat.S_ISREG(before.st_mode):
+            raise ValueError("audio clip must be a regular file")
+        if before.st_size == 0:
+            return 0, hashlib.sha256(b"").hexdigest()
+        digest = hashlib.sha256()
+        for chunk in iter(lambda: handle.read(1024 * 1024), b""):
+            digest.update(chunk)
+        after = os.fstat(handle.fileno())
+        identity = lambda item: (
+            item.st_dev, item.st_ino, item.st_size,
+            item.st_mtime_ns, item.st_ctime_ns,
+        )
+        if identity(before) != identity(after):
+            raise ValueError("audio clip changed while it was being audited")
+        return after.st_size, digest.hexdigest()
 
 
 def _clip_path(root: Path, relative: str) -> Path:
@@ -55,13 +118,7 @@ def audit_split(root: Path, split: str) -> dict:
         raise ValueError(f"split metadata must not be a symlink: {metadata.name}")
     if not metadata.is_file():
         raise ValueError(f"missing split metadata: {metadata.name}")
-    with metadata.open("r", encoding="utf-8-sig", newline="") as handle:
-        reader = csv.DictReader(handle, delimiter="\t")
-        fields = set(reader.fieldnames or [])
-        required = {"path", "sentence", "client_id"}
-        if not required.issubset(fields):
-            raise ValueError(f"{metadata.name}: required columns missing: {sorted(required - fields)}")
-        rows = list(reader)
+    rows = _read_regular_metadata(metadata)
 
     seen: set[str] = set()
     speakers: set[str] = set()
@@ -88,16 +145,18 @@ def audit_split(root: Path, split: str) -> dict:
             continue
         seen.add(name)
         clip = _clip_path(root, name)
-        if not clip.is_file():
+        try:
+            clip_size, clip_hash = _hash_clip(root, name)
+        except FileNotFoundError:
             missing.append(name)
             continue
-        if clip.stat().st_size == 0:
+        if clip_size == 0:
             empty_audio.append(name)
             continue
         matched.append({
             "path": f"clips/{name}",
-            "size_bytes": clip.stat().st_size,
-            "sha256": sha256_file(clip),
+            "size_bytes": clip_size,
+            "sha256": clip_hash,
         })
 
     aggregate = hashlib.sha256()
