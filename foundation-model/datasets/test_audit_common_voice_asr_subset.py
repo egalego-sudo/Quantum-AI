@@ -150,6 +150,31 @@ class CommonVoiceAsrAuditTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "clips directory must not be a symlink"):
                 audit(root, REVISION, "metadata.tsv", "metadata.tsv")
 
+
+    def test_rejects_metadata_filename_path_traversal(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = self._fixture(Path(temp))
+            outside = Path(temp) / "outside.tsv"
+            outside.write_text("file_name\\ttext\\nclip.mp3\\tनमस्ते\\n", encoding="utf-8")
+            for metadata_name in ("../outside.tsv", str(outside), "nested\\\\metadata.tsv"):
+                with self.subTest(metadata_name=metadata_name):
+                    with self.assertRaisesRegex(ValueError, "single filename"):
+                        audit(root, REVISION, metadata_name, "metadata.tsv")
+
+    def test_rejects_symlinked_clips_directory_even_when_metadata_is_empty(self):
+        with tempfile.TemporaryDirectory() as temp:
+            base = Path(temp)
+            root = self._fixture(base / "snapshot")
+            (root / "train" / "metadata.tsv").write_text(
+                "file_name\\ttext\\n", encoding="utf-8"
+            )
+            clips = root / "train" / "clips"
+            moved = root / "train" / "clips-real"
+            clips.rename(moved)
+            clips.symlink_to(moved, target_is_directory=True)
+            with self.assertRaisesRegex(ValueError, "clips directory must be a real directory"):
+                audit(root, REVISION, "metadata.tsv", "metadata.tsv")
+
     def test_rejects_path_traversal(self):
         with tempfile.TemporaryDirectory() as temp:
             root = self._fixture(Path(temp))
