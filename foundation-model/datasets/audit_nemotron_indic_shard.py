@@ -11,7 +11,9 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import os
 import re
+import stat
 import sys
 from collections import Counter
 from pathlib import Path
@@ -92,11 +94,12 @@ def summarize_rows(rows, expected_config: str) -> dict:
     }
 
 
-def sha256_file(path: Path) -> str:
+def _sha256_handle(handle) -> str:
     digest = hashlib.sha256()
-    with path.open("rb") as handle:
-        for chunk in iter(lambda: handle.read(1024 * 1024), b""):
-            digest.update(chunk)
+    handle.seek(0)
+    for chunk in iter(lambda: handle.read(1024 * 1024), b""):
+        digest.update(chunk)
+    handle.seek(0)
     return digest.hexdigest()
 
 
@@ -105,27 +108,47 @@ def audit_parquet(path: Path, revision: str, expected_config: str) -> dict:
         raise ValueError("--dataset-revision must be a full 40-character lowercase commit SHA")
     if expected_config != "hi-Deva-IN":
         raise ValueError("this first bounded audit accepts only hi-Deva-IN")
+    if path.is_symlink():
+        raise ValueError("Parquet artifact must not be a symlink")
+    if not path.is_file():
+        raise ValueError("Parquet artifact must be a regular file")
     try:
         import pyarrow.parquet as pq
     except ImportError as exc:
         raise RuntimeError("pyarrow is required; install the project's approved audit dependency") from exc
 
-    parquet = pq.ParquetFile(path)
-    available = set(parquet.schema_arrow.names)
-    absent = sorted(set(REQUIRED_FIELDS) - available)
-    if absent:
-        raise ValueError("Parquet schema is missing published Indic provenance fields: " + ", ".join(absent))
+    # Open once without following a symlink where the platform supports O_NOFOLLOW.
+    # Hash and parse through this same descriptor, then verify it did not change.
+    flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0)
+    descriptor = os.open(path, flags)
+    with os.fdopen(descriptor, "rb") as handle:
+        before = os.fstat(handle.fileno())
+        if not stat.S_ISREG(before.st_mode):
+            raise ValueError("Parquet artifact must be a regular file")
+        digest_before = _sha256_handle(handle)
+        parquet = pq.ParquetFile(handle)
+        available = set(parquet.schema_arrow.names)
+        absent = sorted(set(REQUIRED_FIELDS) - available)
+        if absent:
+            raise ValueError("Parquet schema is missing published Indic provenance fields: " + ", ".join(absent))
 
-    def rows():
-        for batch in parquet.iter_batches(batch_size=1024, columns=list(REQUIRED_FIELDS)):
-            yield from batch.to_pylist()
+        def rows():
+            for batch in parquet.iter_batches(batch_size=1024, columns=list(REQUIRED_FIELDS)):
+                yield from batch.to_pylist()
 
-    summary = summarize_rows(rows(), expected_config)
+        summary = summarize_rows(rows(), expected_config)
+        digest_after = _sha256_handle(handle)
+        after = os.fstat(handle.fileno())
+        identity_before = (before.st_dev, before.st_ino, before.st_size, before.st_mtime_ns, before.st_ctime_ns)
+        identity_after = (after.st_dev, after.st_ino, after.st_size, after.st_mtime_ns, after.st_ctime_ns)
+        if identity_before != identity_after or digest_before != digest_after:
+            raise ValueError("Parquet artifact changed while it was being audited; refusing to report a misleading hash")
+
     summary.update({
         "dataset_revision": revision,
         "artifact_file": path.name,
-        "artifact_size_bytes": path.stat().st_size,
-        "artifact_sha256": sha256_file(path),
+        "artifact_size_bytes": after.st_size,
+        "artifact_sha256": digest_before,
         "schema_fields": sorted(available),
         "source_revisions_pinned_by_dataset_card": False,
         "source_revision_review_required": True,
