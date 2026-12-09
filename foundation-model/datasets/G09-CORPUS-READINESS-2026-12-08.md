@@ -586,3 +586,40 @@ On commit `8952768d45547dc47261daef8a533e217670f7da`:
 The test fixtures are synthetic and do not represent or approve NVIDIA data.
 No third-party shard was downloaded or audited. The production manifest remains
 empty and real training has not started.
+
+### ASR metadata confinement and corpus approval-hash hardening (2026-12-09)
+
+A further source review found that the local Hindi ASR auditor accepted a caller-
+supplied metadata path without constraining it to a single filename. It also
+validated the clips directory only while processing a metadata row, so an empty
+metadata file could bypass the clips-directory symlink check.
+
+The ASR auditor now requires each metadata argument to be a single filename
+inside its split and validates the clips directory even for empty metadata.
+Regression tests cover parent/absolute/nested metadata paths and a symlinked
+clips directory with an empty TSV.
+
+The manifest's training and evaluation artifact verifiers now hash through one
+open descriptor, reject symlink/non-regular corpus files, and compare file
+identity/size/timestamps plus a second digest to detect mutation during hashing.
+Tests cover training/evaluation symlink rejection, a successful approved
+held-out evaluation artifact, and a synthetic mutation during hash verification.
+
+CI history for these changes:
+- The first run exposed one stale test expectation: it expected the former
+  symlink-specific error text, while the hardened validator now reports the
+  broader and correct "clips directory must be a real directory" condition.
+  The assertion was updated to match the validation contract; no production
+  code failure was involved.
+- The corrected ASR + manifest verifier commit
+  `ada2044e181852d1fc1897dff4eeae2fe39d6f76` passed Foundation Model Lab CI
+  [run #263](https://github.com/egalego-sudo/Quantum-AI/actions/runs/48338293583):
+  133 tests, manifest validation passed; Agent Engine
+  [run #340](https://github.com/egalego-sudo/Quantum-AI/actions/runs/48338293554):
+  14/14 passed.
+- One additional regression test for mutation during corpus hashing was then
+  added in commit `533c28993887546206095d72bfbc5bbd759e0efc`; its exact-head CI
+  is pending.
+
+No third-party corpus was downloaded or approved. The production manifest
+remains empty and no real corpus training has occurred.
