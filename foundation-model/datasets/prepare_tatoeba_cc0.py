@@ -76,7 +76,7 @@ def _parse_sentences(text: str) -> dict[str, dict[str, str]]:
     rows: dict[str, dict[str, str]] = {}
     seen_ids: set[str] = set()
     for line_no, raw in enumerate(io.StringIO(text, newline=""), 1):
-        fields = raw.rstrip("\\r\\n").split("\\t", 3)
+        fields = raw.rstrip("\r\n").split("\t", 3)
         if len(fields) != 4:
             raise ValueError(f"sentences line {line_no}: expected 4 tab-separated fields")
         sentence_id, language, text_value, modified = fields
@@ -103,7 +103,7 @@ def read_sentences(path: Path) -> dict[str, dict[str, str]]:
 def _parse_components(text: str, sentence_ids: set[str]) -> list[list[str]]:
     graph: dict[str, set[str]] = {sid: set() for sid in sentence_ids}
     for line_no, raw in enumerate(io.StringIO(text, newline=""), 1):
-        fields = raw.rstrip("\\r\\n").split("\\t")
+        fields = raw.rstrip("\r\n").split("\t")
         if len(fields) != 2:
             raise ValueError(f"links line {line_no}: expected 2 tab-separated fields")
         left, right = fields
