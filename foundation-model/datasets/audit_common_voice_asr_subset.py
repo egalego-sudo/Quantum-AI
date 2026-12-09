@@ -31,8 +31,15 @@ def _safe_clip_path(root: Path, split: str, relative: str) -> Path:
         posix = PurePosixPath("clips") / posix
     if posix.parts[0] != "clips" or len(posix.parts) != 2:
         raise ValueError(f"clip path must refer to split/clips/<filename>: {relative!r}")
-    base = (root / split / "clips").resolve()
-    candidate = (root / split / Path(*posix.parts)).resolve()
+    split_root = root / split
+    clips_source = split_root / "clips"
+    if clips_source.is_symlink():
+        raise ValueError("clips directory must not be a symlink")
+    base = clips_source.resolve()
+    candidate_source = split_root / Path(*posix.parts)
+    if candidate_source.is_symlink():
+        raise ValueError("audio clip must not be a symlink")
+    candidate = candidate_source.resolve()
     if candidate.parent != base:
         raise ValueError(f"clip path escapes clips directory: {relative!r}")
     return candidate
@@ -69,6 +76,8 @@ def _sha256(path: Path) -> str:
 def audit_split(root: Path, split: str, metadata_name: str) -> dict:
     split_root = root / split
     metadata_path = split_root / metadata_name
+    if metadata_path.is_symlink():
+        raise ValueError(f"metadata file must not be a symlink: {metadata_path}")
     if not metadata_path.is_file():
         raise ValueError(f"missing metadata file: {metadata_path}")
     rows = _read_metadata(metadata_path)
@@ -153,6 +162,8 @@ def audit_split(root: Path, split: str, metadata_name: str) -> dict:
 def audit(root: Path, revision: str, train_metadata: str, test_metadata: str) -> dict:
     if not REVISION_RE.fullmatch(revision):
         raise ValueError("source revision must be a full 40-character lowercase commit SHA")
+    if root.is_symlink():
+        raise ValueError("snapshot root must not be a symlink")
     root = root.resolve()
     train = audit_split(root, "train", train_metadata)
     test = audit_split(root, "test", test_metadata)
