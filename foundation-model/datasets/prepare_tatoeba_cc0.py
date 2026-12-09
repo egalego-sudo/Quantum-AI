@@ -131,7 +131,9 @@ def prepare(sentences_path: Path, links_path: Path, output_path: Path) -> dict[s
         "unlinked_sentences": 0,
         "source_artifacts": source_artifacts,
     }
-    # Exclusive creation prevents clobbering an existing file, including a file created\n    # after path validation (TOCTOU). Operators must choose a fresh output path.\n    with output_path.open("x", encoding="utf-8", newline="\n") as out:
+    # Exclusive creation prevents clobbering an existing file, including a file created
+    # after path validation (TOCTOU). Operators must choose a fresh output path.
+    with output_path.open("x", encoding="utf-8", newline="\n") as out:
         for group in groups:
             has_links = len(group) > 1
             if has_links:
