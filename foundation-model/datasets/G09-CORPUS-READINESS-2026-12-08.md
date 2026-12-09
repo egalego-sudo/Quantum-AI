@@ -567,3 +567,22 @@ This validates the inspector code and synthetic tests only. No NVIDIA shard was
 downloaded or audited, and no license, source-revision, privacy, or training
 approval is claimed. Production manifest remains empty; real training has not
 started.
+
+### Parquet descriptor-path regression coverage (2026-12-09)
+
+The first CI pass for the descriptor-bound Parquet hash change covered the
+symlink/non-regular early rejection paths. To ensure the actual Parquet reader
+uses the same open descriptor and detects in-place mutation, two additional
+integration-style synthetic tests now:
+- write a tiny Parquet fixture, run the full auditor, and compare the report
+  digest/size with the inspected file; and
+- append bytes during row summarization and assert the auditor refuses to emit
+  a misleading report.
+
+On commit `8952768d45547dc47261daef8a533e217670f7da`:
+- Foundation Model Lab CI [run #257](https://github.com/egalego-sudo/Quantum-AI/actions/runs/48334592932): **PASS**, 128 Python tests; manifest validation passed. Both descriptor/hash integration tests passed.
+- Agent Engine Tests [run #334](https://github.com/egalego-sudo/Quantum-AI/actions/runs/48334592886): **PASS**, 14/14.
+
+The test fixtures are synthetic and do not represent or approve NVIDIA data.
+No third-party shard was downloaded or audited. The production manifest remains
+empty and real training has not started.
