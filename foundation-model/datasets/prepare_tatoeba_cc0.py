@@ -10,19 +10,44 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import io
 import json
+import os
+import stat
 import sys
 from pathlib import Path
 
 LANGS = {"eng", "hin"}
 
 
-def sha256_file(path: Path) -> str:
-    digest = hashlib.sha256()
-    with path.open("rb") as handle:
-        for chunk in iter(lambda: handle.read(1024 * 1024), b""):
+def _read_source_artifact(path: Path, label: str) -> tuple[str, str]:
+    """Read and hash the exact same no-follow regular-file byte snapshot."""
+    flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0)
+    descriptor = os.open(path, flags)
+    with os.fdopen(descriptor, "rb") as handle:
+        before = os.fstat(handle.fileno())
+        if not stat.S_ISREG(before.st_mode):
+            raise ValueError(f"{label} input must be a regular file")
+        chunks = []
+        digest = hashlib.sha256()
+        while True:
+            chunk = handle.read(1024 * 1024)
+            if not chunk:
+                break
+            chunks.append(chunk)
             digest.update(chunk)
-    return digest.hexdigest()
+        after = os.fstat(handle.fileno())
+        identity = lambda item: (
+            item.st_dev, item.st_ino, item.st_size,
+            item.st_mtime_ns, item.st_ctime_ns,
+        )
+        if identity(before) != identity(after):
+            raise ValueError(f"{label} input changed while being read")
+    try:
+        content = b"".join(chunks).decode("utf-8")
+    except UnicodeDecodeError as exc:
+        raise ValueError(f"{label} input is not valid UTF-8") from exc
+    return content, digest.hexdigest()
 
 
 def _validate_paths(sentences_path: Path, links_path: Path, output_path: Path) -> None:
@@ -47,44 +72,46 @@ def _validate_paths(sentences_path: Path, links_path: Path, output_path: Path) -
             raise ValueError("output must not alias either source input")
 
 
-def read_sentences(path: Path) -> dict[str, dict[str, str]]:
+def _parse_sentences(text: str) -> dict[str, dict[str, str]]:
     rows: dict[str, dict[str, str]] = {}
     seen_ids: set[str] = set()
-    with path.open("r", encoding="utf-8", newline="") as handle:
-        for line_no, raw in enumerate(handle, 1):
-            fields = raw.rstrip("\r\n").split("\t", 3)
-            if len(fields) != 4:
-                raise ValueError(f"sentences line {line_no}: expected 4 tab-separated fields")
-            sentence_id, language, text, modified = fields
-            if not sentence_id.isdecimal() or not text.strip():
-                raise ValueError(f"sentences line {line_no}: invalid id or empty text")
-            if sentence_id in seen_ids:
-                raise ValueError(f"sentences line {line_no}: duplicate sentence id {sentence_id}")
-            seen_ids.add(sentence_id)
-            if language not in LANGS:
-                continue
-            rows[sentence_id] = {
-                "sentence_id": sentence_id,
-                "language": language,
-                "text": text,
-                "last_modified": modified,
-            }
+    for line_no, raw in enumerate(io.StringIO(text, newline=""), 1):
+        fields = raw.rstrip("\\r\\n").split("\\t", 3)
+        if len(fields) != 4:
+            raise ValueError(f"sentences line {line_no}: expected 4 tab-separated fields")
+        sentence_id, language, text_value, modified = fields
+        if not sentence_id.isdecimal() or not text_value.strip():
+            raise ValueError(f"sentences line {line_no}: invalid id or empty text")
+        if sentence_id in seen_ids:
+            raise ValueError(f"sentences line {line_no}: duplicate sentence id {sentence_id}")
+        seen_ids.add(sentence_id)
+        if language not in LANGS:
+            continue
+        rows[sentence_id] = {
+            "sentence_id": sentence_id,
+            "language": language,
+            "text": text_value,
+            "last_modified": modified,
+        }
     return rows
 
 
-def read_components(path: Path, sentence_ids: set[str]) -> list[list[str]]:
+def read_sentences(path: Path) -> dict[str, dict[str, str]]:
+    return _parse_sentences(path.read_text(encoding="utf-8"))
+
+
+def _parse_components(text: str, sentence_ids: set[str]) -> list[list[str]]:
     graph: dict[str, set[str]] = {sid: set() for sid in sentence_ids}
-    with path.open("r", encoding="utf-8", newline="") as handle:
-        for line_no, raw in enumerate(handle, 1):
-            fields = raw.rstrip("\r\n").split("\t")
-            if len(fields) != 2:
-                raise ValueError(f"links line {line_no}: expected 2 tab-separated fields")
-            left, right = fields
-            if left == right:
-                continue
-            if left in graph and right in graph:
-                graph[left].add(right)
-                graph[right].add(left)
+    for line_no, raw in enumerate(io.StringIO(text, newline=""), 1):
+        fields = raw.rstrip("\\r\\n").split("\\t")
+        if len(fields) != 2:
+            raise ValueError(f"links line {line_no}: expected 2 tab-separated fields")
+        left, right = fields
+        if left == right:
+            continue
+        if left in graph and right in graph:
+            graph[left].add(right)
+            graph[right].add(left)
     seen: set[str] = set()
     groups: list[list[str]] = []
     for start in sorted(graph, key=int):
@@ -103,6 +130,10 @@ def read_components(path: Path, sentence_ids: set[str]) -> list[list[str]]:
     return groups
 
 
+def read_components(path: Path, sentence_ids: set[str]) -> list[list[str]]:
+    return _parse_components(path.read_text(encoding="utf-8"), sentence_ids)
+
+
 def split_for_group(ids: list[str]) -> str:
     # Deterministic group-level split; linked translations cannot cross splits.
     digest = hashlib.sha256(("tatoeba-cc0-v1:" + ",".join(ids)).encode()).digest()
@@ -112,18 +143,22 @@ def split_for_group(ids: list[str]) -> str:
 
 def prepare(sentences_path: Path, links_path: Path, output_path: Path) -> dict[str, object]:
     _validate_paths(sentences_path, links_path, output_path)
+    sentences_text, sentences_hash = _read_source_artifact(sentences_path, "CC0 sentences")
+    links_text, links_hash = _read_source_artifact(links_path, "links")
     source_artifacts = {
         "sentences_cc0": {
             "filename": sentences_path.name,
-            "sha256": sha256_file(sentences_path),
+            "sha256": sentences_hash,
         },
         "links": {
             "filename": links_path.name,
-            "sha256": sha256_file(links_path),
+            "sha256": links_hash,
         },
     }
-    sentences = read_sentences(sentences_path)
-    groups = read_components(links_path, set(sentences))
+    # Parse the exact immutable text snapshots whose bytes were hashed above;
+    # reopening either path here would create a hash/parse provenance race.
+    sentences = _parse_sentences(sentences_text)
+    groups = _parse_components(links_text, set(sentences))
     output_path.parent.mkdir(parents=True, exist_ok=True)
     counts: dict[str, object] = {
         "sentences": 0,
