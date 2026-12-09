@@ -90,6 +90,45 @@ class CommonVoiceAsrAuditTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "full 40-character"):
                 audit(root, "main", "metadata.tsv", "metadata.tsv")
 
+
+    def test_rejects_symlinked_root_metadata_clips_and_audio(self):
+        with tempfile.TemporaryDirectory() as temp:
+            base = Path(temp)
+            real_root = self._fixture(base / "real-root")
+            root_link = base / "root-link"
+            root_link.symlink_to(real_root, target_is_directory=True)
+            with self.assertRaisesRegex(ValueError, "snapshot root must not be a symlink"):
+                audit(root_link, REVISION, "metadata.tsv", "metadata.tsv")
+
+        with tempfile.TemporaryDirectory() as temp:
+            root = self._fixture(Path(temp))
+            metadata = root / "train" / "metadata.tsv"
+            target = root / "train" / "metadata-target.tsv"
+            metadata.rename(target)
+            metadata.symlink_to(target)
+            with self.assertRaisesRegex(ValueError, "metadata file must not be a symlink"):
+                audit(root, REVISION, "metadata.tsv", "metadata.tsv")
+
+        with tempfile.TemporaryDirectory() as temp:
+            root = self._fixture(Path(temp))
+            clips = root / "train" / "clips"
+            audio = clips / "train.mp3"
+            target = clips / "target.mp3"
+            audio.rename(target)
+            audio.symlink_to(target)
+            with self.assertRaisesRegex(ValueError, "audio clip must not be a symlink"):
+                audit(root, REVISION, "metadata.tsv", "metadata.tsv")
+
+        with tempfile.TemporaryDirectory() as temp:
+            base = Path(temp)
+            root = self._fixture(base / "snapshot")
+            clips = root / "train" / "clips"
+            moved = root / "train" / "clips-real"
+            clips.rename(moved)
+            clips.symlink_to(moved, target_is_directory=True)
+            with self.assertRaisesRegex(ValueError, "clips directory must not be a symlink"):
+                audit(root, REVISION, "metadata.tsv", "metadata.tsv")
+
     def test_rejects_path_traversal(self):
         with tempfile.TemporaryDirectory() as temp:
             root = self._fixture(Path(temp))
