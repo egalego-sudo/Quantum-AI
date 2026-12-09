@@ -5,6 +5,7 @@ import hashlib
 import json
 import tempfile
 import unittest
+from unittest.mock import patch
 from pathlib import Path
 
 from datasets import audit_mdc_common_voice_release as auditor
@@ -168,7 +169,7 @@ class MdcCommonVoiceAuditTests(unittest.TestCase):
                 def hexdigest(self):
                     return self._digest.hexdigest()
 
-            with unittest.mock.patch.object(auditor.hashlib, "sha256", side_effect=MutatingDigest):
+            with patch.object(auditor.hashlib, "sha256", side_effect=MutatingDigest):
                 with self.assertRaisesRegex(ValueError, "changed while it was being audited"):
                     auditor._hash_clip(root, "sample.mp3")
 
