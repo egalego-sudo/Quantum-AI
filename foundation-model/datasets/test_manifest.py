@@ -6,9 +6,9 @@ import tempfile
 from pathlib import Path
 
 try:
-    from .validate_manifest import validate_manifest, verify_evaluation_corpus, verify_training_corpus
+    from .validate_manifest import _sha256_regular_file, validate_manifest, verify_evaluation_corpus, verify_training_corpus
 except ImportError:  # Support direct execution from the repository root.
-    from validate_manifest import validate_manifest, verify_evaluation_corpus, verify_training_corpus
+    from validate_manifest import _sha256_regular_file, validate_manifest, verify_evaluation_corpus, verify_training_corpus
 
 
 def valid_record(**overrides):
@@ -166,6 +166,25 @@ class DatasetManifestTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "manifest is invalid"):
                 verify_training_corpus(manifest, "g09-candidate", corpus)
 
+
+
+    def test_corpus_hash_verifier_rejects_mutation_during_hashing(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "corpus.txt"
+            path.write_text("approved fixture bytes", encoding="utf-8")
+            original_sha256 = hashlib.sha256
+            calls = 0
+
+            def mutate_before_second_pass(*args, **kwargs):
+                nonlocal calls
+                calls += 1
+                if calls == 2:
+                    path.write_bytes(path.read_bytes() + b"changed")
+                return original_sha256(*args, **kwargs)
+
+            with patch("datasets.validate_manifest.hashlib.sha256", side_effect=mutate_before_second_pass):
+                with self.assertRaisesRegex(ValueError, "changed while its SHA-256 was being verified"):
+                    _sha256_regular_file(path, "training corpus")
 
     def test_training_verifier_rejects_symlinked_corpus(self):
         with tempfile.TemporaryDirectory() as directory:
