@@ -12,28 +12,55 @@ import argparse
 import hashlib
 import json
 import sys
-from collections import defaultdict
 from pathlib import Path
-from typing import Iterable
 
 LANGS = {"eng", "hin"}
-SCHEMA = ("sentence_id", "language", "text", "last_modified")
+
+
+def sha256_file(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as handle:
+        for chunk in iter(lambda: handle.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def _validate_paths(sentences_path: Path, links_path: Path, output_path: Path) -> None:
+    for label, path in (("CC0 sentences", sentences_path), ("links", links_path)):
+        if path.is_symlink():
+            raise ValueError(f"{label} input must not be a symlink")
+        if not path.is_file():
+            raise ValueError(f"{label} input must be a regular file")
+    if output_path.is_symlink():
+        raise ValueError("output must not be a symlink")
+    sentence_real = sentences_path.resolve()
+    links_real = links_path.resolve()
+    output_real = output_path.resolve()
+    if sentence_real == links_real:
+        raise ValueError("sentences and links inputs must be different files")
+    if output_real in {sentence_real, links_real}:
+        raise ValueError("output path must be different from both source inputs")
+    if output_path.exists():
+        if not output_path.is_file():
+            raise ValueError("existing output must be a regular file")
+        if output_path.samefile(sentences_path) or output_path.samefile(links_path):
+            raise ValueError("output must not alias either source input")
 
 
 def read_sentences(path: Path) -> dict[str, dict[str, str]]:
     rows: dict[str, dict[str, str]] = {}
     with path.open("r", encoding="utf-8", newline="") as handle:
         for line_no, raw in enumerate(handle, 1):
-            fields = raw.rstrip("\r\n").split("\t", 3)
+            fields = raw.rstrip("\\r\\n").split("\\t", 3)
             if len(fields) != 4:
                 raise ValueError(f"sentences line {line_no}: expected 4 tab-separated fields")
             sentence_id, language, text, modified = fields
             if not sentence_id.isdecimal() or not text.strip():
                 raise ValueError(f"sentences line {line_no}: invalid id or empty text")
-            if language not in LANGS:
-                continue
             if sentence_id in rows:
                 raise ValueError(f"sentences line {line_no}: duplicate sentence id {sentence_id}")
+            if language not in LANGS:
+                continue
             rows[sentence_id] = {
                 "sentence_id": sentence_id,
                 "language": language,
@@ -47,7 +74,7 @@ def read_components(path: Path, sentence_ids: set[str]) -> list[list[str]]:
     graph: dict[str, set[str]] = {sid: set() for sid in sentence_ids}
     with path.open("r", encoding="utf-8", newline="") as handle:
         for line_no, raw in enumerate(handle, 1):
-            fields = raw.rstrip("\r\n").split("\t")
+            fields = raw.rstrip("\\r\\n").split("\\t")
             if len(fields) != 2:
                 raise ValueError(f"links line {line_no}: expected 2 tab-separated fields")
             left, right = fields
@@ -81,12 +108,28 @@ def split_for_group(ids: list[str]) -> str:
     return "test" if bucket < 10 else "validation" if bucket < 20 else "train"
 
 
-def prepare(sentences_path: Path, links_path: Path, output_path: Path) -> dict[str, int]:
+def prepare(sentences_path: Path, links_path: Path, output_path: Path) -> dict[str, object]:
+    _validate_paths(sentences_path, links_path, output_path)
+    source_artifacts = {
+        "sentences_cc0": {
+            "filename": sentences_path.name,
+            "sha256": sha256_file(sentences_path),
+        },
+        "links": {
+            "filename": links_path.name,
+            "sha256": sha256_file(links_path),
+        },
+    }
     sentences = read_sentences(sentences_path)
     groups = read_components(links_path, set(sentences))
     output_path.parent.mkdir(parents=True, exist_ok=True)
-    counts = {"sentences": 0, "link_components_for_split_only": 0, "unlinked_sentences": 0}
-    with output_path.open("w", encoding="utf-8", newline="\n") as out:
+    counts: dict[str, object] = {
+        "sentences": 0,
+        "link_components_for_split_only": 0,
+        "unlinked_sentences": 0,
+        "source_artifacts": source_artifacts,
+    }
+    with output_path.open("w", encoding="utf-8", newline="\\n") as out:
         for group in groups:
             has_links = len(group) > 1
             if has_links:
@@ -101,6 +144,7 @@ def prepare(sentences_path: Path, links_path: Path, output_path: Path) -> dict[s
                 record = dict(sentences[sid])
                 record.update({
                     "source": "Tatoeba CC0 sentence export",
+                    "source_artifacts": source_artifacts,
                     "source_sentence_ids": group,
                     "link_component_sha256": group_id,
                     "link_component_used_for_split_only": True,
@@ -112,7 +156,7 @@ def prepare(sentences_path: Path, links_path: Path, output_path: Path) -> dict[s
                     "human_quality_review_required": True,
                     "privacy_review_required": True,
                 })
-                out.write(json.dumps(record, ensure_ascii=False, sort_keys=True) + "\n")
+                out.write(json.dumps(record, ensure_ascii=False, sort_keys=True) + "\\n")
                 counts["sentences"] += 1
     return counts
 
