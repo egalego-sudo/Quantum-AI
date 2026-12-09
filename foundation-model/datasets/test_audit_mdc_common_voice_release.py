@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import hashlib
+import json
 import tempfile
 import unittest
 from pathlib import Path
@@ -63,6 +64,15 @@ class MdcCommonVoiceAuditTests(unittest.TestCase):
             report = audit(archive, root, "dataset-id-123", "27.0")
             self.assertEqual(report["speaker_leakage_check"], "overlap_found")
             self.assertEqual(report["speaker_overlap_count"], 3)
+            self.assertNotIn("shared", json.dumps(report))
+            self.assertEqual(
+                report["speaker_overlap_examples"],
+                [
+                    {"left_split": "train", "right_split": "dev"},
+                    {"left_split": "train", "right_split": "test"},
+                    {"left_split": "dev", "right_split": "test"},
+                ],
+            )
 
     def test_missing_speaker_ids_are_not_reported_as_clean(self):
         with tempfile.TemporaryDirectory() as temp:
@@ -141,6 +151,17 @@ class MdcCommonVoiceAuditTests(unittest.TestCase):
             (root / "train.tsv").symlink_to(outside)
             with self.assertRaisesRegex(ValueError, "must not be a symlink"):
                 audit(archive, root, "dataset-id-123", "27.0")
+
+    def test_rejects_symlinked_locale_root(self):
+        with tempfile.TemporaryDirectory() as temp:
+            base = Path(temp)
+            real_root = base / "real-hi"
+            real_root.mkdir()
+            archive = self._fixture(real_root)
+            alias = base / "hi-link"
+            alias.symlink_to(real_root, target_is_directory=True)
+            with self.assertRaisesRegex(ValueError, "locale root must not be a symlink"):
+                audit(archive, alias, "dataset-id-123", "27.0")
 
     def test_requires_exact_source_identity_and_hindi_locale(self):
         with tempfile.TemporaryDirectory() as temp:
