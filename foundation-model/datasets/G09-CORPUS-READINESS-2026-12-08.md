@@ -543,3 +543,27 @@ Verification on commit `0390e8690103abbf78150d77031743164ffa0d02`:
 
 The production manifest remains empty. No real corpus training has started.
 PR #87 remains Draft and unmerged.
+
+### NVIDIA Indic Parquet artifact identity hardening (2026-12-09)
+
+The local Parquet inspector previously hashed the path after reading rows through
+a separate path-based Parquet open. If the file changed during the audit, the
+reported digest could describe different bytes from those inspected.
+
+The inspector now:
+- rejects symlink and non-regular artifact paths;
+- opens the artifact once, using `O_NOFOLLOW` where supported;
+- computes the digest and parses Parquet through the same open file descriptor;
+- checks file identity, size, modification/change timestamps, and a second digest
+  after parsing; and
+- refuses to emit a report if the file changed during inspection.
+
+Two synthetic regression tests cover symlink and non-regular paths. On commit
+`2226dbdbc7e7ab2385960454068930cfeb4a7859`:
+- Foundation Model Lab CI [run #255](https://github.com/egalego-sudo/Quantum-AI/actions/runs/48334154627): **PASS**, 126 Python tests; manifest validation passed.
+- Agent Engine Tests [run #332](https://github.com/egalego-sudo/Quantum-AI/actions/runs/48334154541): **PASS**, 14/14.
+
+This validates the inspector code and synthetic tests only. No NVIDIA shard was
+downloaded or audited, and no license, source-revision, privacy, or training
+approval is claimed. Production manifest remains empty; real training has not
+started.
