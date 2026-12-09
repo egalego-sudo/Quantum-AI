@@ -83,6 +83,20 @@ class TatoebaCc0PreparationTests(unittest.TestCase):
                 prepare(sentences, links, sentences)
             self.assertEqual(sentences.read_bytes(), original)
 
+    def test_existing_output_is_never_overwritten(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            sentences = base / "sentences.tsv"
+            links = base / "links.tsv"
+            output = base / "draft.jsonl"
+            sentences.write_text("10\\teng\\tHello\\td\\n", encoding="utf-8")
+            links.write_text("", encoding="utf-8")
+            output.write_text("keep existing bytes\\n", encoding="utf-8")
+            original = output.read_bytes()
+            with self.assertRaises(FileExistsError):
+                prepare(sentences, links, output)
+            self.assertEqual(output.read_bytes(), original)
+
     def test_symlinked_inputs_and_output_are_rejected(self):
         with tempfile.TemporaryDirectory() as tmp:
             base = Path(tmp)
