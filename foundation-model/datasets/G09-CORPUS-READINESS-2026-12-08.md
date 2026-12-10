@@ -665,3 +665,18 @@ Exact-head CI on `83d7c47dd6279363f7b49cf162d89edeb87e52f8` passed:
 - Agent Engine Tests [run #359](https://github.com/egalego-sudo/Quantum-AI/actions/runs/48456619281): **PASS**, **14/14 tests passed**.
 
 This validates archive-member binding against synthetic TAR.GZ fixtures only. No real Mozilla Common Voice archive has been downloaded or audited. The production manifest remains empty; no real corpus training has started.
+
+
+### Malformed Common Voice archive handling (2026-12-10)
+
+The archive-binding reader now converts malformed TAR.GZ errors into a clear
+validation failure instead of leaking a low-level tarfile traceback. A new
+regression test supplies invalid archive bytes and confirms the safe error.
+
+Exact-head CI on `ee8b85520f31730dffb24af6429a18ea9b509c36`:
+- Foundation Model Lab CI [run #283](https://github.com/egalego-sudo/Quantum-AI/actions/runs/48456868738): **PASS**, **141 Python tests passed** and manifest validation passed.
+- Agent Engine Tests [run #360](https://github.com/egalego-sudo/Quantum-AI/actions/runs/48456868736): **PASS**, **14/14 tests passed**.
+
+The synthetic archive tests do not represent a real Mozilla download. The
+production manifest remains empty; no real corpus has been approved and no
+real training has started.
