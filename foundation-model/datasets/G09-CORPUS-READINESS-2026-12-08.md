@@ -720,7 +720,9 @@ This follow-up changes the implementation gates, not the dataset approval status
 - Final language-model and reasoning evaluation require a separately approved `usage=evaluate`, `split=test` artifact. The test corpus must differ by both ID and SHA-256 from the checkpoint's training and validation artifacts.
 - Evaluation tools now read the final test file from a stable no-follow snapshot and reject checkpoints missing valid training/validation provenance or carrying inconsistent split roles.
 - Reward-model, DPO and PPO prompt inputs now use the same stable no-follow snapshot reader before parsing. The default alignment-input limit is 64 MiB (`--max-dataset-mb` overrides it). Their output artifacts retain dataset usage/split provenance.
-- The reward/DPO internal random 90/10 row split is only an internal diagnostic, not an independent benchmark; near-duplicate examples may still cross it. PPO's rollout reward is not a safety or generalization score.
+- Reward-model and DPO checkpoint selection now use separate, independently approved preference training and validation JSONL artifacts. Stable snapshots bind both files to their approved SHA-256 values; the validation file must have `usage=evaluate`, `split=validation`, a distinct hash, and no duplicate example IDs or exact prompt/chosen/rejected triples across the split.
+- PPO currently reports training-rollout reward only; it does not claim an independent validation score or a safety/generalization guarantee.
+- Final language-model and reasoning benchmarks also reject reuse of alignment preference, validation, and PPO prompt datasets when those provenance records are present in checkpoint metadata.
 
 ### Regression and CI evidence
 
@@ -739,3 +741,13 @@ This follow-up changes the implementation gates, not the dataset approval status
 - Real model training: not started
 
 No legal, consent, privacy, or source-rights approval is implied by synthetic fixtures or passing tests. The PR remains Draft and Unmerged.
+
+## 2026-12-10 follow-up — independent preference validation
+
+Reward-model and DPO trainers no longer create an internal random 90/10 validation slice from the training preference file. Each now requires a separately approved validation JSONL record with `usage=evaluate`, `split=validation`. Both files are read from stable no-follow snapshots, each is hash-bound to its manifest record, and validation examples must be disjoint by ID and exact `(prompt, chosen, rejected)` tuple. A duplicate full-file SHA-256 is rejected by manifest validation. The saved reward/DPO artifacts retain both training and validation provenance.
+
+The final language-model and reasoning benchmark gates also compare the final test artifact against alignment provenance (preference training, preference validation, and PPO prompt data), not just the original pretraining corpora.
+
+Latest implementation verification on commit `5f1eca1938377ddf7f559321f5675cafc7198561`: **171 tests passed**; production manifest validation passed. Run: https://github.com/egalego-sudo/Quantum-AI/actions/runs/48464226399
+
+The production manifest remains empty. No real corpus was approved, downloaded, or trained in this step.
