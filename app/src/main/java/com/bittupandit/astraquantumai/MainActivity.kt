@@ -82,6 +82,7 @@ class MainActivity : FragmentActivity() {
     private var pickedMime by mutableStateOf("")
     private var pickedUri by mutableStateOf<Uri?>(null)
     private var speaking: TextToSpeech? = null
+    private var voiceLanguage by mutableStateOf(VoiceLanguage.AUTO)
     private var deviceUnlocked by mutableStateOf(false)
     private var securityMessage by mutableStateOf("Fingerprint या फोन का Screen Lock सत्यापित करें।")
     private var needsUnlock = true
@@ -128,10 +129,33 @@ class MainActivity : FragmentActivity() {
         } else if (needsUnlock && !promptInProgress) authenticateDevice()
     }
 
+    private fun resolvedVoiceTag(): String =
+        VoiceLanguage.resolve(voiceLanguage, Locale.getDefault().toLanguageTag())
+
+    private fun applyVoiceLanguage() {
+        val tts = speaking ?: return
+        val requested = Locale.forLanguageTag(resolvedVoiceTag())
+        val result = tts.setLanguage(requested)
+        if (result == TextToSpeech.LANG_MISSING_DATA || result == TextToSpeech.LANG_NOT_SUPPORTED) {
+            tts.setLanguage(Locale.forLanguageTag(VoiceLanguage.HINDI))
+        }
+    }
+
+    private fun updateVoiceLanguage(preference: String) {
+        voiceLanguage = VoiceLanguage.normalize(preference)
+        getSharedPreferences("quantum_app_security", Context.MODE_PRIVATE).edit()
+            .putString("voice_language", voiceLanguage).apply()
+        applyVoiceLanguage()
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        voiceLanguage = VoiceLanguage.normalize(
+            getSharedPreferences("quantum_app_security", Context.MODE_PRIVATE)
+                .getString("voice_language", null)
+        )
         speaking = TextToSpeech(this) { status ->
-            if (status == TextToSpeech.SUCCESS) speaking?.language = Locale("hi", "IN")
+            if (status == TextToSpeech.SUCCESS) applyVoiceLanguage()
         }
         val speechLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
             if (result.resultCode == Activity.RESULT_OK) {
@@ -180,11 +204,16 @@ class MainActivity : FragmentActivity() {
                     pickedMime = pickedMime,
                     pickedUri = pickedUri,
                     onSpeak = { text -> speaking?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "astra_reply") },
+                    voiceLanguage = voiceLanguage,
+                    onVoiceLanguageChange = { preference -> updateVoiceLanguage(preference) },
                     onListen = {
+                        val voiceTag = resolvedVoiceTag()
                         val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
                             putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-                            putExtra(RecognizerIntent.EXTRA_LANGUAGE, "hi-IN")
-                            putExtra(RecognizerIntent.EXTRA_PROMPT, "QUANTUM AI से हिंदी में बोलकर पूछें")
+                            putExtra(RecognizerIntent.EXTRA_LANGUAGE, voiceTag)
+                            putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, voiceTag)
+                            putExtra(RecognizerIntent.EXTRA_ONLY_RETURN_LANGUAGE_PREFERENCE, false)
+                            putExtra(RecognizerIntent.EXTRA_PROMPT, VoiceLanguage.prompt(voiceLanguage, Locale.getDefault().toLanguageTag()))
                         }
                         try {
                             if (intent.resolveActivity(packageManager) != null) speechLauncher.launch(intent)
@@ -283,7 +312,9 @@ private fun AstraApp(
     pickedFile: String,
     pickedMime: String,
     pickedUri: Uri?,
+    voiceLanguage: String,
     onSpeak: (String) -> Unit,
+    onVoiceLanguageChange: (String) -> Unit,
     onListen: () -> Unit,
     onPickFile: () -> Unit
 ) {
@@ -1375,6 +1406,16 @@ private fun AstraApp(
                     })
                 }
                 Text("App Lock पहली बार में सुरक्षा के लिए चालू रहता है। इसे बदलने के लिए पहले ऐप अनलॉक करें।", color = muted, fontSize = 10.sp)
+                Text("Voice भाषा", color = white, fontWeight = FontWeight.SemiBold)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    VoiceLanguage.options.forEach { option ->
+                        val selected = option == voiceLanguage
+                        TextButton(onClick = { onVoiceLanguageChange(option) }, modifier = Modifier.weight(1f)) {
+                            Text((if (selected) "✓ " else "") + VoiceLanguage.label(option), color = if (selected) mint else muted, fontSize = 10.sp)
+                        }
+                    }
+                }
+                Text("Auto फोन की भाषा देखता है: अंग्रेज़ी फोन में English, बाकी में हिंदी। Voice input और सुनने, दोनों पर लागू होता है।", color = muted, fontSize = 10.sp)
                 OutlinedTextField(apiAccessToken, { apiAccessToken = it.trim() }, Modifier.fillMaxWidth(), label = { Text("Private API Access Token") }, singleLine = true, visualTransformation = PasswordVisualTransformation())
                 Text("यह Render के APP_ACCESS_TOKEN से मेल खाने वाला 64-अक्षरों का hexadecimal token है—Groq की gsk_ API Key नहीं। Token encrypted phone storage में सेव होगा; इसे साझा न करें।", color = muted, fontSize = 10.sp)
                 Button(enabled = apiAccessToken.matches(Regex("^[a-f0-9]{64}$")), onClick = {
