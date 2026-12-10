@@ -224,8 +224,10 @@ python foundation-model/prepare_instructions.py --input ./reviewed-instructions.
   --dataset-id reviewed-sft-v1 --source-url https://example.org/dataset-card --license-id CC0-1.0
 
 # After reviewing provenance and explicitly approving the manifest record:
-python foundation-model/train.py --text-file ./prepared/instructions.txt \
-  --dataset-id reviewed-sft-v1 --manifest ./prepared/instructions-manifest.json \
+python foundation-model/train.py --text-file ./prepared/instructions.txt \\
+  --dataset-id reviewed-sft-v1 --validation-file ./prepared/validation.txt \\
+  --validation-dataset-id reviewed-validation-v1 \\
+  --manifest ./prepared/combined-approved-manifest.json \\
   --init-checkpoint ./quantum-bpe.pt --steps 3000 --output ./quantum-sft.pt
 ```
 
