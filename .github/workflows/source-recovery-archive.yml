@@ -49,6 +49,8 @@ jobs:
           OUT="$RUNNER_TEMP/quantum-source-recovery"
           mkdir -p "$OUT"
           printf '%s\n' "$GITHUB_SHA" > "$OUT/SOURCE-COMMIT.txt"
+          git rev-parse 'HEAD^{tree}' > "$OUT/SOURCE-TREE-SHA.txt"
+          git ls-tree -rl HEAD > "$OUT/SOURCE-TREE-MANIFEST.txt"
           git status --short
           git bundle create "$OUT/QUANTUM-AI-GIT-HISTORY.bundle" --all
           git bundle verify "$OUT/QUANTUM-AI-GIT-HISTORY.bundle"
