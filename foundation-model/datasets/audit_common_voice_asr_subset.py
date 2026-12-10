@@ -25,7 +25,7 @@ def _safe_clip_path(root: Path, split: str, relative: str) -> Path:
     if not isinstance(relative, str) or not relative.strip():
         raise ValueError("metadata contains an empty clip path")
     posix = PurePosixPath(relative)
-    if posix.is_absolute() or any(part in {"", ".", ".."} for part in posix.parts):
+    if "\\" in relative or posix.is_absolute() or any(part in {"", ".", ".."} for part in posix.parts):
         raise ValueError(f"unsafe clip path in metadata: {relative!r}")
     if len(posix.parts) == 1:
         posix = PurePosixPath("clips") / posix
