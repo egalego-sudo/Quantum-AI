@@ -62,7 +62,7 @@ def evaluate_checkpoint(
     if selection_meta["id"] == record["id"] or selection_meta["sha256"] == digest:
         raise ValueError("final test corpus must be distinct from the checkpoint-selection validation corpus")
     validate_alignment_provenance_separation(
-        checkpoint_metadata.get("alignment"), record["id"], digest if "digest" in locals() else record["sha256"], "final test"
+        checkpoint_metadata.get("alignment"), record["id"], digest, "final test"
     )
     tokenizer = load_tokenizer({"tokenizer": checkpoint_metadata.get("tokenizer", "utf8-byte-v1"),
                                 "tokenizer_config": checkpoint_metadata.get("tokenizer_config")})
