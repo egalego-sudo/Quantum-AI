@@ -146,6 +146,22 @@ class TatoebaCc0PreparationTests(unittest.TestCase):
             )
             self.assertNotEqual(record["text"], "Changed after snapshot")
 
+    def test_public_read_helpers_reject_symlinked_inputs(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            sentences = base / "sentences.tsv"
+            links = base / "links.tsv"
+            sentences.write_text("10\\teng\\tHello\\td\\n", encoding="utf-8")
+            links.write_text("10\\t11\\n", encoding="utf-8")
+            sentence_alias = base / "sentences-link.tsv"
+            links_alias = base / "links-link.tsv"
+            sentence_alias.symlink_to(sentences)
+            links_alias.symlink_to(links)
+            with self.assertRaises(OSError):
+                read_sentences(sentence_alias)
+            with self.assertRaises(OSError):
+                importer.read_components(links_alias, {"10", "11"})
+
     def test_source_snapshot_reader_rejects_symlinks(self):
         with tempfile.TemporaryDirectory() as tmp:
             base = Path(tmp)
