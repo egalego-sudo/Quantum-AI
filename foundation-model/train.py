@@ -224,7 +224,7 @@ def train(args: argparse.Namespace) -> Path:
     train_data = torch.as_tensor(train_tokens, dtype=torch.long)
     val_data = torch.as_tensor(val_tokens, dtype=torch.long)
     if train_data.numel() <= args.block_size + 1 or val_data.numel() <= args.block_size + 1:
-        raise ValueError("corpus is too small for the selected context length and 90/10 split")
+        raise ValueError("training and validation corpora must each contain at least block_size + 2 tokens")
 
     torch.manual_seed(args.seed)
     if torch.cuda.is_available():
