@@ -90,6 +90,10 @@ def evaluate_reasoning_tasks(
             or any(char not in "0123456789abcdef" for char in metadata["sha256"])
         ):
             raise ValueError(f"checkpoint is missing valid {label} corpus provenance; reasoning evaluation is refused")
+    if training_meta.get("usage") != "train" or training_meta.get("split") != "train":
+        raise ValueError("checkpoint training provenance must identify usage=train, split=train")
+    if selection_meta.get("usage") != "evaluate" or selection_meta.get("split") != "validation":
+        raise ValueError("checkpoint selection provenance must identify usage=evaluate, split=validation")
     if training_meta["id"] == record["id"] or training_meta["sha256"] == record["sha256"]:
         raise ValueError("reasoning test corpus must be distinct from the checkpoint training corpus")
     if selection_meta["id"] == record["id"] or selection_meta["sha256"] == record["sha256"]:
