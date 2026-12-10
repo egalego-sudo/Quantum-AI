@@ -84,6 +84,33 @@ class MdcCommonVoiceAuditTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "cannot safely read source archive"):
                 audit(archive, root, "dataset-id-123", "27.0")
 
+    def test_rejects_archive_mutation_after_tar_streaming(self):
+        with tempfile.TemporaryDirectory() as temp:
+            base = Path(temp)
+            root = base / "hi"
+            root.mkdir()
+            archive = self._fixture(root)
+            real_open = auditor.tarfile.open
+
+            def mutate_after_stream(*args, **kwargs):
+                tar = real_open(*args, **kwargs)
+
+                class MutatingTarContext:
+                    def __enter__(self):
+                        self.inner = tar.__enter__()
+                        return self.inner
+
+                    def __exit__(self, exc_type, exc, traceback):
+                        result = tar.__exit__(exc_type, exc, traceback)
+                        archive.write_bytes(archive.read_bytes() + b"mutation")
+                        return result
+
+                return MutatingTarContext()
+
+            with patch.object(auditor.tarfile, "open", side_effect=mutate_after_stream):
+                with self.assertRaisesRegex(ValueError, "source archive changed while it was being audited"):
+                    audit(archive, root, "dataset-id-123", "27.0")
+
     def test_checks_supplied_official_archive_checksum(self):
         with tempfile.TemporaryDirectory() as temp:
             base = Path(temp)
