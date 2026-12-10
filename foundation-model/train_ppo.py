@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import io
 import json
 import math
 import random
@@ -97,11 +98,16 @@ def train_ppo(args) -> Path:
     policy, policy_meta = load_checkpoint(policy_path, map_location="cpu")
     if args.max_new_tokens > policy.config.block_size:
         raise ValueError("max_new_tokens cannot exceed the model context window")
-    reward_payload = torch.load(reward_path, map_location="cpu", weights_only=True)
+    reward_checkpoint_bytes = reward_path.read_bytes()
+    reward_checkpoint_sha256 = hashlib.sha256(reward_checkpoint_bytes).hexdigest()
+    reward_payload = torch.load(io.BytesIO(reward_checkpoint_bytes), map_location="cpu", weights_only=True)
     if not isinstance(reward_payload, dict) or reward_payload.get("format") != "quantum-reward-model-v1":
         raise ValueError("unsupported reward-model checkpoint")
     if reward_payload.get("base_config") != policy.config_dict():
         raise ValueError("reward model architecture does not match policy")
+    policy_checkpoint_sha256 = hashlib.sha256(policy_path.read_bytes()).hexdigest()
+    if reward_payload.get("base_checkpoint_sha256") != policy_checkpoint_sha256:
+        raise ValueError("reward model was trained from a different policy checkpoint")
     if reward_payload.get("tokenizer") != policy_meta.get("tokenizer", "utf8-byte-v1") or reward_payload.get("tokenizer_config") != policy_meta.get("tokenizer_config"):
         raise ValueError("reward model tokenizer does not match policy tokenizer")
 
@@ -207,7 +213,7 @@ def train_ppo(args) -> Path:
         "parent_alignment": prior_alignment,
         "reward_model_training_dataset": reward_payload["dataset"],
         "reward_model_validation_dataset": reward_payload["validation_dataset"],
-        "reward_checkpoint_sha256": hashlib.sha256(reward_path.read_bytes()).hexdigest(),
+        "reward_checkpoint_sha256": reward_checkpoint_sha256,
         "prompt_dataset": {"id": record["id"], "sha256": prompt_hash, "usage": record["usage"], "split": record["split"], "license_id": record["license_id"], "source_url": record["source_url"]},
         "steps": args.steps, "ppo_epochs": args.ppo_epochs, "clip_epsilon": args.clip_epsilon,
         "best_mean_rollout_reward": best_reward, "seed": args.seed,
