@@ -123,7 +123,8 @@ class EvaluationTests(unittest.TestCase):
             checkpoint, corpus, manifest = self._fixtures(Path(directory))
             payload = torch.load(checkpoint, map_location="cpu", weights_only=True)
             payload["dataset"] = {
-                "id": "heldout-hi-en", "sha256": hashlib.sha256(corpus.read_bytes()).hexdigest()
+                "id": "heldout-hi-en", "sha256": hashlib.sha256(corpus.read_bytes()).hexdigest(),
+                "usage": "train", "split": "train",
             }
             torch.save(payload, checkpoint)
             with self.assertRaisesRegex(ValueError, "distinct from the checkpoint training corpus"):
@@ -134,7 +135,8 @@ class EvaluationTests(unittest.TestCase):
             checkpoint, corpus, manifest = self._fixtures(Path(directory))
             payload = torch.load(checkpoint, map_location="cpu", weights_only=True)
             payload["evaluation_dataset"] = {
-                "id": "heldout-hi-en", "sha256": hashlib.sha256(corpus.read_bytes()).hexdigest()
+                "id": "heldout-hi-en", "sha256": hashlib.sha256(corpus.read_bytes()).hexdigest(),
+                "usage": "evaluate", "split": "validation",
             }
             torch.save(payload, checkpoint)
             with self.assertRaisesRegex(ValueError, "distinct from the checkpoint-selection"):
