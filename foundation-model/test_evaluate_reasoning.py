@@ -123,7 +123,8 @@ class ReasoningBenchmarkTests(unittest.TestCase):
             checkpoint, task_file, manifest = self._fixtures(Path(directory))
             payload = torch.load(checkpoint, map_location="cpu", weights_only=True)
             payload["dataset"] = {
-                "id": "reasoning-fixture", "sha256": hashlib.sha256(task_file.read_bytes()).hexdigest()
+                "id": "reasoning-fixture", "sha256": hashlib.sha256(task_file.read_bytes()).hexdigest(),
+                "usage": "train", "split": "train",
             }
             torch.save(payload, checkpoint)
             with self.assertRaisesRegex(ValueError, "distinct from the checkpoint training corpus"):
@@ -134,7 +135,8 @@ class ReasoningBenchmarkTests(unittest.TestCase):
             checkpoint, task_file, manifest = self._fixtures(Path(directory))
             payload = torch.load(checkpoint, map_location="cpu", weights_only=True)
             payload["evaluation_dataset"] = {
-                "id": "reasoning-fixture", "sha256": hashlib.sha256(task_file.read_bytes()).hexdigest()
+                "id": "reasoning-fixture", "sha256": hashlib.sha256(task_file.read_bytes()).hexdigest(),
+                "usage": "evaluate", "split": "validation",
             }
             torch.save(payload, checkpoint)
             with self.assertRaisesRegex(ValueError, "distinct from checkpoint-selection"):
