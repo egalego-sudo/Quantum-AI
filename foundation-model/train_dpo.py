@@ -45,6 +45,8 @@ def train_dpo(args) -> Path:
     if validation_record["split"] != "validation":
         raise ValueError("DPO checkpoint selection requires split=validation; test data is reserved for final evaluation")
     max_dataset_mb = getattr(args, "max_dataset_mb", 64)
+    if validation_record["id"] == record["id"] or validation_record["sha256"] == record["sha256"]:
+        raise ValueError("preference validation dataset must be distinct from the training dataset")
     if max_dataset_mb < 1:
         raise ValueError("max_dataset_mb must be positive")
     max_bytes = max_dataset_mb * 1024 * 1024
