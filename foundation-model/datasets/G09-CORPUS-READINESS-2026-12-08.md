@@ -751,3 +751,24 @@ The final language-model and reasoning benchmark gates also compare the final te
 Latest implementation verification on commit `5f1eca1938377ddf7f559321f5675cafc7198561`: **171 tests passed**; production manifest validation passed. Run: https://github.com/egalego-sudo/Quantum-AI/actions/runs/48464226399
 
 The production manifest remains empty. No real corpus was approved, downloaded, or trained in this step.
+
+
+## 2026-12-10 follow-up — chained alignment provenance and PPO reward binding
+
+A further code audit found two connected gaps in the alignment pipeline:
+
+1. DPO replaced the checkpoint's previous `alignment` metadata instead of preserving it. PPO then replaced DPO's alignment metadata again, so a final benchmark could see only the last stage and miss datasets used by earlier stages.
+2. PPO checked reward-model architecture and tokenizer compatibility but did not verify that the reward model had been trained from the exact policy checkpoint it was scoring. Matching architecture alone is insufficient: identical model dimensions do not imply identical learned weights.
+
+**Code changes on this branch:**
+- Added `alignment_provenance.py`, which recursively validates all dataset artifacts in nested alignment lineage, rejects malformed ID/hash pairs, and rejects final test reuse at any recorded stage.
+- DPO checkpoints now preserve prior alignment metadata under `parent_alignment`.
+- PPO checkpoints now preserve their input policy's alignment lineage and explicitly record the reward model's training and validation preference datasets.
+- PPO now loads the reward checkpoint from one captured byte snapshot, checks its recorded base-checkpoint SHA-256 against the policy checkpoint, and records that same reward-checkpoint digest. A reward model trained against a different policy checkpoint is rejected.
+- Both token-level and reasoning final evaluators use the shared recursive provenance validator.
+- Added regression tests for nested DPO→PPO lineage, reward-model provenance, malformed nested artifacts, final-test contamination through earlier alignment stages, and reward/policy checkpoint mismatch.
+- The integration fixture now trains the PPO reward model against the exact DPO policy checkpoint, matching the required real workflow.
+
+**Important operational correction:** train DPO first; if PPO will optimize that DPO checkpoint, train the reward model using that exact DPO checkpoint as its `--checkpoint` input. A reward model trained against the earlier SFT/base checkpoint is not interchangeable.
+
+These are code-level safeguards only. They do not create human preference data, establish dataset rights, or constitute real alignment training. The production manifest remains empty and real training remains blocked pending authorized source review.
