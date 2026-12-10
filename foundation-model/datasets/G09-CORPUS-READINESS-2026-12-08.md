@@ -772,3 +772,19 @@ A further code audit found two connected gaps in the alignment pipeline:
 **Important operational correction:** train DPO first; if PPO will optimize that DPO checkpoint, train the reward model using that exact DPO checkpoint as its `--checkpoint` input. A reward model trained against the earlier SFT/base checkpoint is not interchangeable.
 
 These are code-level safeguards only. They do not create human preference data, establish dataset rights, or constitute real alignment training. The production manifest remains empty and real training remains blocked pending authorized source review.
+
+
+## 2026-12-10 source triage — candidate ranking, no artifact approval
+
+A new source-level review was added to `CANDIDATE-CORPUS-REVIEW.md`. Official dataset pages and project documentation were compared for Hindi, English, parallel text, and code sources. No corpus was downloaded, no terms were accepted, no artifact hash was fabricated, and no manifest record was added.
+
+- **Sangraha:** best next candidate for a small Hindi/English inspection, limited to pinned `verified/hin` and `verified/eng` paths. The dataset card declares CC-BY-4.0 and distinguishes verified, unverified, and synthetic subsets. Verified includes scraped websites, OCR PDFs, and transcribed media; underlying rights, privacy, consent, and attribution still need source-level review. Unverified and synthetic are excluded from the initial candidate.
+- **HPLT v2 Hindi:** deferred because its listed Hindi artifacts are very large and HPLT explicitly licenses the packaging CC0 while stating it does not own the underlying text. CC0 packaging is not a blanket source-work clearance.
+- **IndicTrans2 BPCC:** potential parallel-text research source only. BPCC-Mined/existing seed components, BPCC-H-Wiki/Daily, IN22 benchmark sets, and model/code have distinct license statements. IN22 remains benchmark-only; each BPCC component needs separate source review.
+- **IIT Bombay English-Hindi / OPUS:** excluded for commercial training because the OPUS listing identifies CC-BY-NC 4.0 and component corpora retain their own licenses.
+- **The Stack v2:** deferred; terms-gated access and per-source repository licenses require a user/maintainer-led access and compliance process.
+- **CodeSearchNet:** potential code candidate only after reconstructing the original license/provenance per repository/file. The tooling repository's MIT license is not a blanket license for extracted code.
+
+The next safe acquisition sequence is: pin the exact Sangraha revision and Hindi/English verified file list; inspect metadata/schema and source-level attribution/rights evidence; only then consider a small authorized sample for human privacy, quality, and contamination review. Code data should begin from a small allowlist of individually reviewed permissively licensed repositories, not a bulk mirror.
+
+The production manifest remains empty. These are candidate rankings, not approvals, not artifact-byte audits, and not a legal determination.
