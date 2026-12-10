@@ -189,8 +189,24 @@ def train_ppo(args) -> Path:
     payload = torch.load(policy_path, map_location="cpu", weights_only=True)
     payload["state_dict"] = best_policy
     payload["ppo_value_head_state_dict"] = best_value_head
+    prior_alignment = policy_meta.get("alignment")
+    if prior_alignment is not None and not isinstance(prior_alignment, dict):
+        raise ValueError("input policy alignment provenance is malformed")
+    for field in ("dataset", "validation_dataset"):
+        artifact = reward_payload.get(field)
+        if (
+            not isinstance(artifact, dict)
+            or not isinstance(artifact.get("id"), str) or not artifact["id"]
+            or not isinstance(artifact.get("sha256"), str)
+            or len(artifact["sha256"]) != 64
+            or any(char not in "0123456789abcdef" for char in artifact["sha256"])
+        ):
+            raise ValueError(f"reward checkpoint is missing valid {field} provenance")
     payload["alignment"] = {
         "method": "PPO",
+        "parent_alignment": prior_alignment,
+        "reward_model_training_dataset": reward_payload["dataset"],
+        "reward_model_validation_dataset": reward_payload["validation_dataset"],
         "reward_checkpoint_sha256": hashlib.sha256(reward_path.read_bytes()).hexdigest(),
         "prompt_dataset": {"id": record["id"], "sha256": prompt_hash, "usage": record["usage"], "split": record["split"], "license_id": record["license_id"], "source_url": record["source_url"]},
         "steps": args.steps, "ppo_epochs": args.ppo_epochs, "clip_epsilon": args.clip_epsilon,
