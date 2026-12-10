@@ -55,6 +55,14 @@ The current Quantum Lab uses a dense pure-state state-vector simulator for 1–1
 
 The GitHub Actions workflow builds a debug APK using Java 17 and Gradle 8.9. The workflow artifact is a test build, not a signed Play Store release. Device installation and runtime behavior still require a real Android-device test.
 
+## Release
+
+- A push to `main` only builds and stores artifacts. It never publishes a release.
+- A maintainer must run the `QUANTUM AI Android Build` workflow manually and set `publish_release=true`. Only that run creates a GitHub release.
+- The release job alone gets repository write permission and verifies the published assets.
+- `UPDATE-METADATA.json` copies `versionCode` and `versionName` from the built APK, so the updater and the installed app always agree.
+- The package ID stays `com.bittupandit.astraquantumai` on purpose: changing it would stop updates from installing over the existing app.
+
 ## Backend
 
 The Node.js backend is in `backend/`. It uses the Groq API and expects `GROQ_API_KEY` to be configured as a secret in the hosting provider. Optional model settings are `GROQ_MODEL` and `GROQ_VISION_MODEL`. See [backend/README.md](backend/README.md).
@@ -64,4 +72,6 @@ The Node.js backend is in `backend/`. It uses the Groq API and expects `GROQ_API
 - Never commit API keys, passwords, signing keys, or production secrets.
 - Keep provider credentials in server-side environment variables.
 - The Android app communicates with the backend over HTTPS.
-- The current backend includes a basic per-IP rate limit; public production deployment still needs stronger abuse controls, monitoring and operational review.
+- `APP_ACCESS_TOKENS` accepts a comma-separated list of private app tokens. Use it to rotate a token without breaking installed apps. `APP_ACCESS_TOKEN` still works for existing installs.
+- `RATE_LIMIT_STORE=supabase` shares the per-IP request limit between all backend instances. Apply `backend/migrations/002_api_rate_limits.sql` first. The default `memory` mode limits each process separately.
+- Public deployment still needs monitoring and an operational review of the selected limits.

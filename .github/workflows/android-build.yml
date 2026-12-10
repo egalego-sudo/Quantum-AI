@@ -24,8 +24,10 @@ on:
       - "settings.gradle.kts"
       - ".github/workflows/android-build.yml"
 
+# Build runs only read the repository. The separate release job below gets
+# write access, and only when a maintainer explicitly approves publishing.
 permissions:
-  contents: write
+  contents: read
 
 # Keep only one APK pipeline active; a newer fix supersedes a stuck run.
 concurrency:
@@ -47,8 +49,9 @@ jobs:
       # On main pushes, also produce an installable release APK when the persistent signing key is configured.
       # This is an artifact-only build; public release publishing remains separately gated below.
       SIGNED_APK_BUILD_APPROVED: ${{ (github.event_name == 'push' && secrets.ASTRA_KEYSTORE_BASE64 != '' && secrets.ASTRA_KEYSTORE_PASSWORD != '' && secrets.ASTRA_KEY_PASSWORD != '') || (github.event_name == 'workflow_dispatch' && inputs.build_signed_apk == true) }}
-      # Every successful push to main publishes its verified signed update; manual dispatch still requires explicit approval.
-      RELEASE_PUBLISH_APPROVED: ${{ (github.event_name == 'push') || (github.event_name == 'workflow_dispatch' && inputs.publish_release == true) }}
+      # A push to main only builds and keeps artifacts. Publishing a public
+      # release requires an explicit workflow_dispatch approval by a maintainer.
+      RELEASE_PUBLISH_APPROVED: ${{ github.event_name == 'workflow_dispatch' && inputs.publish_release == true }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -314,9 +317,25 @@ jobs:
           patches=json.load(open("delta-output/patches.json"))
           for p in patches: p["patchUrl"]=base+p["patchFile"]
           apk=glob.glob("app/build/outputs/apk/release/**/*.apk",recursive=True)[0]
+          # Use the version identity that AGP wrote into the built APK instead of
+          # rebuilding it from the CI run number, so the signed metadata always
+          # matches the APK the updater installs.
+          metadata_path="app/build/outputs/apk/release/output-metadata.json"
+          metadata=json.load(open(metadata_path))
+          element=metadata["elements"][0]
+          version_code=int(element["versionCode"]); version_name=str(element["versionName"])
+          # applicationId is a top-level key in output-metadata.json (v3).
+          package_name=str(metadata.get("applicationId") or element.get("applicationId") or "")
+          if package_name!="com.bittupandit.astraquantumai":
+              raise SystemExit(f"Unexpected package ID {package_name!r}; existing installs would not receive this update.")
+          if version_code!=int(os.environ["GITHUB_RUN_NUMBER"]):
+              raise SystemExit(f"APK versionCode {version_code} does not match CI run {os.environ['GITHUB_RUN_NUMBER']}; refusing to sign inconsistent metadata.")
+          if not version_name or version_name.strip()=="":
+              raise SystemExit("APK versionName is empty; refusing to sign inconsistent metadata.")
           cert=subprocess.check_output(["openssl","x509","-in","app/src/main/assets/update_signer.pem","-outform","DER"])
           legacy=next((p for p in patches if p["baseBuild"]==194),patches[0])
-          data={"packageName":"com.bittupandit.astraquantumai","targetVersionCode":int(os.environ["GITHUB_RUN_NUMBER"]),"targetVersionName":"1.0."+os.environ["GITHUB_RUN_NUMBER"],"targetApkSha256":hashlib.sha256(open(apk,"rb").read()).hexdigest(),"signerCertificateSha256":hashlib.sha256(cert).hexdigest(),"apkUrl":base+"ASTRA-QUANTUM-AI.apk","patches":patches,"baseApkSha256":legacy["baseApkSha256"],"patchUrl":legacy["patchUrl"],"patchSha256":legacy["patchSha256"]}
+          data={"packageName":package_name,"targetVersionCode":version_code,"targetVersionName":version_name,"targetApkSha256":hashlib.sha256(open(apk,"rb").read()).hexdigest(),"signerCertificateSha256":hashlib.sha256(cert).hexdigest(),"apkUrl":base+"ASTRA-QUANTUM-AI.apk","patches":patches,"baseApkSha256":legacy["baseApkSha256"],"patchUrl":legacy["patchUrl"],"patchSha256":legacy["patchSha256"]}
+          print(f"Update metadata for {package_name} version {version_name} ({version_code}).")
           json.dump(data,open("delta-output/UPDATE-METADATA.json","w"),separators=(",",":"),sort_keys=True)
           PY
           cat > "$RUNNER_TEMP/SignUpdateMetadata.java" <<'JAVA'
@@ -334,17 +353,9 @@ jobs:
           openssl x509 -in app/src/main/assets/update_signer.pem -pubkey -noout > "$RUNNER_TEMP/update-public.pem"
           base64 -d delta-output/UPDATE-METADATA.sig > "$RUNNER_TEMP/update-signature.bin"
           openssl dgst -sha256 -verify "$RUNNER_TEMP/update-public.pem" -signature "$RUNNER_TEMP/update-signature.bin" delta-output/UPDATE-METADATA.json
-      - name: Publish verified multi-base update release
-        if: github.ref == 'refs/heads/main' && env.RELEASE_PUBLISH_APPROVED == 'true' && env.ASTRA_KEYSTORE_BASE64 != '' && env.ASTRA_KEYSTORE_PASSWORD != '' && env.ASTRA_KEY_PASSWORD != ''
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          set -euo pipefail
-          TAG="astra-build-${GITHUB_RUN_NUMBER}"
-          gh release create "$TAG" delta-output/*.patch delta-output/UPDATE-METADATA.json delta-output/UPDATE-METADATA.sig delta-output/ASTRA-QUANTUM-AI.apk --repo "$GITHUB_REPOSITORY" --title "QUANTUM AI Build ${GITHUB_RUN_NUMBER}" --notes "Signed and verified QUANTUM AI update built from the CI-tested main commit. Includes compatible delta patches for up to five base builds and a full APK fallback." --latest --target "$GITHUB_SHA"
-
-      - name: Upload verified APK binary delta
-        if: env.RELEASE_PUBLISH_APPROVED == 'true' && env.ASTRA_KEYSTORE_BASE64 != '' && env.ASTRA_KEYSTORE_PASSWORD != '' && env.ASTRA_KEY_PASSWORD != ''
+      # The release job publishes this artifact only after explicit approval.
+      - name: Upload verified update metadata and APK
+        if: env.SIGNED_APK_BUILD_APPROVED == 'true' && env.ASTRA_KEYSTORE_BASE64 != '' && env.ASTRA_KEYSTORE_PASSWORD != '' && env.ASTRA_KEY_PASSWORD != ''
         uses: actions/upload-artifact@v4
         with:
           name: QUANTUM-AI-APK-DELTA-multi-base
@@ -355,3 +366,51 @@ jobs:
             delta-output/ASTRA-QUANTUM-AI.apk
           if-no-files-found: error
           retention-days: 90
+
+  release:
+    name: Publish approved QUANTUM AI release
+    needs: build
+    # A push to main never reaches this job. A maintainer must run the workflow
+    # manually and set publish_release=true.
+    if: github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && inputs.publish_release == true && needs.build.result == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - name: Download verified update artifacts
+        uses: actions/download-artifact@v4
+        with:
+          name: QUANTUM-AI-APK-DELTA-multi-base
+          path: delta-output
+
+      - name: Publish verified multi-base update release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          TAG="astra-build-${GITHUB_RUN_NUMBER}"
+          test -s delta-output/UPDATE-METADATA.json
+          test -s delta-output/UPDATE-METADATA.sig
+          test -s delta-output/ASTRA-QUANTUM-AI.apk
+          gh release create "$TAG" delta-output/*.patch delta-output/UPDATE-METADATA.json delta-output/UPDATE-METADATA.sig delta-output/ASTRA-QUANTUM-AI.apk --repo "$GITHUB_REPOSITORY" --title "QUANTUM AI Build ${GITHUB_RUN_NUMBER}" --notes "Signed and verified QUANTUM AI update built from the approved main commit. Includes compatible delta patches for up to five base builds and a full APK fallback." --latest --target "$GITHUB_SHA"
+
+      - name: Verify the published release assets
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          TAG="astra-build-${GITHUB_RUN_NUMBER}"
+          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json tagName,assets,isLatest > release-view.json
+          python3 - release-view.json <<'PY'
+          import json, sys
+          data = json.load(open(sys.argv[1]))
+          names = {asset["name"] for asset in data.get("assets", [])}
+          required = {"UPDATE-METADATA.json", "UPDATE-METADATA.sig", "ASTRA-QUANTUM-AI.apk"}
+          missing = required - names
+          if missing:
+              raise SystemExit("Published release is missing assets: " + ", ".join(sorted(missing)))
+          if not data.get("isLatest"):
+              raise SystemExit("Published release was not marked latest; the Android updater reads /releases/latest.")
+          print("Published QUANTUM AI release verified with all required update assets.")
+          PY
