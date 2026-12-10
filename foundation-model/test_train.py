@@ -83,8 +83,10 @@ class TrainingTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             corpus = root / "corpus.txt"
+            validation = root / "validation.txt"
             output = root / "model.pt"
             corpus.write_text(("Quantum AI शोध और language model training. " * 40), encoding="utf-8")
+            validation.write_text(("स्वतंत्र held-out evaluation corpus. " * 30), encoding="utf-8")
             manifest = root / "manifest.json"
             manifest.write_text(json.dumps({
                 "manifest_version": 1,
@@ -104,11 +106,28 @@ class TrainingTests(unittest.TestCase):
                     "review_evidence": "synthetic fixture; no external corpus rights implied",
                     "privacy_review": True,
                     "commercial_use_approved": True,
+                }, {
+                    "id": "local-approved-validation", "name": "Local approved validation fixture",
+                    "source_url": "https://example.org/validation",
+                    "license_id": "CC-BY-4.0",
+                    "license_url": "https://creativecommons.org/licenses/by/4.0/",
+                    "languages": ["en", "hi"],
+                    "sha256": hashlib.sha256(validation.read_bytes()).hexdigest(),
+                    "usage": "evaluate", "split": "validation",
+                    "attribution": "Local test fixture", "review_status": "approved",
+                    "source_revision": "abcdefabcdefabcdefabcdefabcdefabcdefabcd",
+                    "source_files": ["synthetic-validation-fixture.txt"],
+                    "reviewed_by": "automated-test-fixture",
+                    "reviewed_at": "2026-12-06",
+                    "review_evidence": "synthetic fixture; no external corpus rights implied",
+                    "privacy_review": True,
                 }]
             }), encoding="utf-8")
             args = argparse.Namespace(
                 text_file=str(corpus),
                 dataset_id="local-approved-corpus",
+                validation_file=str(validation),
+                validation_dataset_id="local-approved-validation",
                 manifest=str(manifest),
                 output=str(output),
                 steps=2,
@@ -150,6 +169,9 @@ class TrainingTests(unittest.TestCase):
             self.assertEqual(checkpoint["dataset"]["id"], "local-approved-corpus")
             self.assertEqual(checkpoint["dataset"]["sha256"], hashlib.sha256(corpus.read_bytes()).hexdigest())
             self.assertEqual(checkpoint["dataset"]["license_id"], "CC-BY-4.0")
+            self.assertEqual(checkpoint["evaluation_dataset"]["id"], "local-approved-validation")
+            self.assertEqual(checkpoint["evaluation_dataset"]["split"], "validation")
+            self.assertEqual(checkpoint["evaluation_dataset"]["sha256"], hashlib.sha256(validation.read_bytes()).hexdigest())
             self.assertEqual(checkpoint["training"]["steps"], 2)
             self.assertEqual(checkpoint["training"]["block_size"], 8)
             self.assertEqual(checkpoint["best_validation_loss"], 1.0)
