@@ -83,6 +83,24 @@ class EvaluationTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "requires split=test"):
                 evaluate_checkpoint(checkpoint, corpus, "heldout-hi-en", manifest, torch.device("cpu"), generation_tokens=0)
 
+    def test_evaluation_rejects_checkpoint_validation_marked_as_test(self):
+        with tempfile.TemporaryDirectory() as directory:
+            checkpoint, corpus, manifest = self._fixtures(Path(directory))
+            payload = torch.load(checkpoint, map_location="cpu", weights_only=True)
+            payload["evaluation_dataset"]["split"] = "test"
+            torch.save(payload, checkpoint)
+            with self.assertRaisesRegex(ValueError, "checkpoint selection provenance must identify"):
+                evaluate_checkpoint(checkpoint, corpus, "heldout-hi-en", manifest, torch.device("cpu"), generation_tokens=0)
+
+    def test_evaluation_rejects_non_training_checkpoint_source(self):
+        with tempfile.TemporaryDirectory() as directory:
+            checkpoint, corpus, manifest = self._fixtures(Path(directory))
+            payload = torch.load(checkpoint, map_location="cpu", weights_only=True)
+            payload["dataset"]["split"] = "validation"
+            torch.save(payload, checkpoint)
+            with self.assertRaisesRegex(ValueError, "checkpoint training provenance must identify"):
+                evaluate_checkpoint(checkpoint, corpus, "heldout-hi-en", manifest, torch.device("cpu"), generation_tokens=0)
+
     def test_evaluation_requires_checkpoint_validation_provenance(self):
         with tempfile.TemporaryDirectory() as directory:
             checkpoint, corpus, manifest = self._fixtures(Path(directory))
