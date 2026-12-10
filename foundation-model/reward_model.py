@@ -49,6 +49,24 @@ def parse_preferences(raw: bytes, max_pairs: int = 100_000) -> list[dict[str, st
     return rows
 
 
+def validate_preference_splits_disjoint(
+    training_rows: list[dict[str, str]], validation_rows: list[dict[str, str]]
+) -> None:
+    """Reject repeated IDs or identical prompt/answer triples across the split boundary."""
+    training_ids = {item["id"] for item in training_rows}
+    validation_ids = {item["id"] for item in validation_rows}
+    if training_ids & validation_ids:
+        raise ValueError("preference training and validation datasets share example IDs")
+    training_examples = {
+        (item["prompt"], item["chosen"], item["rejected"]) for item in training_rows
+    }
+    if any(
+        (item["prompt"], item["chosen"], item["rejected"]) in training_examples
+        for item in validation_rows
+    ):
+        raise ValueError("preference training and validation datasets contain duplicate examples")
+
+
 def load_preferences(path: Path, max_pairs: int = 100_000) -> list[dict[str, str]]:
     """Compatibility wrapper; governed trainers should call parse_preferences on verified bytes."""
     return parse_preferences(path.read_bytes(), max_pairs=max_pairs)
@@ -113,6 +131,7 @@ def train_reward_model(args) -> Path:
     validation_digest = hashlib.sha256(validation_raw).hexdigest()
     rows = parse_preferences(raw, args.max_pairs)
     validation_rows = parse_preferences(validation_raw, args.max_pairs)
+    validate_preference_splits_disjoint(rows, validation_rows)
     if args.steps < 1 or args.batch_size < 1 or args.eval_interval < 1 or args.max_pairs < 2 or not math.isfinite(args.learning_rate) or args.learning_rate <= 0:
         raise ValueError("steps, batch_size, eval_interval, max_pairs or learning_rate are invalid")
     if args.seed < 0:
