@@ -227,6 +227,13 @@ class TrainingTests(unittest.TestCase):
             self.assertIn("rng_state", resumed)
             self.assertGreater(resumed["metrics"]["tokens_seen"], 0)
 
+            # A training run cannot proceed without its separately approved held-out corpus.
+            args.validation_dataset_id = "missing-evaluation-record"
+            args.output = str(root / "missing-evaluation-output.pt")
+            with self.assertRaisesRegex(ValueError, "exactly one manifest record"):
+                train(args)
+            self.assertFalse(Path(args.output).exists())
+
     def test_training_rejects_corpus_hash_mismatch(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
