@@ -33,10 +33,10 @@ class PdfOcrDeviceInstrumentedTest {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val resolver = context.contentResolver
         val values = ContentValues().apply {
-            put(MediaStore.Downloads.DISPLAY_NAME, "quantum-ai-ocr-regression.pdf")
-            put(MediaStore.Downloads.MIME_TYPE, "application/pdf")
-            put(MediaStore.Downloads.RELATIVE_PATH, "Download/QUANTUM-AI-OCR-Test")
-            put(MediaStore.Downloads.IS_PENDING, 1)
+            put(MediaStore.MediaColumns.DISPLAY_NAME, "quantum-ai-ocr-regression.pdf")
+            put(MediaStore.MediaColumns.MIME_TYPE, "application/pdf")
+            put(MediaStore.MediaColumns.RELATIVE_PATH, "Download/QUANTUM-AI-OCR-Test")
+            put(MediaStore.MediaColumns.IS_PENDING, 1)
         }
         val uri = requireNotNull(resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)) {
             "Could not create the temporary OCR PDF in MediaStore"
@@ -48,7 +48,7 @@ class PdfOcrDeviceInstrumentedTest {
                 createScannedPdf().use { document -> document.writeTo(output) }
             }
             resolver.update(uri, ContentValues().apply {
-                put(MediaStore.Downloads.IS_PENDING, 0)
+                put(MediaStore.MediaColumns.IS_PENDING, 0)
             }, null, null)
 
             val extracted = withTimeout(180_000L) {
