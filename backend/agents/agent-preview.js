@@ -4,6 +4,9 @@ import { formatStructuredAgentPlan, validateStructuredAgentPlan } from "./agent-
 
 const PLAN_TTL_MS = 10 * 60 * 1000;
 const MAX_ACTIVE_PLANS = 500;
+// Preview state is intentionally process-local and short-lived. A backend restart
+// invalidates every outstanding preview; clients must request a fresh preview.
+// Do not persist confirmation tokens or device-bound plans as a side effect.
 const plans = new Map();
 const audit = [];
 
