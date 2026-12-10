@@ -247,7 +247,13 @@ python foundation-model/reward_model.py --checkpoint ./quantum-sft.pt \
 `train_dpo.py` runs offline DPO against a frozen reference copy of the
 starting policy. `train_ppo.py` samples response rollouts, scores them with
 the trained reward model, and performs clipped policy/value optimization
-with a learned prompt-value head.
+with a learned prompt-value head. All three governed alignment trainers now
+read the exact manifest-approved JSONL bytes through a no-follow stable
+snapshot before parsing; the default input-size limit is 64 MiB and can be
+changed with `--max-dataset-mb`. Their current 90/10 random row split is an
+internal training diagnostic only, not an independently sourced validation
+benchmark; near-duplicate or related examples can still cross that split.
+Do not use these internal validation losses as final generalization claims.
 
 ```bash
 python foundation-model/train_dpo.py --checkpoint ./quantum-sft.pt \
