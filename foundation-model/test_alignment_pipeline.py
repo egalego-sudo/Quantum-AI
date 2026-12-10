@@ -10,7 +10,7 @@ import torch
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from core import load_checkpoint
-from reward_model import train_reward_model
+from reward_model import train_reward_model, validate_preference_splits_disjoint
 from train import train
 from train_dpo import train_dpo
 from train_ppo import train_ppo
@@ -159,6 +159,14 @@ class AlignmentPipelineTests(unittest.TestCase):
             self.assertIn("ppo_value_head_state_dict", ppo_meta)
             self.assertEqual(ppo_model.config.vocab_size, 258)
 
+
+    def test_preference_train_validation_rows_must_be_disjoint(self):
+        train_rows = [{"id": "a", "prompt": "p", "chosen": "c", "rejected": "r"}]
+        with self.assertRaisesRegex(ValueError, "share example IDs"):
+            validate_preference_splits_disjoint(train_rows, [dict(train_rows[0])])
+        duplicate_content = [{"id": "different-id", "prompt": "p", "chosen": "c", "rejected": "r"}]
+        with self.assertRaisesRegex(ValueError, "contain duplicate examples"):
+            validate_preference_splits_disjoint(train_rows, duplicate_content)
 
     def test_reward_and_dpo_reject_validation_corpus_reuse(self):
         with tempfile.TemporaryDirectory() as directory:
