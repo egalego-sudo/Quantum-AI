@@ -321,7 +321,7 @@ class MdcCommonVoiceAuditTests(unittest.TestCase):
             root = Path(temp)
             metadata = root / "train.tsv"
             metadata.write_text(
-                "client_id\\tpath\\tsentence\\nspeaker\\tclip.mp3\\tनमस्ते\\n",
+                "client_id\tpath\tsentence\nspeaker\tclip.mp3\tनमस्ते\n",
                 encoding="utf-8",
             )
             real_fdopen = auditor.os.fdopen
@@ -345,7 +345,7 @@ class MdcCommonVoiceAuditTests(unittest.TestCase):
                     if chunk and not self.mutated:
                         self.mutated = True
                         metadata.write_text(
-                            "client_id\\tpath\\tsentence\\nspeaker\\tother.mp3\\tबदला\\n",
+                            "client_id\tpath\tsentence\nspeaker\tother.mp3\tबदला\n",
                             encoding="utf-8",
                         )
                     return chunk
