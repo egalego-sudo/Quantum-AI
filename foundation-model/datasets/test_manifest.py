@@ -7,9 +7,9 @@ from pathlib import Path
 from unittest.mock import patch
 
 try:
-    from .validate_manifest import _sha256_regular_file, validate_manifest, verify_evaluation_corpus, verify_training_corpus
+    from .validate_manifest import _read_manifest, _sha256_regular_file, validate_manifest, verify_evaluation_corpus, verify_training_corpus
 except ImportError:  # Support direct execution from the repository root.
-    from validate_manifest import _sha256_regular_file, validate_manifest, verify_evaluation_corpus, verify_training_corpus
+    from validate_manifest import _read_manifest, _sha256_regular_file, validate_manifest, verify_evaluation_corpus, verify_training_corpus
 
 
 def valid_record(**overrides):
@@ -139,6 +139,36 @@ class DatasetManifestTests(unittest.TestCase):
     def test_non_object_record_is_rejected(self):
         errors = validate_manifest({"manifest_version": 1, "datasets": ["bad"]})
         self.assertTrue(any("must be an object" in error for error in errors))
+
+    def test_manifest_reader_rejects_symlink(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            target = root / "real-manifest.json"
+            target.write_text(json.dumps({"manifest_version": 1, "datasets": []}), encoding="utf-8")
+            alias = root / "manifest-link.json"
+            alias.symlink_to(target)
+            with self.assertRaisesRegex(ValueError, "dataset manifest must not be a symlink"):
+                _read_manifest(alias)
+
+    def test_manifest_reader_rejects_mutation_during_snapshot(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "manifest.json"
+            original = json.dumps({"manifest_version": 1, "datasets": []})
+            path.write_text(original, encoding="utf-8")
+            import os
+            real_fstat = os.fstat
+            calls = 0
+
+            def mutate_before_after_stat(descriptor):
+                nonlocal calls
+                calls += 1
+                if calls == 2:
+                    path.write_text(json.dumps({"manifest_version": 1, "datasets": [valid_record()]}), encoding="utf-8")
+                return real_fstat(descriptor)
+
+            with patch("datasets.validate_manifest.os.fstat", side_effect=mutate_before_after_stat):
+                with self.assertRaisesRegex(ValueError, "dataset manifest changed while it was being read"):
+                    _read_manifest(path)
 
     def test_empty_manifest_cannot_authorize_training(self):
         with tempfile.TemporaryDirectory() as directory:
