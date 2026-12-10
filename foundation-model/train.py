@@ -164,10 +164,14 @@ def train(args: argparse.Namespace) -> Path:
         raise ValueError("warmup steps must be non-negative and less than total steps")
 
     corpus_path = Path(args.text_file)
-    validation_path = Path(args.validation_file)
     max_bytes = args.max_corpus_mb * 1024 * 1024
+    if corpus_path.stat().st_size > max_bytes:
+        raise ValueError(f"training corpus exceeds configured {args.max_corpus_mb} MiB safety limit")
     manifest_path = Path(args.manifest)
     approved_record = verify_training_corpus(manifest_path, args.dataset_id, corpus_path)
+    validation_path = Path(args.validation_file)
+    if validation_path.stat().st_size > max_bytes:
+        raise ValueError(f"evaluation corpus exceeds configured {args.max_corpus_mb} MiB safety limit")
     validation_record = verify_evaluation_corpus(
         manifest_path, args.validation_dataset_id, validation_path
     )
