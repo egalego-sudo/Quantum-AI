@@ -83,6 +83,17 @@ class EvaluationTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "requires split=test"):
                 evaluate_checkpoint(checkpoint, corpus, "heldout-hi-en", manifest, torch.device("cpu"), generation_tokens=0)
 
+    def test_evaluation_rejects_training_corpus_reuse(self):
+        with tempfile.TemporaryDirectory() as directory:
+            checkpoint, corpus, manifest = self._fixtures(Path(directory))
+            payload = torch.load(checkpoint, map_location="cpu", weights_only=True)
+            payload["dataset"] = {
+                "id": "heldout-hi-en", "sha256": hashlib.sha256(corpus.read_bytes()).hexdigest()
+            }
+            torch.save(payload, checkpoint)
+            with self.assertRaisesRegex(ValueError, "distinct from the checkpoint training corpus"):
+                evaluate_checkpoint(checkpoint, corpus, "heldout-hi-en", manifest, torch.device("cpu"), generation_tokens=0)
+
     def test_evaluation_rejects_checkpoint_selection_dataset_reuse(self):
         with tempfile.TemporaryDirectory() as directory:
             checkpoint, corpus, manifest = self._fixtures(Path(directory))
