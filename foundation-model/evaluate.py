@@ -60,6 +60,23 @@ def evaluate_checkpoint(
         raise ValueError("final test corpus must be distinct from the checkpoint training corpus")
     if selection_meta["id"] == record["id"] or selection_meta["sha256"] == digest:
         raise ValueError("final test corpus must be distinct from the checkpoint-selection validation corpus")
+    alignment_meta = checkpoint_metadata.get("alignment")
+    if alignment_meta is not None:
+        if not isinstance(alignment_meta, dict):
+            raise ValueError("checkpoint alignment provenance is invalid; final evaluation is refused")
+        for field in ("preference_dataset", "validation_preference_dataset", "prompt_dataset"):
+            artifact = alignment_meta.get(field)
+            if artifact is None:
+                continue
+            if (
+                not isinstance(artifact, dict)
+                or not isinstance(artifact.get("id"), str) or not artifact["id"]
+                or not isinstance(artifact.get("sha256"), str) or len(artifact["sha256"]) != 64
+                or any(char not in "0123456789abcdef" for char in artifact["sha256"])
+            ):
+                raise ValueError(f"checkpoint alignment {field} provenance is invalid")
+            if artifact["id"] == record["id"] or artifact["sha256"] == digest:
+                raise ValueError(f"final test corpus must be distinct from checkpoint alignment {field}")
     tokenizer = load_tokenizer({"tokenizer": checkpoint_metadata.get("tokenizer", "utf8-byte-v1"),
                                 "tokenizer_config": checkpoint_metadata.get("tokenizer_config")})
     tokens = torch.tensor(tokenizer.encode(text), dtype=torch.long)
