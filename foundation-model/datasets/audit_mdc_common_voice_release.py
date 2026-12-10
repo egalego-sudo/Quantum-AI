@@ -204,28 +204,31 @@ def _verify_archive_binding(archive: Path, root: Path, reports: list[dict]) -> d
             expected[item["path"]] = (item["size_bytes"], item["sha256"])
 
     archive_entries: dict[str, tuple[int, str]] = {}
-    with tarfile.open(archive, mode="r|gz") as tar:
-        for member in tar:
-            member_path = PurePosixPath(member.name)
-            if member_path.is_absolute() or ".." in member_path.parts:
-                raise ValueError(f"unsafe path in source archive: {member.name!r}")
-            normalized = member_path.as_posix()
-            if member.isdir():
-                continue
-            if not member.isfile():
-                raise ValueError(f"non-regular entry in source archive: {member.name!r}")
-            if normalized in archive_entries:
-                raise ValueError(f"duplicate path in source archive: {normalized}")
-            source = tar.extractfile(member)
-            if source is None:
-                raise ValueError(f"cannot read regular archive member: {normalized}")
-            digest = hashlib.sha256()
-            size = 0
-            with source:
-                for chunk in iter(lambda: source.read(1024 * 1024), b""):
-                    size += len(chunk)
-                    digest.update(chunk)
-            archive_entries[normalized] = (size, digest.hexdigest())
+    try:
+        with tarfile.open(archive, mode="r|gz") as tar:
+            for member in tar:
+                member_path = PurePosixPath(member.name)
+                if member_path.is_absolute() or ".." in member_path.parts:
+                    raise ValueError(f"unsafe path in source archive: {member.name!r}")
+                normalized = member_path.as_posix()
+                if member.isdir():
+                    continue
+                if not member.isfile():
+                    raise ValueError(f"non-regular entry in source archive: {member.name!r}")
+                if normalized in archive_entries:
+                    raise ValueError(f"duplicate path in source archive: {normalized}")
+                source = tar.extractfile(member)
+                if source is None:
+                    raise ValueError(f"cannot read regular archive member: {normalized}")
+                digest = hashlib.sha256()
+                size = 0
+                with source:
+                    for chunk in iter(lambda: source.read(1024 * 1024), b""):
+                        size += len(chunk)
+                        digest.update(chunk)
+                archive_entries[normalized] = (size, digest.hexdigest())
+    except tarfile.TarError as exc:
+        raise ValueError(f"cannot safely read source archive: {exc}") from exc
 
     root_candidates = []
     for split in SPLITS:
