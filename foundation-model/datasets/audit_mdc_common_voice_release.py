@@ -100,8 +100,9 @@ def _hash_clip(root: Path, name: str) -> tuple[int, str]:
         before = os.fstat(handle.fileno())
         if not stat.S_ISREG(before.st_mode):
             raise ValueError("audio clip must be a regular file")
-        if before.st_size == 0:
-            return 0, hashlib.sha256(b"").hexdigest()
+        # Hash even zero-byte files through the same descriptor and perform
+        # the post-read identity check. Returning early for an empty file
+        # would skip mutation detection for that edge case.
         digest = hashlib.sha256()
         for chunk in iter(lambda: handle.read(1024 * 1024), b""):
             digest.update(chunk)
