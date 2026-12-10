@@ -46,6 +46,8 @@ class ReasoningBenchmarkTests(unittest.TestCase):
         torch.save({
             "format": "quantum-gpt-research-v1", "tokenizer": "utf8-byte-v1",
             "config": model.config_dict(), "state_dict": model.state_dict(),
+            "dataset": {"id": "reasoning-training-fixture", "sha256": "a" * 64},
+            "evaluation_dataset": {"id": "reasoning-selection-validation", "sha256": "b" * 64},
             "training": {"steps": 1}, "seed": 1,
         }, checkpoint)
         return checkpoint, task_file, manifest
@@ -74,6 +76,23 @@ class ReasoningBenchmarkTests(unittest.TestCase):
             self.assertIn("logic", report["metrics"]["category_scores"])
             self.assertEqual(len(report["task_results"]), 2)
             self.assertIn("not establish broad reasoning ability", report["interpretation"])
+
+    def test_reasoning_benchmark_rejects_validation_split(self):
+        with tempfile.TemporaryDirectory() as directory:
+            checkpoint, task_file, manifest = self._fixtures(Path(directory), usage="evaluate", split="validation")
+            with self.assertRaisesRegex(ValueError, "requires split=test"):
+                evaluate_reasoning_tasks(checkpoint, task_file, "reasoning-fixture", manifest, torch.device("cpu"))
+
+    def test_reasoning_benchmark_rejects_checkpoint_validation_reuse(self):
+        with tempfile.TemporaryDirectory() as directory:
+            checkpoint, task_file, manifest = self._fixtures(Path(directory))
+            payload = torch.load(checkpoint, map_location="cpu", weights_only=True)
+            payload["evaluation_dataset"] = {
+                "id": "reasoning-fixture", "sha256": hashlib.sha256(task_file.read_bytes()).hexdigest()
+            }
+            torch.save(payload, checkpoint)
+            with self.assertRaisesRegex(ValueError, "distinct from checkpoint-selection"):
+                evaluate_reasoning_tasks(checkpoint, task_file, "reasoning-fixture", manifest, torch.device("cpu"))
 
     def test_rejects_non_evaluation_dataset(self):
         with tempfile.TemporaryDirectory() as directory:
