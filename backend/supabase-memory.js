@@ -10,6 +10,11 @@ function fail(message, statusCode = 400) {
 export function createSupabaseMemory({ url, serviceRoleKey, fetchImpl = fetch } = {}) {
   const baseUrl = String(url ?? "").replace(/\/+$/, "");
   const configured = Boolean(baseUrl && serviceRoleKey);
+  if (configured) {
+    let parsed;
+    try { parsed = new URL(baseUrl); } catch { throw new Error("SUPABASE_URL must be a valid HTTPS URL."); }
+    if (parsed.protocol !== "https:") throw new Error("SUPABASE_URL must use HTTPS.");
+  }
   async function request(path, { method = "GET", body, prefer } = {}) {
     if (!configured) fail("Cloud memory database is not configured.", 503);
     const headers = { apikey: serviceRoleKey, authorization: "Bearer " + serviceRoleKey, accept: "application/json" };
