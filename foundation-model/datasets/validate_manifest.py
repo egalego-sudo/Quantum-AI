@@ -12,6 +12,7 @@ from urllib.parse import urlparse
 
 MANIFEST = Path(__file__).with_name("manifest.json")
 HEX_SHA256 = re.compile(r"^[0-9a-f]{64}$")
+IMMUTABLE_REVISION = re.compile(r"^[0-9a-f]{40}$")
 ALLOWED_USAGE = {"train", "evaluate", "reference_only", "not_permitted"}
 ALLOWED_SPLITS = {"train", "validation", "test", "unspecified"}
 ALLOWED_REVIEW = {"approved", "pending", "rejected"}
@@ -103,6 +104,11 @@ def validate_manifest(data: object) -> list[str]:
             for field in ("source_revision", "reviewed_by", "reviewed_at", "review_evidence"):
                 if not isinstance(record.get(field), str) or not record[field].strip():
                     errors.append(f"{prefix}: approved {usage} record requires non-empty {field}")
+            revision = record.get("source_revision")
+            if isinstance(revision, str) and revision.strip() and not IMMUTABLE_REVISION.fullmatch(revision):
+                errors.append(
+                    f"{prefix}: approved {usage} record source_revision must be an immutable 40-character lowercase commit SHA"
+                )
             source_files = record.get("source_files")
             if not isinstance(source_files, list) or not source_files or any(
                 not isinstance(item, str) or not item.strip() for item in source_files
