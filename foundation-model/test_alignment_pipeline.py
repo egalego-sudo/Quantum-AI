@@ -142,6 +142,16 @@ class AlignmentPipelineTests(unittest.TestCase):
             self.assertEqual(dpo_meta["alignment"]["validation_preference_dataset"]["id"], validation_preference_id)
             self.assertEqual(dpo_model.config.vocab_size, 258)
 
+            # PPO's reward model must be fitted against the exact policy checkpoint it scores.
+            train_reward_model(Namespace(
+                checkpoint=str(dpo), preference_file=str(preferences),
+                dataset_id="approved-preference-fixture", validation_file=str(validation_preferences),
+                validation_dataset_id=validation_preference_id, manifest=str(preference_manifest),
+                output=str(reward), steps=2, batch_size=1, learning_rate=1e-3,
+                eval_interval=1, max_pairs=20, seed=15, cpu=True,
+            ))
+            reward_payload = torch.load(reward, map_location="cpu", weights_only=True)
+
             prompts = root / "prompts.jsonl"
             prompts.write_text(
                 json.dumps({"id":"q1","prompt":"Say hello"}) + "\n" +
