@@ -72,12 +72,24 @@ def evaluate_reasoning_tasks(
     if task_file.stat().st_size > max_bytes:
         raise ValueError(f"task file exceeds configured {max_corpus_mb} MiB safety limit")
     record = verify_evaluation_corpus(manifest_path, dataset_id, task_file)
+    if record["split"] != "test":
+        raise ValueError("final reasoning benchmark requires split=test; validation data is reserved for checkpoint selection")
     raw = task_file.read_bytes()
     if len(raw) > max_bytes or hashlib.sha256(raw).hexdigest() != record["sha256"]:
         raise ValueError("task file changed after manifest verification or exceeds size limit")
     tasks = load_tasks(raw, max_tasks=max_tasks)
 
     model, checkpoint_metadata = load_checkpoint(checkpoint_path, map_location=device)
+    training_meta = checkpoint_metadata.get("dataset", {})
+    if isinstance(training_meta, dict) and (
+        training_meta.get("id") == record["id"] or training_meta.get("sha256") == record["sha256"]
+    ):
+        raise ValueError("reasoning test corpus must be distinct from the checkpoint training corpus")
+    selection_meta = checkpoint_metadata.get("evaluation_dataset", {})
+    if isinstance(selection_meta, dict) and (
+        selection_meta.get("id") == record["id"] or selection_meta.get("sha256") == record["sha256"]
+    ):
+        raise ValueError("reasoning test corpus must be distinct from checkpoint-selection validation data")
     model.to(device)
     model.eval()
     tokenizer = load_tokenizer({"tokenizer": checkpoint_metadata.get("tokenizer", "utf8-byte-v1"),
