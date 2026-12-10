@@ -61,3 +61,30 @@ After installing the signed APK on the actual target phone, record model, Androi
 - Physical handset acceptance report.
 
 Until those artifacts exist, describe the repository as an experimental research implementation with tested code paths—not a trained, independently benchmarked, or production-aligned foundation model.
+
+
+## 6. Agent preview lifecycle and restart behavior
+
+Agent previews are intentionally held in bounded, process-local memory with a
+10-minute expiry. A backend restart or process replacement invalidates every
+outstanding preview and its confirmation token; the Android client must create
+a fresh preview and ask the user to review and confirm it again. A missing
+preview must never be treated as implicitly confirmed, restored from client
+claims, or executed after restart. This avoids persisting device-bound
+authorization state in an unreviewed store.
+
+The backend test suite also covers concurrent confirmation: only one request
+may claim a preview, and a competing request receives HTTP 409. This is a
+backend state-machine guarantee, not evidence that an Android action was
+executed. Android remains responsible for its allow-listed action and any
+required system-level confirmation.
+
+## 7. Draft bilingual benchmark v2
+
+PR #86 carries a draft of 74 prompts in 37 matched Hindi/English pairs across
+ten categories. Its validator suite contains 13 unit tests; the PR reports
+13/13 passing in Capability CI. This is structural validation only. The
+benchmark remains a draft, outside the production manifest, and is not
+approved for training or official evaluation. Independent bilingual review,
+answer verification, contamination review and an explicit approval record
+remain required.
