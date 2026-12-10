@@ -660,5 +660,8 @@ Commits:
 - `f9d582780b33f5eab0bd3c10c25b8dd0135153b1` — archive-member verification.
 - `867e572a1f0a9f03fb7aba0d50088b7535dc9eae` — TAR.GZ and mismatch regression tests.
 
-Exact-head CI must pass before this implementation is considered verified.
-The production manifest remains empty; no real corpus training has started.
+Exact-head CI on `83d7c47dd6279363f7b49cf162d89edeb87e52f8` passed:
+- Foundation Model Lab CI [run #282](https://github.com/egalego-sudo/Quantum-AI/actions/runs/48456619441): **PASS**, production manifest validation passed and **140 Python tests passed**, including the synthetic TAR.GZ archive-binding and tampered-extracted-clip regression tests.
+- Agent Engine Tests [run #359](https://github.com/egalego-sudo/Quantum-AI/actions/runs/48456619281): **PASS**, **14/14 tests passed**.
+
+This validates archive-member binding against synthetic TAR.GZ fixtures only. No real Mozilla Common Voice archive has been downloaded or audited. The production manifest remains empty; no real corpus training has started.
