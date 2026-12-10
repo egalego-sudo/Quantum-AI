@@ -117,8 +117,12 @@ def train_dpo(args) -> Path:
         raise RuntimeError("DPO training produced no finite validation checkpoint")
     payload = torch.load(source, map_location="cpu", weights_only=True)
     payload["state_dict"] = best_state
+    prior_alignment = metadata.get("alignment")
+    if prior_alignment is not None and not isinstance(prior_alignment, dict):
+        raise ValueError("input checkpoint alignment provenance is malformed")
     payload["alignment"] = {
         "method": "DPO",
+        "parent_alignment": prior_alignment,
         "reference_checkpoint_sha256": hashlib.sha256(source.read_bytes()).hexdigest(),
         "preference_dataset": {"id": record["id"], "sha256": digest, "usage": record["usage"], "split": record["split"], "license_id": record["license_id"], "source_url": record["source_url"]},
         "validation_preference_dataset": {"id": validation_record["id"], "sha256": validation_digest, "usage": validation_record["usage"], "split": validation_record["split"], "license_id": validation_record["license_id"], "source_url": validation_record["source_url"]},
