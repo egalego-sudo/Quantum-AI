@@ -130,6 +130,17 @@ class ReasoningBenchmarkTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "distinct from the checkpoint training corpus"):
                 evaluate_reasoning_tasks(checkpoint, task_file, "reasoning-fixture", manifest, torch.device("cpu"))
 
+    def test_reasoning_benchmark_rejects_alignment_validation_reuse(self):
+        with tempfile.TemporaryDirectory() as directory:
+            checkpoint, task_file, manifest = self._fixtures(Path(directory))
+            payload = torch.load(checkpoint, map_location="cpu", weights_only=True)
+            payload["alignment"] = {"validation_preference_dataset": {
+                "id": "reasoning-fixture", "sha256": hashlib.sha256(task_file.read_bytes()).hexdigest()
+            }}
+            torch.save(payload, checkpoint)
+            with self.assertRaisesRegex(ValueError, "checkpoint alignment validation_preference_dataset"):
+                evaluate_reasoning_tasks(checkpoint, task_file, "reasoning-fixture", manifest, torch.device("cpu"))
+
     def test_reasoning_benchmark_rejects_checkpoint_validation_reuse(self):
         with tempfile.TemporaryDirectory() as directory:
             checkpoint, task_file, manifest = self._fixtures(Path(directory))
