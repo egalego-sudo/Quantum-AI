@@ -27,7 +27,7 @@ export function rateLimitProfile(pathname, defaultLimit = 20) {
   if (pathname === "/v1/research") return { name: "research", ipLimit: 4, userLimit: 8 };
   if (pathname === "/v1/quantum/demo") return { name: "quantum-submit", ipLimit: 2, userLimit: 3 };
   if (pathname.startsWith("/v1/quantum/")) return { name: "quantum-read", ipLimit: 12, userLimit: 24 };
-  if (pathname.startsWith("/v1/agent/")) return { name: "agent", ipLimit: 8, userLimit: 16 };
+  if (pathname.startsWith("/v1/agent/")) return { name: "agent", ipLimit: 30, userLimit: 40 };
   if (pathname.startsWith("/v1/auth/")) return { name: "auth", ipLimit: 8, userLimit: 8 };
   if (pathname.startsWith("/v1/memory")) return { name: "memory", ipLimit: 20, userLimit: 30 };
   if (pathname === "/v1/generate" || pathname === "/v1/analyze") {
