@@ -209,6 +209,16 @@ class CommonVoiceAsrAuditTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "unsafe clip path"):
                 audit(root, REVISION, "metadata.tsv", "metadata.tsv")
 
+    def test_rejects_windows_style_backslash_traversal(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = self._fixture(Path(temp))
+            (root / "train" / "metadata.tsv").write_text(
+                "file_name\\ttext\\nclips\\\\..\\\\secret.mp3\\tनमस्ते\\n",
+                encoding="utf-8",
+            )
+            with self.assertRaisesRegex(ValueError, "unsafe clip path"):
+                audit(root, REVISION, "metadata.tsv", "metadata.tsv")
+
 
 if __name__ == "__main__":
     unittest.main()
