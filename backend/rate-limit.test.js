@@ -58,5 +58,6 @@ test("shared store requires complete HTTPS configuration", () => {
 test("costly routes receive stricter quotas", () => {
   assert.deepEqual(rateLimitProfile("/v1/research"), { name: "research", ipLimit: 4, userLimit: 8 });
   assert.deepEqual(rateLimitProfile("/v1/quantum/demo"), { name: "quantum-submit", ipLimit: 2, userLimit: 3 });
+  assert.deepEqual(rateLimitProfile("/v1/agent/plan"), { name: "agent", ipLimit: 30, userLimit: 40 });
   assert.equal(rateLimitProfile("/v1/generate", 20).ipLimit, 20);
 });
