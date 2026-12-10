@@ -55,6 +55,7 @@ jobs:
           tar -czf "$OUT/QUANTUM-AI-SOURCE-TREE.tar.gz" \
             --exclude='./.git' \
             --exclude='./.env' --exclude='./.env.local' --exclude='./.env.production' \
+            --exclude='*/.env' --exclude='*/.env.local' --exclude='*/.env.production' \
             --exclude='*.jks' --exclude='*.keystore' \
             .
           if [ -d .git/lfs/objects ] && find .git/lfs/objects -type f -print -quit | grep -q .; then
@@ -158,7 +159,7 @@ jobs:
           }
           (out / "RECOVERY-METADATA.json").write_text(json.dumps(metadata, indent=2) + "\n", encoding="utf-8")
           PY
-          (cd "$OUT" && sha256sum *.tar.gz *.tar.zst *.bundle *.json *.txt 2>/dev/null > SHA256SUMS || true)
+          (cd "$OUT" && find . -maxdepth 1 -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS)
           du -h "$OUT"/*
 
       - name: Upload complete recovery bundle
