@@ -10,10 +10,48 @@ from pathlib import Path
 import torch
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from train import evaluate, make_batch, scheduled_learning_rate, train
+from train import _read_verified_corpus_snapshot, evaluate, make_batch, scheduled_learning_rate, train
 
 
 class TrainingTests(unittest.TestCase):
+    def test_verified_corpus_snapshot_rejects_hash_mismatch(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "corpus.txt"
+            path.write_text("approved bytes", encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "changed after approval verification"):
+                _read_verified_corpus_snapshot(path, "0" * 64, 1024, "evaluation corpus")
+
+    def test_verified_corpus_snapshot_rejects_symlink(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            target = root / "real.txt"
+            target.write_text("approved bytes", encoding="utf-8")
+            alias = root / "alias.txt"
+            alias.symlink_to(target)
+            digest = hashlib.sha256(target.read_bytes()).hexdigest()
+            with self.assertRaisesRegex(ValueError, "cannot safely read evaluation corpus"):
+                _read_verified_corpus_snapshot(alias, digest, 1024, "evaluation corpus")
+
+    def test_verified_corpus_snapshot_rejects_mutation_during_read(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "corpus.txt"
+            path.write_text("approved bytes", encoding="utf-8")
+            digest = hashlib.sha256(path.read_bytes()).hexdigest()
+            import os
+            real_fstat = os.fstat
+            calls = 0
+
+            def mutate_before_after_stat(descriptor):
+                nonlocal calls
+                calls += 1
+                if calls == 2:
+                    path.write_text("changed bytes", encoding="utf-8")
+                return real_fstat(descriptor)
+
+            with patch("train.os.fstat", side_effect=mutate_before_after_stat):
+                with self.assertRaisesRegex(ValueError, "changed while being read"):
+                    _read_verified_corpus_snapshot(path, digest, 1024, "evaluation corpus")
+
     def test_make_batch_returns_shifted_sequences(self):
         data = torch.arange(40)
         x, y = make_batch(data, batch_size=3, block_size=8, device=torch.device("cpu"))
