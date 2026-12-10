@@ -130,6 +130,17 @@ class EvaluationTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "distinct from the checkpoint training corpus"):
                 evaluate_checkpoint(checkpoint, corpus, "heldout-hi-en", manifest, torch.device("cpu"), generation_tokens=0)
 
+    def test_evaluation_rejects_alignment_validation_reuse(self):
+        with tempfile.TemporaryDirectory() as directory:
+            checkpoint, corpus, manifest = self._fixtures(Path(directory))
+            payload = torch.load(checkpoint, map_location="cpu", weights_only=True)
+            payload["alignment"] = {"validation_preference_dataset": {
+                "id": "heldout-hi-en", "sha256": hashlib.sha256(corpus.read_bytes()).hexdigest()
+            }}
+            torch.save(payload, checkpoint)
+            with self.assertRaisesRegex(ValueError, "checkpoint alignment validation_preference_dataset"):
+                evaluate_checkpoint(checkpoint, corpus, "heldout-hi-en", manifest, torch.device("cpu"), generation_tokens=0)
+
     def test_evaluation_rejects_checkpoint_selection_dataset_reuse(self):
         with tempfile.TemporaryDirectory() as directory:
             checkpoint, corpus, manifest = self._fixtures(Path(directory))
