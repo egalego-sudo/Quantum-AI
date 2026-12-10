@@ -213,12 +213,11 @@ def audit_split(root: Path, split: str) -> dict:
 
 
 def _verify_archive_binding(archive: Path, root: Path, reports: list[dict]) -> dict:
-    """Verify every audited metadata/audio file byte-for-byte against archive members.
+    """Verify audited files and archive digest through one stable archive descriptor.
 
-    The archive is streamed once (without extracting it). The extracted tree is
-    only considered bound for the exact metadata files and matched audio files
-    that this auditor inspected; missing referenced audio remains a structural
-    error in the normal report.
+    Hashing and TAR streaming use the same no-follow descriptor. A second hash
+    after streaming ensures the bytes parsed are the bytes whose digest is
+    reported, even if the pathname is replaced while the audit is running.
     """
     expected: dict[str, tuple[int, str]] = {}
     for report in reports:
@@ -226,62 +225,101 @@ def _verify_archive_binding(archive: Path, root: Path, reports: list[dict]) -> d
         for item in report["file_hashes"]:
             expected[item["path"]] = (item["size_bytes"], item["sha256"])
 
-    archive_entries: dict[str, tuple[int, str]] = {}
+    flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0)
     try:
-        with tarfile.open(archive, mode="r|gz") as tar:
-            for member in tar:
-                member_path = PurePosixPath(member.name)
-                if member_path.is_absolute() or ".." in member_path.parts:
-                    raise ValueError(f"unsafe path in source archive: {member.name!r}")
-                normalized = member_path.as_posix()
-                if member.isdir():
-                    continue
-                if not member.isfile():
-                    raise ValueError(f"non-regular entry in source archive: {member.name!r}")
-                if normalized in archive_entries:
-                    raise ValueError(f"duplicate path in source archive: {normalized}")
-                source = tar.extractfile(member)
-                if source is None:
-                    raise ValueError(f"cannot read regular archive member: {normalized}")
+        descriptor = os.open(archive, flags)
+        with os.fdopen(descriptor, "rb") as handle:
+            before = os.fstat(handle.fileno())
+            if not stat.S_ISREG(before.st_mode):
+                raise ValueError("source archive must be a regular file")
+
+            def hash_open_archive() -> str:
                 digest = hashlib.sha256()
-                size = 0
-                with source:
-                    for chunk in iter(lambda: source.read(1024 * 1024), b""):
-                        size += len(chunk)
-                        digest.update(chunk)
-                archive_entries[normalized] = (size, digest.hexdigest())
-    except tarfile.TarError as exc:
+                handle.seek(0)
+                for chunk in iter(lambda: handle.read(1024 * 1024), b""):
+                    digest.update(chunk)
+                return digest.hexdigest()
+
+            archive_hash = hash_open_archive()
+            after_hash = os.fstat(handle.fileno())
+            identity = lambda item: (
+                item.st_dev, item.st_ino, item.st_size,
+                item.st_mtime_ns, item.st_ctime_ns,
+            )
+            if identity(before) != identity(after_hash):
+                raise ValueError("source archive changed while its SHA-256 was being computed")
+
+            archive_entries: dict[str, tuple[int, str]] = {}
+            try:
+                handle.seek(0)
+                with tarfile.open(fileobj=handle, mode="r|gz") as tar:
+                    for member in tar:
+                        member_path = PurePosixPath(member.name)
+                        if member_path.is_absolute() or ".." in member_path.parts:
+                            raise ValueError(f"unsafe path in source archive: {member.name!r}")
+                        normalized = member_path.as_posix()
+                        if member.isdir():
+                            continue
+                        if not member.isfile():
+                            raise ValueError(f"non-regular entry in source archive: {member.name!r}")
+                        if normalized in archive_entries:
+                            raise ValueError(f"duplicate path in source archive: {normalized}")
+                        source = tar.extractfile(member)
+                        if source is None:
+                            raise ValueError(f"cannot read regular archive member: {normalized}")
+                        digest = hashlib.sha256()
+                        size = 0
+                        with source:
+                            for chunk in iter(lambda: source.read(1024 * 1024), b""):
+                                size += len(chunk)
+                                digest.update(chunk)
+                        archive_entries[normalized] = (size, digest.hexdigest())
+            except tarfile.TarError as exc:
+                raise ValueError(f"cannot safely read source archive: {exc}") from exc
+
+            after_stream = os.fstat(handle.fileno())
+            second_hash = hash_open_archive()
+            after_second_hash = os.fstat(handle.fileno())
+            if (
+                identity(before) != identity(after_stream)
+                or identity(after_stream) != identity(after_second_hash)
+                or second_hash != archive_hash
+            ):
+                raise ValueError("source archive changed while it was being audited")
+
+            root_candidates = []
+            for split in SPLITS:
+                candidates = {
+                    str(PurePosixPath(name).parent)
+                    for name in archive_entries
+                    if PurePosixPath(name).name == f"{split}.tsv"
+                }
+                root_candidates.append(candidates)
+            common_roots = set.intersection(*root_candidates) if root_candidates else set()
+            if len(common_roots) != 1:
+                raise ValueError("source archive must contain exactly one common train/dev/test metadata root")
+            archive_root = next(iter(common_roots))
+
+            verified = 0
+            for relative, extracted_identity in expected.items():
+                member_name = (PurePosixPath(archive_root) / PurePosixPath(relative)).as_posix()
+                archive_identity = archive_entries.get(member_name)
+                if archive_identity is None:
+                    raise ValueError(f"audited extracted file is absent from source archive: {relative}")
+                if archive_identity != extracted_identity:
+                    raise ValueError(f"extracted file does not match source archive member: {relative}")
+                verified += 1
+
+            return {
+                "status": "VERIFIED_FOR_AUDITED_FILES",
+                "archive_root": archive_root,
+                "verified_metadata_and_audio_files": verified,
+                "missing_referenced_audio_count": sum(report["missing_audio_count"] for report in reports),
+                "archive_sha256": archive_hash,
+                "archive_size_bytes": before.st_size,
+            }
+    except OSError as exc:
         raise ValueError(f"cannot safely read source archive: {exc}") from exc
-
-    root_candidates = []
-    for split in SPLITS:
-        candidates = {
-            str(PurePosixPath(name).parent)
-            for name in archive_entries
-            if PurePosixPath(name).name == f"{split}.tsv"
-        }
-        root_candidates.append(candidates)
-    common_roots = set.intersection(*root_candidates) if root_candidates else set()
-    if len(common_roots) != 1:
-        raise ValueError("source archive must contain exactly one common train/dev/test metadata root")
-    archive_root = next(iter(common_roots))
-
-    verified = 0
-    for relative, extracted_identity in expected.items():
-        member_name = (PurePosixPath(archive_root) / PurePosixPath(relative)).as_posix()
-        archive_identity = archive_entries.get(member_name)
-        if archive_identity is None:
-            raise ValueError(f"audited extracted file is absent from source archive: {relative}")
-        if archive_identity != extracted_identity:
-            raise ValueError(f"extracted file does not match source archive member: {relative}")
-        verified += 1
-
-    return {
-        "status": "VERIFIED_FOR_AUDITED_FILES",
-        "archive_root": archive_root,
-        "verified_metadata_and_audio_files": verified,
-        "missing_referenced_audio_count": sum(report["missing_audio_count"] for report in reports),
-    }
 
 
 def audit(archive: Path, root: Path, dataset_id: str, version: str,
@@ -305,22 +343,18 @@ def audit(archive: Path, root: Path, dataset_id: str, version: str,
         raise ValueError("downloaded archive must be a regular file")
     if (root / "clips").is_symlink() or not (root / "clips").is_dir():
         raise ValueError("extracted locale root must contain clips/")
-    archive_hash = sha256_file(archive)
-    if expected_sha256 is not None:
-        if not SHA256_RE.fullmatch(expected_sha256):
-            raise ValueError("expected archive SHA-256 must be 64 lowercase hex characters")
-        if archive_hash != expected_sha256:
-            raise ValueError("downloaded archive SHA-256 does not match the supplied official checksum")
+    if expected_sha256 is not None and not SHA256_RE.fullmatch(expected_sha256):
+        raise ValueError("expected archive SHA-256 must be 64 lowercase hex characters")
 
     reports = [audit_split(root, split) for split in SPLITS]
     archive_binding = _verify_archive_binding(archive, root, reports)
+    archive_hash = archive_binding["archive_sha256"]
+    if expected_sha256 is not None and archive_hash != expected_sha256:
+        raise ValueError("downloaded archive SHA-256 does not match the supplied official checksum")
     # Internal snapshot identities are used only for archive binding and are
     # deliberately excluded from the public audit report.
     for report in reports:
         report.pop("_metadata_identity", None)
-    # Re-hash after the archive stream to detect replacement or mutation during binding.
-    if sha256_file(archive) != archive_hash:
-        raise ValueError("source archive changed while extracted-file correspondence was being verified")
     speaker_sets = {report["split"]: report.pop("_speaker_ids") for report in reports}
     missing_speaker_ids = any(report["speaker_id_rows_missing"] for report in reports)
     overlap_pairs = []
@@ -364,7 +398,7 @@ def audit(archive: Path, root: Path, dataset_id: str, version: str,
         "task": "ASR only; not general language-model pretraining",
         "archive": {
             "filename": archive.name,
-            "size_bytes": archive.stat().st_size,
+            "size_bytes": archive_binding["archive_size_bytes"],
             "computed_sha256": archive_hash,
             "official_checksum_supplied": expected_sha256 is not None,
             "official_checksum_verified": expected_sha256 is not None and archive_hash == expected_sha256,
