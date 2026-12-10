@@ -160,5 +160,38 @@ class AlignmentPipelineTests(unittest.TestCase):
             self.assertEqual(ppo_model.config.vocab_size, 258)
 
 
+    def test_reward_and_dpo_reject_validation_corpus_reuse(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            training = root / "preferences-train.jsonl"
+            training.write_text(
+                json.dumps({"id": "p1", "prompt": "Question one", "chosen": "Good one", "rejected": "Bad one"}) + "\\n" +
+                json.dumps({"id": "p2", "prompt": "Question two", "chosen": "Good two", "rejected": "Bad two"}) + "\\n",
+                encoding="utf-8",
+            )
+            validation = root / "preferences-validation.jsonl"
+            manifest = root / "manifest.json"
+            validation_id = write_approved_pair_manifest(training, validation, manifest, "same-hash-training")
+            validation.write_bytes(training.read_bytes())
+            data = json.loads(manifest.read_text(encoding="utf-8"))
+            data["datasets"][1]["sha256"] = hashlib.sha256(training.read_bytes()).hexdigest()
+            manifest.write_text(json.dumps(data), encoding="utf-8")
+            common = {
+                "checkpoint": str(root / "not-loaded.pt"),
+                "preference_file": str(training),
+                "dataset_id": "same-hash-training",
+                "validation_file": str(validation),
+                "validation_dataset_id": validation_id,
+                "manifest": str(manifest),
+                "output": str(root / "unused.pt"),
+                "steps": 1, "batch_size": 1, "learning_rate": 1e-4,
+                "eval_interval": 1, "max_pairs": 20, "seed": 1, "cpu": True,
+            }
+            with self.assertRaisesRegex(ValueError, "must be distinct from the training dataset"):
+                train_reward_model(Namespace(**common))
+            with self.assertRaisesRegex(ValueError, "must be distinct from the training dataset"):
+                train_dpo(Namespace(**common, beta=0.1))
+
+
 if __name__ == "__main__":
     unittest.main()
