@@ -13,6 +13,7 @@ import torch.nn.functional as F
 
 from core import load_checkpoint, load_tokenizer
 from datasets.validate_manifest import verify_evaluation_corpus
+from train import _read_verified_corpus_snapshot
 
 
 @torch.no_grad()
@@ -29,18 +30,13 @@ def evaluate_checkpoint(
     if max_corpus_mb < 1 or generation_tokens < 0 or seed < 0:
         raise ValueError("max_corpus_mb must be positive; generation_tokens and seed must be non-negative")
     max_bytes = max_corpus_mb * 1024 * 1024
-    if corpus_path.stat().st_size > max_bytes:
-        raise ValueError(f"evaluation corpus exceeds configured {max_corpus_mb} MiB safety limit")
     record = verify_evaluation_corpus(manifest_path, dataset_id, corpus_path)
     if record["split"] != "test":
         raise ValueError("final checkpoint evaluation requires split=test; validation data is reserved for checkpoint selection")
-    with corpus_path.open("rb") as stream:
-        raw = stream.read(max_bytes + 1)
-    if len(raw) > max_bytes:
-        raise ValueError(f"evaluation corpus exceeds configured {max_corpus_mb} MiB safety limit")
+    raw = _read_verified_corpus_snapshot(
+        corpus_path, record["sha256"], max_bytes, "final test corpus"
+    )
     digest = hashlib.sha256(raw).hexdigest()
-    if digest != record["sha256"]:
-        raise ValueError("evaluation corpus changed after manifest verification")
     text = raw.decode("utf-8")
     model, checkpoint_metadata = load_checkpoint(checkpoint_path, map_location=device)
     tokenizer = load_tokenizer({"tokenizer": checkpoint_metadata.get("tokenizer", "utf8-byte-v1"),
