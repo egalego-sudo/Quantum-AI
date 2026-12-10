@@ -161,10 +161,16 @@ class MdcCommonVoiceAuditTests(unittest.TestCase):
             class MutatingDigest:
                 def __init__(self):
                     self._digest = original_sha256()
+                    self._mutated = False
 
                 def update(self, chunk):
                     self._digest.update(chunk)
-                    clip.write_bytes(clip.read_bytes() + b"changed")
+                    # Mutate once only. Rewriting on every digest update would
+                    # continually grow the file while the auditor reads it,
+                    # making this regression test itself non-terminating.
+                    if not self._mutated:
+                        self._mutated = True
+                        clip.write_bytes(clip.read_bytes() + b"changed")
 
                 def hexdigest(self):
                     return self._digest.hexdigest()
