@@ -59,7 +59,7 @@ def _read_metadata(path: Path) -> tuple[list[dict[str, str]], bool]:
         before = os.fstat(handle.fileno())
         if not stat.S_ISREG(before.st_mode):
             raise ValueError(f"metadata must be a regular file: {path.name}")
-        reader = csv.DictReader(handle, delimiter="\\t")
+        reader = csv.DictReader(handle, delimiter="\t")
         if not reader.fieldnames:
             raise ValueError(f"{path}: missing TSV header")
         fields = set(reader.fieldnames)
