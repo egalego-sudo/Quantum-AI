@@ -1,0 +1,25 @@
+{
+  "record_version": 1,
+  "source": "ai4bharat/sangraha",
+  "subset": "verified",
+  "language": "eng",
+  "path": "verified/eng/data-27.parquet",
+  "repository_revision": "654c02de6fa4cff1e3ade4e5c9242bedc7ad7629",
+  "file_size_displayed": "599 MB",
+  "xet_hash": "c570d34fe981ef433fc7a36e7f17863d0f4f7dc2153f6f77fa5d19f3daf14bd0",
+  "hub_displayed_sha256": "5a2f242d0caa3eb8d12edb3449bb033c89ba5a73a0214cf9ece236622b29ba13",
+  "hash_verification": "remote_metadata_only_not_locally_recomputed",
+  "license_label_on_dataset_card": "CC-BY-4.0",
+  "review_status": "candidate_metadata_only_not_approved",
+  "downloaded": false,
+  "local_sha256": null,
+  "production_manifest_entry": false,
+  "training_authorized": false,
+  "notes": [
+    "Metadata is taken from the Hugging Face file page; it is not a locally downloaded artifact.",
+    "The dataset-level license label does not by itself establish rights for every underlying source work.",
+    "This one shard does not represent or clear the entire English subset.",
+    "Do not use the remote SHA-256 as a local artifact hash or production manifest approval."
+  ],
+  "evidence_url": "https://huggingface.co/datasets/ai4bharat/sangraha/blob/main/verified/eng/data-27.parquet"
+}
