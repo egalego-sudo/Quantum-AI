@@ -74,6 +74,16 @@ class MdcCommonVoiceAuditTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "does not match source archive member"):
                 audit(archive, root, "dataset-id-123", "27.0")
 
+    def test_rejects_malformed_tar_archive_with_clear_error(self):
+        with tempfile.TemporaryDirectory() as temp:
+            base = Path(temp)
+            root = base / "hi"
+            root.mkdir()
+            archive = self._fixture(root)
+            archive.write_bytes(b"not a tar archive")
+            with self.assertRaisesRegex(ValueError, "cannot safely read source archive"):
+                audit(archive, root, "dataset-id-123", "27.0")
+
     def test_checks_supplied_official_archive_checksum(self):
         with tempfile.TemporaryDirectory() as temp:
             base = Path(temp)
