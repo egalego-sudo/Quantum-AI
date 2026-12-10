@@ -60,3 +60,47 @@ requires `commercial_use_approved: true` and `split=train`; evaluation
 requires a held-out validation/test split. These fields are not populated in
 this candidate review because no actual corpus artifact has been downloaded
 and audited. The production manifest therefore remains empty by design.
+
+
+## 2026-12-10 source-triage update — Hindi, English, parallel text, and code
+
+This is a source-level triage only. No candidate archive or Parquet shard was downloaded, no artifact SHA-256 was produced, and no manifest record was added. The public license statement for a collection is not treated as proof that every underlying work is cleared for the intended use.
+
+### Candidate disposition
+
+| Candidate | Publicly documented facts | Current disposition |
+|---|---|---|
+| AI4Bharat Sangraha | Dataset card declares CC-BY-4.0 and separates `verified`, `unverified`, and `synthetic` subsets. The card lists Hindi and English under verified data. Verified content includes scraped websites, OCR-extracted PDFs, and transcribed videos/podcasts/courses. | **First Hindi/English text candidate for deeper source review**, restricted initially to exact `verified/hin` and `verified/eng` paths. Exclude `unverified` and `synthetic`. The card's CC-BY-4.0 declaration does not by itself resolve underlying website/PDF/audio rights, privacy, consent, or attribution. Pin the exact repository commit and exact Parquet file paths before any acquisition. |
+| HPLT v2 Hindi | Official page lists Hindi (Devanagari), CC0 packaging, source class CC/IA, and very large files (deduplicated 176.45 GB; cleaned 109.37 GB). HPLT explicitly says it does not own the underlying text, licenses the packaging CC0, and makes users responsible for applicable legal compliance; it also has a notice-and-takedown process. | **Defer.** Scale is unsuitable for the first bounded/low-cost pass, and CC0 packaging does not settle rights in every underlying source work. Do not infer blanket commercial training clearance. |
+| IndicTrans2 BPCC | Official project distinguishes BPCC-Mined / existing seed corpora (CC0 packaging), BPCC-H-Wiki and BPCC-H-Daily (CC-BY-4.0), IN22 evaluation sets (CC-BY-4.0), and model checkpoints/code (MIT). The project expressly says it does not own the source text in several CC0-packaged components. | **Potential parallel-text candidate, not general base-corpus approval.** Review each named component separately; preserve attribution for CC-BY components. Keep IN22 as benchmark-only and never merge it into training. Do not treat BPCC packaging CC0 as a blanket waiver of source-text rights. |
+| IIT Bombay English-Hindi corpus (OPUS listing) | OPUS identifies the compiled corpus as CC-BY-NC 4.0 and notes that component corpora retain their own licenses. | **Reject for commercial training.** Non-commercial terms conflict with the project's intended commercial-distribution gate. Do not add it to the production manifest. |
+| The Stack v2 | BigCode card says source files retain their original repository licenses and provides provenance; current access requires terms acceptance and contact information. | **Defer.** No gated terms will be accepted on the user's behalf. Even after access, require per-file source/license/provenance filtering and compliance; the collection is not a single blanket permissive license. |
+| CodeSearchNet | Official GitHub project documents code from GitHub repositories; dataset examples retain their source-repository licenses, and the original documentation points to language-specific license metadata. | **Potential code candidate only after per-repository license reconstruction.** The MIT license on the CodeSearchNet tooling/repository is not the license for all extracted code. Avoid unofficial mirrors as the authority for rights. |
+
+### Recommended acquisition order
+
+1. **Small Hindi/English text trial:** inspect only the pinned Sangraha `verified/hin` and `verified/eng` file manifests. Before downloading, record the exact upstream commit, paths, byte sizes, row schemas, and any source/license metadata exposed by the card or data files. Then obtain a small, authorized sample for source-level privacy, attribution, quality, and rights review. A sample pass does not authorize the rest of the shard.
+2. **Parallel-text research candidate:** inspect BPCC components independently, with a component-to-source/license matrix. Keep CC-BY components and benchmark sets segregated. Do not conflate a translation pair's packaging license with rights in the source sentences.
+3. **Code:** start with a small allowlist of individually reviewed repositories under licenses compatible with intended commercial distribution (for example, MIT, Apache-2.0, BSD-2-Clause/3-Clause, or CC0 where applicable). Pin each repository commit and preserve per-file path, SPDX/license evidence, copyright notices, and attribution. Do not ingest all of CodeSearchNet or The Stack v2 without this mapping.
+4. **Held-out tests:** use a separately curated benchmark source, with frozen source revision and artifact hash, never any source used to train the tokenizer, base model, SFT, reward model, DPO, or PPO.
+
+### Stop conditions
+
+- No automatic download, gated access request, or acceptance of click-through terms.
+- No API keys or account credentials in source, logs, or chat.
+- No guessed revision, file path, source license, artifact size, or SHA-256.
+- No use of benchmark/test data in training or tokenizer fitting.
+- No production-manifest entry until the exact local artifact is hashed and all required human/legal/privacy/quality review evidence is complete.
+- If a source component cannot be traced to a compatible license and permitted use, exclude that component rather than treating a dataset-wide badge as sufficient.
+
+### Public source references inspected
+
+- Sangraha dataset card: https://huggingface.co/datasets/ai4bharat/sangraha
+- Sangraha verified subset file listing: https://huggingface.co/datasets/ai4bharat/sangraha/tree/main/verified
+- HPLT v2 dataset and Terms of Use: https://hplt-project.org/datasets/v2.0
+- IndicTrans2 component license table: https://github.com/AI4Bharat/IndicTrans2
+- IIT Bombay English-Hindi OPUS entry: https://opus.nlpl.eu/datasets/IITB
+- BigCode The Stack v2 dataset card: https://huggingface.co/datasets/bigcode/the-stack-v2
+- CodeSearchNet original repository: https://github.com/github/CodeSearchNet
+
+**Decision:** Sangraha `verified/hin` + `verified/eng` is the best next *candidate to inspect*, not an approved corpus. HPLT is deferred due scale and underlying-source terms; BPCC needs component-level rights review; IITB CC-BY-NC is excluded for commercial training; code datasets remain blocked pending per-repository license reconstruction. Production manifest remains empty.
