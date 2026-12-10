@@ -9,6 +9,17 @@ const ROWS = [
 ];
 const response=(status,body)=>({ok:status>=200&&status<300,status,json:async()=>body});
 
+test("rejects Supabase Memory URLs containing credentials, paths, queries or fragments", () => {
+ for (const url of [
+  "https://user:pass@quantum-test.supabase.co",
+  "https://quantum-test.supabase.co/other",
+  "https://quantum-test.supabase.co?redirect=elsewhere",
+  "https://quantum-test.supabase.co#fragment"
+ ]) {
+  assert.throws(() => createSupabaseMemory({ url, serviceRoleKey: SERVICE }), /origin-only HTTPS URL/);
+ }
+});
+
 test("cloud memory requires explicit opt-in and sends user ownership to Postgres",async()=>{
  let request;
  const memory=createSupabaseMemory({url:URL,serviceRoleKey:SERVICE,fetchImpl:async(url,options)=>{request={url,options};return response(201,[{id:"entry-1",user_id:USER,entry_key:"project"}]);}});
