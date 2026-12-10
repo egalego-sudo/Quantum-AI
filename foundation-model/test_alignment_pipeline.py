@@ -125,6 +125,8 @@ class AlignmentPipelineTests(unittest.TestCase):
             reward_payload = torch.load(reward, map_location="cpu", weights_only=True)
             self.assertEqual(reward_payload["format"], "quantum-reward-model-v1")
             self.assertIn("reward_state_dict", reward_payload)
+            self.assertEqual(reward_payload["dataset"]["id"], "approved-preference-fixture")
+            self.assertEqual(reward_payload["validation_dataset"]["id"], validation_preference_id)
 
             dpo = root / "dpo.pt"
             train_dpo(Namespace(
@@ -136,6 +138,8 @@ class AlignmentPipelineTests(unittest.TestCase):
             ))
             dpo_model, dpo_meta = load_checkpoint(dpo)
             self.assertEqual(dpo_meta["alignment"]["method"], "DPO")
+            self.assertEqual(dpo_meta["alignment"]["preference_dataset"]["id"], "approved-preference-fixture")
+            self.assertEqual(dpo_meta["alignment"]["validation_preference_dataset"]["id"], validation_preference_id)
             self.assertEqual(dpo_model.config.vocab_size, 258)
 
             prompts = root / "prompts.jsonl"
