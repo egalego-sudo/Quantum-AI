@@ -141,7 +141,7 @@ class MdcCommonVoiceAuditTests(unittest.TestCase):
             archive = self._fixture(root)
             for split in ("train", "dev", "test"):
                 (root / f"{split}.tsv").write_text(
-                    "client_id\\tpath\\tsentence\\n", encoding="utf-8"
+                    "client_id\tpath\tsentence\n", encoding="utf-8"
                 )
             clips = root / "clips"
             moved = root / "clips-real"
@@ -226,7 +226,7 @@ class MdcCommonVoiceAuditTests(unittest.TestCase):
             root.mkdir()
             archive = self._fixture(root)
             outside = base / "outside.tsv"
-            outside.write_text("client_id\\tpath\\tsentence\\n", encoding="utf-8")
+            outside.write_text("client_id\tpath\tsentence\n", encoding="utf-8")
             (root / "train.tsv").unlink()
             (root / "train.tsv").symlink_to(outside)
             with self.assertRaisesRegex(ValueError, "must not be a symlink"):
