@@ -6,6 +6,7 @@ import unittest
 from unittest.mock import patch
 from pathlib import Path
 
+from datasets import audit_common_voice_asr_subset as auditor
 from datasets.audit_common_voice_asr_subset import audit, write_report
 
 
