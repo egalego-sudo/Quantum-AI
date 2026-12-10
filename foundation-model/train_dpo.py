@@ -13,7 +13,7 @@ from torch.nn import functional as F
 from alignment import dpo_loss
 from core import load_checkpoint, load_tokenizer
 from reward_model import parse_preferences
-from datasets.validate_manifest import verify_training_corpus
+from datasets.validate_manifest import verify_evaluation_corpus, verify_training_corpus
 from train import _read_verified_corpus_snapshot
 
 
@@ -38,14 +38,26 @@ def sequence_log_probability(model, tokenizer, prompt: str, answer: str, block_s
 def train_dpo(args) -> Path:
     preference_path = Path(args.preference_file)
     record = verify_training_corpus(Path(args.manifest), args.dataset_id, preference_path)
+    validation_path = Path(args.validation_file)
+    validation_record = verify_evaluation_corpus(
+        Path(args.manifest), args.validation_dataset_id, validation_path
+    )
+    if validation_record["split"] != "validation":
+        raise ValueError("DPO checkpoint selection requires split=validation; test data is reserved for final evaluation")
     max_dataset_mb = getattr(args, "max_dataset_mb", 64)
     if max_dataset_mb < 1:
         raise ValueError("max_dataset_mb must be positive")
+    max_bytes = max_dataset_mb * 1024 * 1024
     raw = _read_verified_corpus_snapshot(
-        preference_path, record["sha256"], max_dataset_mb * 1024 * 1024, "DPO preference dataset"
+        preference_path, record["sha256"], max_bytes, "DPO preference training dataset"
+    )
+    validation_raw = _read_verified_corpus_snapshot(
+        validation_path, validation_record["sha256"], max_bytes, "DPO preference validation dataset"
     )
     digest = hashlib.sha256(raw).hexdigest()
+    validation_digest = hashlib.sha256(validation_raw).hexdigest()
     rows = parse_preferences(raw, args.max_pairs)
+    validation_rows = parse_preferences(validation_raw, args.max_pairs)
     if args.steps < 1 or args.batch_size < 1 or args.eval_interval < 1 or args.max_pairs < 2 or not math.isfinite(args.learning_rate) or args.learning_rate <= 0 or not math.isfinite(args.beta) or not 0 < args.beta < 10:
         raise ValueError("steps, batch_size, eval_interval, max_pairs, learning_rate or beta are outside safe bounds")
     if args.seed < 0:
@@ -66,11 +78,8 @@ def train_dpo(args) -> Path:
         parameter.requires_grad_(False)
     optimizer = torch.optim.AdamW(policy.parameters(), lr=args.learning_rate)
     rng = random.Random(args.seed)
-    order = list(range(len(rows)))
-    rng.shuffle(order)
-    split = max(1, int(len(order) * 0.9))
-    training = [rows[i] for i in order[:split]]
-    validation = [rows[i] for i in order[split:]] or training[-1:]
+    training = rows
+    validation = validation_rows
 
     def batch_loss(batch, update):
         pc, pr, rc, rr = [], [], [], []
@@ -109,6 +118,7 @@ def train_dpo(args) -> Path:
         "method": "DPO",
         "reference_checkpoint_sha256": hashlib.sha256(source.read_bytes()).hexdigest(),
         "preference_dataset": {"id": record["id"], "sha256": digest, "usage": record["usage"], "split": record["split"], "license_id": record["license_id"], "source_url": record["source_url"]},
+        "validation_preference_dataset": {"id": validation_record["id"], "sha256": validation_digest, "usage": validation_record["usage"], "split": validation_record["split"], "license_id": validation_record["license_id"], "source_url": validation_record["source_url"]},
         "beta": args.beta,
         "steps": args.steps,
         "best_validation_loss": best_validation,
@@ -127,6 +137,8 @@ def main():
     parser.add_argument("--checkpoint", required=True)
     parser.add_argument("--preference-file", required=True)
     parser.add_argument("--dataset-id", required=True)
+    parser.add_argument("--validation-file", required=True)
+    parser.add_argument("--validation-dataset-id", required=True)
     parser.add_argument("--manifest", default=str(Path(__file__).with_name("datasets") / "manifest.json"))
     parser.add_argument("--output", default="quantum-dpo.pt")
     parser.add_argument("--steps", type=int, default=500)
