@@ -635,20 +635,30 @@ implicated. The missing test import was added in
 The subsequent worklog-only commit will receive its own exact-head CI check.
 
 
-### Explicit archive-to-extraction provenance limitation (2026-12-10)
+### Common Voice archive-to-extracted-tree binding (2026-12-10)
 
-A source review identified that the MDC Common Voice auditor hashes the supplied
-archive and independently audits the supplied extracted locale tree, but does
-not yet prove that the audited extracted files are members of that exact archive.
-The report now includes
-`archive_to_extracted_tree_binding: NOT_VERIFIED_BY_THIS_TOOL`, and a regression
-test asserts that this limitation remains visible. This is a transparency and
-anti-overclaim safeguard, not a claim that archive extraction provenance has
-been solved. Until member-level archive binding is implemented and tested, an
-operator must not treat the archive digest and extracted-tree audit as proof
-that the extracted files came from that archive. The manifest remains empty;
-no corpus is approved and no real training has started.
+The earlier limitation has now been addressed in code. The MDC auditor streams
+the supplied TAR.GZ without extracting it, hashes regular archive members, finds
+the unique shared root containing `train.tsv`, `dev.tsv`, and `test.tsv`,
+and compares each audited split metadata file and each matched non-empty audio
+clip against the corresponding archive member by size and SHA-256. It rejects
+unsafe member paths, non-regular entries, duplicate archive paths, missing or
+ambiguous split roots, mismatched file bytes, and archive mutation detected by
+a post-stream re-hash. The report records the archive root, the number of
+verified metadata/audio files, and any referenced audio files that were missing
+from the extracted tree.
 
-Commits: `3be196e90bbde743c031ce588333efc51b97d40d` (auditor report field) and
-`b0dd43223af14861aa70eae2aac22a7c8737b6d9` (regression assertion). Exact-head
-CI verification is required before these changes are called tested.
+Regression coverage now uses a real synthetic TAR.GZ fixture, verifies all
+three metadata files and three clip files are bound to the archive, and rejects
+a modified extracted clip. Existing tests that intentionally edit extracted
+metadata rebuild the synthetic archive to keep their fixtures internally
+consistent. This proves the auditor's member-binding behavior on synthetic
+fixtures only; it does not verify any real Mozilla archive or confer dataset
+rights/consent approval.
+
+Commits:
+- `f9d582780b33f5eab0bd3c10c25b8dd0135153b1` — archive-member verification.
+- `867e572a1f0a9f03fb7aba0d50088b7535dc9eae` — TAR.GZ and mismatch regression tests.
+
+Exact-head CI must pass before this implementation is considered verified.
+The production manifest remains empty; no real corpus training has started.
