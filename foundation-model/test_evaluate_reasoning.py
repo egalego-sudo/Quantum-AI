@@ -166,6 +166,34 @@ class ReasoningBenchmarkTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "SHA-256"):
                 evaluate_reasoning_tasks(checkpoint, task_file, "reasoning-fixture", manifest, torch.device("cpu"))
 
+ 
+    def test_reasoning_rejects_reuse_in_nested_ppo_reward_provenance(self):
+        with tempfile.TemporaryDirectory() as directory:
+            checkpoint, task_file, manifest = self._fixtures(Path(directory))
+            payload = torch.load(checkpoint, map_location="cpu", weights_only=True)
+            payload["alignment"] = {
+                "method": "PPO",
+                "parent_alignment": {"method": "DPO", "preference_dataset": {
+                    "id": "earlier-training", "sha256": "c" * 64,
+                }},
+                "reward_model_validation_dataset": {
+                    "id": "reward-validation",
+                    "sha256": hashlib.sha256(task_file.read_bytes()).hexdigest(),
+                },
+            }
+            torch.save(payload, checkpoint)
+            with self.assertRaisesRegex(ValueError, "reward_model_validation_dataset"):
+                evaluate_reasoning_tasks(checkpoint, task_file, "reasoning-fixture", manifest, torch.device("cpu"))
+
+    def test_reasoning_rejects_malformed_nested_alignment_artifact(self):
+        with tempfile.TemporaryDirectory() as directory:
+            checkpoint, task_file, manifest = self._fixtures(Path(directory))
+            payload = torch.load(checkpoint, map_location="cpu", weights_only=True)
+            payload["alignment"] = {"parent_alignment": {"preference_dataset": {"sha256": "e" * 64}}}
+            torch.save(payload, checkpoint)
+            with self.assertRaisesRegex(ValueError, "parent_alignment.preference_dataset"):
+                evaluate_reasoning_tasks(checkpoint, task_file, "reasoning-fixture", manifest, torch.device("cpu"))
+
 
 if __name__ == "__main__":
     unittest.main()
