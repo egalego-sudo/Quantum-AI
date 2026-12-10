@@ -1,0 +1,1545 @@
+{
+  "schema_version": 1,
+  "repository": "egalego-sudo/Quantum-AI",
+  "source_ref": "main",
+  "source_commit": "67b9a9ad19a0f3462b808af13a209f2e1d825eb6",
+  "generated_on": "2026-12-11",
+  "inventory_complete": true,
+  "github_tree_truncated": false,
+  "tree_entries": 304,
+  "file_count": 254,
+  "directory_count": 50,
+  "non_file_entries": [],
+  "files": [
+    {
+      "path": ".github/scripts/run-emulator-tests.sh",
+      "mode": "100644",
+      "blob_sha": "a23f8ebe43036d4e5f5b026f61ff9ab732698d64",
+      "size_bytes": 2348
+    },
+    {
+      "path": ".github/workflows/agent-engine.yml",
+      "mode": "100644",
+      "blob_sha": "0cdc2d47e2ce274f172742a0b5649e9530dba728",
+      "size_bytes": 546
+    },
+    {
+      "path": ".github/workflows/android-build.yml",
+      "mode": "100644",
+      "blob_sha": "9d3213746605091c11c9f480353d42e3e71bff6e",
+      "size_bytes": 20431
+    },
+    {
+      "path": ".github/workflows/capability-ci.yml",
+      "mode": "100644",
+      "blob_sha": "3917eaa36177f99c13927211840e65a1813b05be",
+      "size_bytes": 8840
+    },
+    {
+      "path": ".github/workflows/foundation-model-ci.yml",
+      "mode": "100644",
+      "blob_sha": "717b5119e4a897a7fa8df09b2014a105c938a0b5",
+      "size_bytes": 1025
+    },
+    {
+      "path": ".github/workflows/knowledge-base-tests.yml",
+      "mode": "100644",
+      "blob_sha": "ba596f1870f761d48d903a97be2a772c433bafd1",
+      "size_bytes": 1079
+    },
+    {
+      "path": ".github/workflows/legacy-rebuild.yml",
+      "mode": "100644",
+      "blob_sha": "3d2e4100db9ce4ae550817d5b0d941be646ef11a",
+      "size_bytes": 5914
+    },
+    {
+      "path": ".github/workflows/website-tests.yml",
+      "mode": "100644",
+      "blob_sha": "a1f912ff51a7bf2b79556a1307c17b0129dc73ca",
+      "size_bytes": 1609
+    },
+    {
+      "path": ".gitignore",
+      "mode": "100644",
+      "blob_sha": "8047fb6304e82e34cad7e40a7edcda2258f350a2",
+      "size_bytes": 428
+    },
+    {
+      "path": "ApkPatchLibrary/THIRD_PARTY_LICENSE_APACHE-2.0.txt",
+      "mode": "100644",
+      "blob_sha": "d645695673349e3947e8e5ae42332d0ac3164cd7",
+      "size_bytes": 11358
+    },
+    {
+      "path": "ApkPatchLibrary/build.gradle.kts",
+      "mode": "100644",
+      "blob_sha": "d3dac652caf62a9758d3a8a07edb0105c028a9a4",
+      "size_bytes": 541
+    },
+    {
+      "path": "ApkPatchLibrary/src/main/AndroidManifest.xml",
+      "mode": "100644",
+      "blob_sha": "61eb70a27e1fff70ad0705f288ff747aea086c98",
+      "size_bytes": 169
+    },
+    {
+      "path": "ApkPatchLibrary/src/main/cpp/CMakeLists.txt",
+      "mode": "100644",
+      "blob_sha": "d66a83808507e4224597527de850fb2daa2a3ea4",
+      "size_bytes": 1860
+    },
+    {
+      "path": "ApkPatchLibrary/src/main/cpp/apk_patch_jni.c",
+      "mode": "100644",
+      "blob_sha": "8138fc23bf14c284a327cc73e43dddfe283facf8",
+      "size_bytes": 2137
+    },
+    {
+      "path": "ApkPatchLibrary/src/main/cpp/bspatch.c",
+      "mode": "100644",
+      "blob_sha": "fe0c220e6bb9153a191713c3e36e05b69e3ffbfa",
+      "size_bytes": 14035
+    },
+    {
+      "path": "ApkPatchLibrary/src/main/cpp/bspatch.h",
+      "mode": "100644",
+      "blob_sha": "7e0dd8e19605677ee8dbd271808e5ca58f7e3f9b",
+      "size_bytes": 2288
+    },
+    {
+      "path": "ApkPatchLibrary/src/main/cpp/bzip2/LICENSE",
+      "mode": "100644",
+      "blob_sha": "81a37eab7a5be1a34456f38adb74928cc9073e9b",
+      "size_bytes": 1896
+    },
+    {
+      "path": "ApkPatchLibrary/src/main/cpp/bzip2/blocksort.c",
+      "mode": "100644",
+      "blob_sha": "92d81fe287eaec21c78b1fe8557bdf60929dc217",
+      "size_bytes": 30713
+    },
+    {
+      "path": "ApkPatchLibrary/src/main/cpp/bzip2/bzlib.c",
+      "mode": "100644",
+      "blob_sha": "21786551b60bd37254954ee53220b0fda80da007",
+      "size_bytes": 45960
+    },
+    {
+      "path": "ApkPatchLibrary/src/main/cpp/bzip2/bzlib.h",
+      "mode": "100644",
+      "blob_sha": "8966a6c5804e87a37354e28882117af0876fa0d2",
+      "size_bytes": 6240
+    },
+    {
+      "path": "ApkPatchLibrary/src/main/cpp/bzip2/bzlib_private.h",
+      "mode": "100644",
+      "blob_sha": "3755a6f701ec1b9276f90a8404eda541dac0385d",
+      "size_bytes": 13239
+    },
+    {
+      "path": "ApkPatchLibrary/src/main/cpp/bzip2/compress.c",
+      "mode": "100644",
+      "blob_sha": "5dfa00231b093e5d0fcdbd83dbd2e4f865c0fc60",
+      "size_bytes": 20546
+    },
+    {
+      "path": "ApkPatchLibrary/src/main/cpp/bzip2/crctable.c",
+      "mode": "100644",
+      "blob_sha": "2b33c2535338dc0d8be4d183e0b8fe2580f6d470",
+      "size_bytes": 4813
+    },
+    {
+      "path": "ApkPatchLibrary/src/main/cpp/bzip2/decompress.c",
+      "mode": "100644",
+      "blob_sha": "a1a0bac89227b418824cbbc9c5d9293b5636337f",
+      "size_bytes": 21258
+    },
+    {
+      "path": "ApkPatchLibrary/src/main/cpp/bzip2/huffman.c",
+      "mode": "100644",
+      "blob_sha": "43a1899e4688e80a5b0027203426e319fda890ba",
+      "size_bytes": 6986
+    },
+    {
+      "path": "ApkPatchLibrary/src/main/cpp/bzip2/randtable.c",
+      "mode": "100644",
+      "blob_sha": "bdc6d4a4cc9a652bf0018a533431df2d732cd607",
+      "size_bytes": 3855
+    },
+    {
+      "path": "ApkPatchLibrary/src/main/cpp/bzip2/readMe.txt",
+      "mode": "100644",
+      "blob_sha": "a4bf451b6196d3f7dd08357b805f14395bd60bdd",
+      "size_bytes": 433
+    },
+    {
+      "path": "ApkPatchLibrary/src/main/cpp/com_cundong_utils_PatchUtils.h",
+      "mode": "100644",
+      "blob_sha": "0a31a11e1a3fcb091fa92f9bc17600c28759068a",
+      "size_bytes": 577
+    },
+    {
+      "path": "ApkPatchLibrary/src/main/java/com/cundong/utils/PatchUtils.java",
+      "mode": "100644",
+      "blob_sha": "fe7dfe56eb098c2901e398dcdad10b479155cbd7",
+      "size_bytes": 2380
+    },
+    {
+      "path": "ApkPatchLibrary/src/test/cpp/bspatch_smoke_test.c",
+      "mode": "100644",
+      "blob_sha": "0a5bb78f5e2964f4dac412d25ef9b658bddbfe41",
+      "size_bytes": 4417
+    },
+    {
+      "path": "README.md",
+      "mode": "100644",
+      "blob_sha": "ecb33ff9a557cdbf41f69907693bdb6461ac7704",
+      "size_bytes": 8867
+    },
+    {
+      "path": "app/build.gradle.kts",
+      "mode": "100644",
+      "blob_sha": "9a498a9c16080e1a3ab8c8fcca11583d3a7c0bde",
+      "size_bytes": 3747
+    },
+    {
+      "path": "app/src/androidTest/java/com/bittupandit/astraquantumai/CoreFlowAndMemoryInstrumentedTest.kt",
+      "mode": "100644",
+      "blob_sha": "521badef1ed41bae54ab7640b9928e8a119b3614",
+      "size_bytes": 2245
+    },
+    {
+      "path": "app/src/androidTest/java/com/bittupandit/astraquantumai/MainActivityCoreFlowTest.kt",
+      "mode": "100644",
+      "blob_sha": "9b92a5b378896da984998399ceb6fa6c691b81e0",
+      "size_bytes": 12956
+    },
+    {
+      "path": "app/src/debug/AndroidManifest.xml",
+      "mode": "100644",
+      "blob_sha": "0518fa16feb6893599d5a345437b2f1ab7b624ea",
+      "size_bytes": 250
+    },
+    {
+      "path": "app/src/main/AndroidManifest.xml",
+      "mode": "100644",
+      "blob_sha": "699b6396e5c7b55c9d53f42c8aa8fdbd273f1f48",
+      "size_bytes": 1489
+    },
+    {
+      "path": "app/src/main/java/com/bittupandit/astraquantumai/AdvancedScienceFormulaCatalog.kt",
+      "mode": "100644",
+      "blob_sha": "e1cb2e869ce8a8b69abe9e60e8af98150ce35663",
+      "size_bytes": 12589
+    },
+    {
+      "path": "app/src/main/java/com/bittupandit/astraquantumai/ApkDeltaEngine.kt",
+      "mode": "100644",
+      "blob_sha": "e75e40081bcb209a71d7390361bc056f09f28f07",
+      "size_bytes": 7115
+    },
+    {
+      "path": "app/src/main/java/com/bittupandit/astraquantumai/AppBuildInfoScreen.kt",
+      "mode": "100644",
+      "blob_sha": "60ccb65f904fc9e6c437abd4c737bb6ce48a8f63",
+      "size_bytes": 4915
+    },
+    {
+      "path": "app/src/main/java/com/bittupandit/astraquantumai/AppUpdateRepository.kt",
+      "mode": "100644",
+      "blob_sha": "3949398d9197d08d69acd8ed4d5ba2cf48bbd4f3",
+      "size_bytes": 9379
+    },
+    {
+      "path": "app/src/main/java/com/bittupandit/astraquantumai/AppUpdateScreen.kt",
+      "mode": "100644",
+      "blob_sha": "6e5d8a116ad723b279cebb7f29c0ccdf8b5ec1a8",
+      "size_bytes": 15346
+    },
+    {
+      "path": "app/src/main/java/com/bittupandit/astraquantumai/BenchmarkEngine.kt",
+      "mode": "100644",
+      "blob_sha": "e2a72210567d83af135821c00404f4de5de87750",
+      "size_bytes": 28269
+    },
+    {
+      "path": "app/src/main/java/com/bittupandit/astraquantumai/BoundedInputReader.kt",
+      "mode": "100644",
+      "blob_sha": "bd52f48eb85eede077364d2fe4122b9516e2ae01",
+      "size_bytes": 1582
+    },
+    {
+      "path": "app/src/main/java/com/bittupandit/astraquantumai/ChemicalCompositionCalculator.kt",
+      "mode": "100644",
+      "blob_sha": "f4ae7e8465e5c5b47811075bf33fdb3f4faa7fbf",
+      "size_bytes": 3482
+    },
+    {
+      "path": "app/src/main/java/com/bittupandit/astraquantumai/ChemicalEquationBalancer.kt",
+      "mode": "100644",
+      "blob_sha": "3df1da3a27ddbbedba8f47a2abd7c5b2b7dc78da",
+      "size_bytes": 5136
+    },
+    {
+      "path": "app/src/main/java/com/bittupandit/astraquantumai/ContextIntelligence.kt",
+      "mode": "100644",
+      "blob_sha": "361b2bde4fc0cbb6797b16e18280fdd52df8450d",
+      "size_bytes": 9050
+    },
+    {
+      "path": "app/src/main/java/com/bittupandit/astraquantumai/ElementaryMathSolver.kt",
+      "mode": "100644",
+      "blob_sha": "9225e3bd9f1c593c5b0c844d317957d6a61690b4",
+      "size_bytes": 3046
+    },
+    {
+      "path": "app/src/main/java/com/bittupandit/astraquantumai/ExpressionCalculator.kt",
+      "mode": "100644",
+      "blob_sha": "70f7f2559d6b68eced58b7693f9df2359c1a0fa9",
+      "size_bytes": 5846
+    },
+    {
+      "path": "app/src/main/java/com/bittupandit/astraquantumai/ExpressionCalculatorScreen.kt",
+      "mode": "100644",
+      "blob_sha": "c8ba04aefa2f4592f1e79482eced2ad53106abd8",
+      "size_bytes": 4415
+    },
+    {
+      "path": "app/src/main/java/com/bittupandit/astraquantumai/ExternalLinkPolicy.kt",
+      "mode": "100644",
+      "blob_sha": "568b4be60c44961763cac75549c0c95b7baf0db8",
+      "size_bytes": 1685
+    },
+    {
+      "path": "app/src/main/java/com/bittupandit/astraquantumai/InstantAppBuilder.kt",
+      "mode": "100644",
+      "blob_sha": "a36f8f206806e95c6635105c872ea9fccc366032",
+      "size_bytes": 28341
+    },
+    {
+      "path": "app/src/main/java/com/bittupandit/astraquantumai/MainActivity.kt",
+      "mode": "100644",
+      "blob_sha": "b7298778be314564f8d06c24b0af3842bdea676a",
+      "size_bytes": 166714
+    },
+    {
+      "path": "app/src/main/java/com/bittupandit/astraquantumai/OfflineAiEngine.kt",
+      "mode": "100644",
+      "blob_sha": "03470415a59c03c0ae988a8e909b844b86c3dd24",
+      "size_bytes": 7367
+    },
+    {
+      "path": "app/src/main/java/com/bittupandit/astraquantumai/OfflineModelIntegrity.kt",
+      "mode": "100644",
+      "blob_sha": "4442c027e72d5468d752736c450d11e32b010d5c",
+      "size_bytes": 1001
+    },
+    {
+      "path": "app/src/main/java/com/bittupandit/astraquantumai/PdfOcrExtractor.kt",
+      "mode": "100644",
+      "blob_sha": "9f299914373f5f0bfc258069a3cf9a35a48c8402",
+      "size_bytes": 5878
+    },
+    {
+      "path": "app/src/main/java/com/bittupandit/astraquantumai/PeriodicTableCatalog.kt",
+      "mode": "100644",
+      "blob_sha": "dafb81acda04dbe8634abb5848b389f865eedc17",
+      "size_bytes": 9265
+    },
+    {
+      "path": "app/src/main/java/com/bittupandit/astraquantumai/PreviewSecurityPolicy.kt",
+      "mode": "100644",
+      "blob_sha": "ac43b8b15de64cf0de5fd76f78d293945a35fd91",
+      "size_bytes": 658
+    },
+    {
+      "path": "app/src/main/java/com/bittupandit/astraquantumai/PrivateApiTokenPolicy.kt",
+      "mode": "100644",
+      "blob_sha": "02be924b7e55e8c4a6999ced7d92106fb4a2175d",
+      "size_bytes": 469
+    },
+    {
+      "path": "app/src/main/java/com/bittupandit/astraquantumai/Quantum64SparseLab.kt",
+      "mode": "100644",
+      "blob_sha": "d772f4801d88cec2884ee4f4c07e6fc0c475f87b",
+      "size_bytes": 15063
+    },
+    {
+      "path": "app/src/main/java/com/bittupandit/astraquantumai/QuantumCircuitLab.kt",
+      "mode": "100644",
+      "blob_sha": "33173fd74523e8f6672946eaa85203e615f5faea",
+      "size_bytes": 11358
+    },
+    {
+      "path": "app/src/main/java/com/bittupandit/astraquantumai/QuantumSimulator.kt",
+      "mode": "100644",
+      "blob_sha": "fef2cbee3722e647de44162405613432dcc23ede",
+      "size_bytes": 12772
+    },
+    {
+      "path": "app/src/main/java/com/bittupandit/astraquantumai/ScienceCalculator.kt",
+      "mode": "100644",
+      "blob_sha": "24134407c0d2b037c20b4820a277d78804aceb0a",
+      "size_bytes": 7992
+    },
+    {
+      "path": "app/src/main/java/com/bittupandit/astraquantumai/ScienceFormulaCatalog.kt",
+      "mode": "100644",
+      "blob_sha": "c676465f42a43876b18ecefc88fd6986bea523d8",
+      "size_bytes": 8966
+    },
+    {
+      "path": "app/src/main/java/com/bittupandit/astraquantumai/ScienceUnitConverter.kt",
+      "mode": "100644",
+      "blob_sha": "4ff57d5ee93181e508ff121fe682ef9721252971",
+      "size_bytes": 2551
+    },
+    {
+      "path": "app/src/main/java/com/bittupandit/astraquantumai/ScientificConstantsCatalog.kt",
+      "mode": "100644",
+      "blob_sha": "060fab5367d063f499336238a9faa4ec1af152ab",
+      "size_bytes": 2301
+    },
+    {
+      "path": "app/src/main/java/com/bittupandit/astraquantumai/ScientificIntelligence.kt",
+      "mode": "100644",
+      "blob_sha": "bf377f67dfb30024a5cfb13df9d7a90346afc654",
+      "size_bytes": 7867
+    },
+    {
+      "path": "app/src/main/java/com/bittupandit/astraquantumai/SecurePreferencesMigration.kt",
+      "mode": "100644",
+      "blob_sha": "2fa71179d3fc07c90a4c7b2b320aa5017478e055",
+      "size_bytes": 1535
+    },
+    {
+      "path": "app/src/main/java/com/bittupandit/astraquantumai/UpdateArtifactIntegrity.kt",
+      "mode": "100644",
+      "blob_sha": "166128b968d91de77a920c4b7d3c62e564c58a37",
+      "size_bytes": 869
+    },
+    {
+      "path": "app/src/main/java/com/bittupandit/astraquantumai/UpdateMetadataVerifier.kt",
+      "mode": "100644",
+      "blob_sha": "02c65fd2efbe3140c4d06f9ff3559c173fd528f2",
+      "size_bytes": 4078
+    },
+    {
+      "path": "app/src/main/res/xml/file_paths.xml",
+      "mode": "100644",
+      "blob_sha": "196f397c74a7670976763e4be097bdac0586a4ea",
+      "size_bytes": 242
+    },
+    {
+      "path": "app/src/test/java/com/bittupandit/astraquantumai/AdvancedScienceFormulaCatalogTest.kt",
+      "mode": "100644",
+      "blob_sha": "21e491b95fa3b0ee9c02138c8f11e25b19964ddd",
+      "size_bytes": 802
+    },
+    {
+      "path": "app/src/test/java/com/bittupandit/astraquantumai/BenchmarkEngineTest.kt",
+      "mode": "100644",
+      "blob_sha": "4d74c9832a2af254e0a740104a0cd59624dae085",
+      "size_bytes": 1435
+    },
+    {
+      "path": "app/src/test/java/com/bittupandit/astraquantumai/BoundedInputReaderTest.kt",
+      "mode": "100644",
+      "blob_sha": "916696f573fceabceb2a442bc42ca925441ce8d9",
+      "size_bytes": 1913
+    },
+    {
+      "path": "app/src/test/java/com/bittupandit/astraquantumai/ChemicalCompositionCalculatorTest.kt",
+      "mode": "100644",
+      "blob_sha": "2a12c0c0cd9510aa1d87b88bb2b3b9a7053244d2",
+      "size_bytes": 1223
+    },
+    {
+      "path": "app/src/test/java/com/bittupandit/astraquantumai/ChemicalEquationBalancerTest.kt",
+      "mode": "100644",
+      "blob_sha": "ea0eb3c58f62133c8924e1e6d1930a7b4994b868",
+      "size_bytes": 924
+    },
+    {
+      "path": "app/src/test/java/com/bittupandit/astraquantumai/ContextIntelligenceTest.kt",
+      "mode": "100644",
+      "blob_sha": "8bf401ffeb28b6354ea55bc8fe67c1fb94062869",
+      "size_bytes": 6529
+    },
+    {
+      "path": "app/src/test/java/com/bittupandit/astraquantumai/ElementaryMathSolverTest.kt",
+      "mode": "100644",
+      "blob_sha": "e1ba44dd639139a5b9d4480be134bc94a4abcca5",
+      "size_bytes": 1246
+    },
+    {
+      "path": "app/src/test/java/com/bittupandit/astraquantumai/ExpressionCalculatorTest.kt",
+      "mode": "100644",
+      "blob_sha": "fbe890190d1b9e94ccdc63b29e33e70dc14845c5",
+      "size_bytes": 1784
+    },
+    {
+      "path": "app/src/test/java/com/bittupandit/astraquantumai/ExternalLinkPolicyTest.kt",
+      "mode": "100644",
+      "blob_sha": "1b0664db5d58cd3f7a2f5fad8c64e412c6c722fb",
+      "size_bytes": 1404
+    },
+    {
+      "path": "app/src/test/java/com/bittupandit/astraquantumai/OfflineModelIntegrityTest.kt",
+      "mode": "100644",
+      "blob_sha": "5ef39adbbc27213a73f31b6b3f3d17e0b973faad",
+      "size_bytes": 1713
+    },
+    {
+      "path": "app/src/test/java/com/bittupandit/astraquantumai/PreviewSecurityPolicyTest.kt",
+      "mode": "100644",
+      "blob_sha": "a315cd443a77cfea8ed4921db7193e75cfb83cab",
+      "size_bytes": 1814
+    },
+    {
+      "path": "app/src/test/java/com/bittupandit/astraquantumai/PrivateApiTokenPolicyTest.kt",
+      "mode": "100644",
+      "blob_sha": "d39597e5cd0dc37f688aef02d59f98afee00e9ea",
+      "size_bytes": 978
+    },
+    {
+      "path": "app/src/test/java/com/bittupandit/astraquantumai/Quantum64SparseLabTest.kt",
+      "mode": "100644",
+      "blob_sha": "7924dae1fbd12201bb9a2f84a67d744251ca441f",
+      "size_bytes": 2273
+    },
+    {
+      "path": "app/src/test/java/com/bittupandit/astraquantumai/QuantumSimulatorTest.kt",
+      "mode": "100644",
+      "blob_sha": "1b72106d822a687c91dc498b7e7c3db9595a9791",
+      "size_bytes": 2085
+    },
+    {
+      "path": "app/src/test/java/com/bittupandit/astraquantumai/ScienceCalculatorTest.kt",
+      "mode": "100644",
+      "blob_sha": "1fa77bf956b702af9f0c67d0b5a854276221215b",
+      "size_bytes": 2553
+    },
+    {
+      "path": "app/src/test/java/com/bittupandit/astraquantumai/ScienceFormulaCatalogTest.kt",
+      "mode": "100644",
+      "blob_sha": "8518fb20c5dc31158a0c181b50619ad6504cf3c4",
+      "size_bytes": 1342
+    },
+    {
+      "path": "app/src/test/java/com/bittupandit/astraquantumai/ScienceReferenceDataTest.kt",
+      "mode": "100644",
+      "blob_sha": "a7ebcb913b42a8f6ba399e8567b6e00a1966187d",
+      "size_bytes": 1239
+    },
+    {
+      "path": "app/src/test/java/com/bittupandit/astraquantumai/ScienceUnitConverterTest.kt",
+      "mode": "100644",
+      "blob_sha": "45f8ad0f80253729478daa2a51ac280e28283cbc",
+      "size_bytes": 673
+    },
+    {
+      "path": "app/src/test/java/com/bittupandit/astraquantumai/ScientificIntelligenceTest.kt",
+      "mode": "100644",
+      "blob_sha": "8b92491ffe12ea164fdc709024f61c083bd85078",
+      "size_bytes": 5714
+    },
+    {
+      "path": "app/src/test/java/com/bittupandit/astraquantumai/SecurePreferencesMigrationTest.kt",
+      "mode": "100644",
+      "blob_sha": "ac3735bc03b01d9f93627d1ac2fbb569116ab1ba",
+      "size_bytes": 7001
+    },
+    {
+      "path": "app/src/test/java/com/bittupandit/astraquantumai/UpdateArtifactIntegrityTest.kt",
+      "mode": "100644",
+      "blob_sha": "a13d11ab1ee04bf38fe16d5b86c76ab0a87ecda3",
+      "size_bytes": 890
+    },
+    {
+      "path": "backend/.env.example",
+      "mode": "100644",
+      "blob_sha": "7a5127ddd45b1831c1ae41743a9b591af52ff2ff",
+      "size_bytes": 947
+    },
+    {
+      "path": "backend/README.md",
+      "mode": "100644",
+      "blob_sha": "5874fc157f27807111be4216fd75f9b74061c5e7",
+      "size_bytes": 16317
+    },
+    {
+      "path": "backend/agents/CHECKPOINT.md",
+      "mode": "100644",
+      "blob_sha": "8fb7efe1b720d8074f96ea555032ef51e20704ac",
+      "size_bytes": 3286
+    },
+    {
+      "path": "backend/agents/README.md",
+      "mode": "100644",
+      "blob_sha": "db312a7577ee4b6e6b663dab8e23f45991e776fd",
+      "size_bytes": 6751
+    },
+    {
+      "path": "backend/agents/agent-engine.js",
+      "mode": "100644",
+      "blob_sha": "0ff7d06c9c706232bc609862f2f78619aa208bbb",
+      "size_bytes": 21265
+    },
+    {
+      "path": "backend/agents/agent-engine.test.js",
+      "mode": "100644",
+      "blob_sha": "0e965a48a34914bfd20d23064a1803174b15f862",
+      "size_bytes": 9391
+    },
+    {
+      "path": "backend/agents/agent-plan-generator.js",
+      "mode": "100644",
+      "blob_sha": "0dd64e5fd3cd8335776b4b4b36f1408937a15700",
+      "size_bytes": 6459
+    },
+    {
+      "path": "backend/agents/agent-plan-generator.test.js",
+      "mode": "100644",
+      "blob_sha": "22c7d189df195215034c2f62367d47c4dc9d3f9f",
+      "size_bytes": 6601
+    },
+    {
+      "path": "backend/agents/agent-plan-schema.js",
+      "mode": "100644",
+      "blob_sha": "6875d211d9a05171817d825fc466852932413b89",
+      "size_bytes": 4471
+    },
+    {
+      "path": "backend/agents/agent-plan-schema.test.js",
+      "mode": "100644",
+      "blob_sha": "3003e1f0f57b4fd548195b3c32df1b83c3151e32",
+      "size_bytes": 2730
+    },
+    {
+      "path": "backend/agents/agent-preview-http.test.js",
+      "mode": "100644",
+      "blob_sha": "c487e3c4c1fa42a0c6ae19789a3ba2f8f41afb92",
+      "size_bytes": 6219
+    },
+    {
+      "path": "backend/agents/agent-preview.js",
+      "mode": "100644",
+      "blob_sha": "e58679c0f774fc5d5da281e42e61262acff01adb",
+      "size_bytes": 9836
+    },
+    {
+      "path": "backend/agents/agent-preview.test.js",
+      "mode": "100644",
+      "blob_sha": "bc70fe9b01113c2c2df6cf9f0b2d25aee96adfb4",
+      "size_bytes": 5831
+    },
+    {
+      "path": "backend/arxiv-atom.js",
+      "mode": "100644",
+      "blob_sha": "a94f9be4b9095f11493f52d2ae2076b0159c60a5",
+      "size_bytes": 567
+    },
+    {
+      "path": "backend/arxiv-atom.test.js",
+      "mode": "100644",
+      "blob_sha": "ee7d7830c840399906e82cfbaaa34c091f302194",
+      "size_bytes": 944
+    },
+    {
+      "path": "backend/capability-benchmark.js",
+      "mode": "100644",
+      "blob_sha": "cba3bb779d2464ac80f1d14c85769be4bab9fc4d",
+      "size_bytes": 15705
+    },
+    {
+      "path": "backend/capability-benchmark.test.js",
+      "mode": "100644",
+      "blob_sha": "4a6ad70ad17b1bc0a4963df14b9eb0033a6fe0c8",
+      "size_bytes": 9167
+    },
+    {
+      "path": "backend/capability-profiles-core.js",
+      "mode": "100644",
+      "blob_sha": "27c47c2f99a42c64c5813a7b28ed2bde1f4dc0ba",
+      "size_bytes": 12767
+    },
+    {
+      "path": "backend/capability-profiles-core.test.js",
+      "mode": "100644",
+      "blob_sha": "df973021f8584261b37bdaaa39afa77bfd56b14e",
+      "size_bytes": 5739
+    },
+    {
+      "path": "backend/capability-specialization.js",
+      "mode": "100644",
+      "blob_sha": "cae121d109621541c14037f582de64ce878a573f",
+      "size_bytes": 2133
+    },
+    {
+      "path": "backend/capability-specialization.test.js",
+      "mode": "100644",
+      "blob_sha": "dde5370c517421b50873613825514860d5df0121",
+      "size_bytes": 3418
+    },
+    {
+      "path": "backend/client-address.js",
+      "mode": "100644",
+      "blob_sha": "b236546f12dbb4548d7b9473803a9b753d5f62aa",
+      "size_bytes": 724
+    },
+    {
+      "path": "backend/client-address.test.js",
+      "mode": "100644",
+      "blob_sha": "1a90ffbd52ae2a2e7681f692f2988479b37354f5",
+      "size_bytes": 1437
+    },
+    {
+      "path": "backend/coding-intelligence/engineering-orchestrator.js",
+      "mode": "100644",
+      "blob_sha": "5717cdc4873a2a634b7c71dd95f288a7d623dc75",
+      "size_bytes": 3225
+    },
+    {
+      "path": "backend/coding-intelligence/engineering-orchestrator.test.js",
+      "mode": "100644",
+      "blob_sha": "d88aa31e9d819690861b75d41e897ed983682262",
+      "size_bytes": 1366
+    },
+    {
+      "path": "backend/coding-intelligence/improvement-history.js",
+      "mode": "100644",
+      "blob_sha": "79b587f392c5d3c9087f9caf3ee35a58bcfc99e9",
+      "size_bytes": 4204
+    },
+    {
+      "path": "backend/coding-intelligence/improvement-history.test.js",
+      "mode": "100644",
+      "blob_sha": "9c831f3ae5818693fadff8aa0e33dfdf53ffd8ff",
+      "size_bytes": 1607
+    },
+    {
+      "path": "backend/coding-intelligence/patch-proposals.js",
+      "mode": "100644",
+      "blob_sha": "183c80937e366985a581572024478307e47831d9",
+      "size_bytes": 8002
+    },
+    {
+      "path": "backend/coding-intelligence/patch-proposals.test.js",
+      "mode": "100644",
+      "blob_sha": "fea03150ee49802758667fea4ee9ac81faee7706",
+      "size_bytes": 4657
+    },
+    {
+      "path": "backend/coding-intelligence/repository-engine.js",
+      "mode": "100644",
+      "blob_sha": "dfb689560357ddd041c4ac26dd86cfe17022f5cb",
+      "size_bytes": 12151
+    },
+    {
+      "path": "backend/coding-intelligence/repository-engine.test.js",
+      "mode": "100644",
+      "blob_sha": "8a16ec3b3a189b433defa7bfcd21f5c5e84d826b",
+      "size_bytes": 3979
+    },
+    {
+      "path": "backend/doi-verification.js",
+      "mode": "100644",
+      "blob_sha": "7593aa12822d81011aaa81efeeb2d314dc732701",
+      "size_bytes": 578
+    },
+    {
+      "path": "backend/doi-verification.test.js",
+      "mode": "100644",
+      "blob_sha": "1030dc7daf22ed537d0eb70c0c39b26685c8a70c",
+      "size_bytes": 1215
+    },
+    {
+      "path": "backend/explicit-language.js",
+      "mode": "100644",
+      "blob_sha": "328f2f0ca4b1454745e434bf12cfdd722355ce8c",
+      "size_bytes": 4613
+    },
+    {
+      "path": "backend/explicit-language.test.js",
+      "mode": "100644",
+      "blob_sha": "140ef67c17bb32702e6dd70a605eb63da9083c78",
+      "size_bytes": 3067
+    },
+    {
+      "path": "backend/intelligence-engines.js",
+      "mode": "100644",
+      "blob_sha": "d268919cd813d6f4fd64135685ae378fc3efdd8a",
+      "size_bytes": 2900
+    },
+    {
+      "path": "backend/intelligence-engines.test.js",
+      "mode": "100644",
+      "blob_sha": "2e3780c72c5466466422357b66856394648cc543",
+      "size_bytes": 1383
+    },
+    {
+      "path": "backend/knowledge-ingest.js",
+      "mode": "100644",
+      "blob_sha": "8b7d535adf6b080f2514bfb8cd1ec022854cf5d2",
+      "size_bytes": 6769
+    },
+    {
+      "path": "backend/knowledge-ingest.test.js",
+      "mode": "100644",
+      "blob_sha": "9e6a22fe05aa18bc0ed798c89695d85c844edd48",
+      "size_bytes": 1413
+    },
+    {
+      "path": "backend/knowledge.js",
+      "mode": "100644",
+      "blob_sha": "138432d1fc56c8638a62212dc2b37248d37db896",
+      "size_bytes": 3827
+    },
+    {
+      "path": "backend/knowledge.test.js",
+      "mode": "100644",
+      "blob_sha": "24e2a081838db79e0c0ca9f6b06d3ecc0471af7c",
+      "size_bytes": 4677
+    },
+    {
+      "path": "backend/language-support.js",
+      "mode": "100644",
+      "blob_sha": "572d68acd3866de8cba23ddd8db8ca61770a17c7",
+      "size_bytes": 3105
+    },
+    {
+      "path": "backend/language-support.test.js",
+      "mode": "100644",
+      "blob_sha": "fc7e6a7c488b8c97d37156c51d177e08f55ac6b6",
+      "size_bytes": 3027
+    },
+    {
+      "path": "backend/migrations/001_user_profiles.sql",
+      "mode": "100644",
+      "blob_sha": "93b277bf29b78c667e5ba442011431362a67dfbe",
+      "size_bytes": 5969
+    },
+    {
+      "path": "backend/model-routing.js",
+      "mode": "100644",
+      "blob_sha": "9b9f883a410995fe67ae7d1d40d3f168e90a3b60",
+      "size_bytes": 3197
+    },
+    {
+      "path": "backend/model-routing.test.js",
+      "mode": "100644",
+      "blob_sha": "79972e21be864802ed7e4b9739342fe0d31893d2",
+      "size_bytes": 2532
+    },
+    {
+      "path": "backend/package-lock.json",
+      "mode": "100644",
+      "blob_sha": "2f57508c59bc81d30fe10d174a1dece780893abc",
+      "size_bytes": 7208
+    },
+    {
+      "path": "backend/package.json",
+      "mode": "100644",
+      "blob_sha": "91a3eba267db68be5058979b308c12e48d2334fa",
+      "size_bytes": 396
+    },
+    {
+      "path": "backend/read-json-body.js",
+      "mode": "100644",
+      "blob_sha": "b304af6ce63bc122bf431965166835a64632d60a",
+      "size_bytes": 1554
+    },
+    {
+      "path": "backend/read-json-body.test.js",
+      "mode": "100644",
+      "blob_sha": "7fd03a8790976128faee3981f024b4f41b662ea5",
+      "size_bytes": 1206
+    },
+    {
+      "path": "backend/reasoning-engine-routing.test.js",
+      "mode": "100644",
+      "blob_sha": "e95f5f9ab8cdd868dfb657bc6e63a46e2e77d3a2",
+      "size_bytes": 8870
+    },
+    {
+      "path": "backend/reasoning-engine.js",
+      "mode": "100644",
+      "blob_sha": "b313d5fa61748689523dfb46146fd1552b4535d4",
+      "size_bytes": 22568
+    },
+    {
+      "path": "backend/reasoning-engine.test.js",
+      "mode": "100644",
+      "blob_sha": "2152307dacc2da3f9b78bde1027126e84fe36437",
+      "size_bytes": 19821
+    },
+    {
+      "path": "backend/research-quality.js",
+      "mode": "100644",
+      "blob_sha": "53e5bf836ce07804f5aee706b3b695463cad8d37",
+      "size_bytes": 7241
+    },
+    {
+      "path": "backend/research-quality.test.js",
+      "mode": "100644",
+      "blob_sha": "76bc5113c6f0e9c4524ae06e1101a0abda953fdd",
+      "size_bytes": 4258
+    },
+    {
+      "path": "backend/response-limits.js",
+      "mode": "100644",
+      "blob_sha": "bd6f7a24cff475f3b6033049af7d3a122082690a",
+      "size_bytes": 1320
+    },
+    {
+      "path": "backend/response-limits.test.js",
+      "mode": "100644",
+      "blob_sha": "bd2034df3d9763fd8cf0d9eed0b928620f48b66b",
+      "size_bytes": 1352
+    },
+    {
+      "path": "backend/safe-fetch.js",
+      "mode": "100644",
+      "blob_sha": "de4c22720abe985be0760c731f8f4299863e89d0",
+      "size_bytes": 1623
+    },
+    {
+      "path": "backend/safe-fetch.test.js",
+      "mode": "100644",
+      "blob_sha": "85e0a44c706001cd47f3435de2b603826e73a1aa",
+      "size_bytes": 2485
+    },
+    {
+      "path": "backend/security.test.js",
+      "mode": "100644",
+      "blob_sha": "47b7f0b06fc4d703496cf53b25629aa8a9367f3e",
+      "size_bytes": 5411
+    },
+    {
+      "path": "backend/server.js",
+      "mode": "100644",
+      "blob_sha": "ca22abd351d2f46af0ba6f093942978b586f5fca",
+      "size_bytes": 57382
+    },
+    {
+      "path": "backend/supabase-auth.js",
+      "mode": "100644",
+      "blob_sha": "b7a01a65c11209329d163af383f2681c9efa8d1d",
+      "size_bytes": 9613
+    },
+    {
+      "path": "backend/supabase-auth.test.js",
+      "mode": "100644",
+      "blob_sha": "ad30202d3df3a6be2ed64ed6b7e343f85855af4d",
+      "size_bytes": 9194
+    },
+    {
+      "path": "backend/supabase-memory.js",
+      "mode": "100644",
+      "blob_sha": "057deab9f8ca2dd1471c2c54c28d7ab2afebd484",
+      "size_bytes": 4898
+    },
+    {
+      "path": "backend/supabase-memory.test.js",
+      "mode": "100644",
+      "blob_sha": "2c4ab17fbf3307361a333d0044e355f7b9634643",
+      "size_bytes": 2557
+    },
+    {
+      "path": "backend/supabase-migration.test.js",
+      "mode": "100644",
+      "blob_sha": "d53cd04d71d974bea21fb98657b6f6b835a1a36d",
+      "size_bytes": 1979
+    },
+    {
+      "path": "backend/token-budget.js",
+      "mode": "100644",
+      "blob_sha": "16c22015b9c65ccaae324b4f1863df0576679f5a",
+      "size_bytes": 1541
+    },
+    {
+      "path": "backend/token-budget.test.js",
+      "mode": "100644",
+      "blob_sha": "73a8829ed099adb0826edb21e57dd6d52c7b8128",
+      "size_bytes": 1340
+    },
+    {
+      "path": "backend/universal-capability-profiles.js",
+      "mode": "100644",
+      "blob_sha": "93dd0df2497c86d8c7754c4e7060010fa32120f5",
+      "size_bytes": 27478
+    },
+    {
+      "path": "backend/universal-capability-profiles.test.js",
+      "mode": "100644",
+      "blob_sha": "9eb1a03d6b15613567c76cbbfe2e28fb45b0fda3",
+      "size_bytes": 5971
+    },
+    {
+      "path": "backend/website-api-auth.js",
+      "mode": "100644",
+      "blob_sha": "0961cd57663756ead0bad0c5585568422ebfb684",
+      "size_bytes": 531
+    },
+    {
+      "path": "backend/website-api-auth.test.js",
+      "mode": "100644",
+      "blob_sha": "ee93ae91c78af7f033269809c5c5ede8992bac5a",
+      "size_bytes": 1079
+    },
+    {
+      "path": "build.gradle.kts",
+      "mode": "100644",
+      "blob_sha": "c427088b6704e55dea290302392d28e2a8b94955",
+      "size_bytes": 217
+    },
+    {
+      "path": "docs/AGENT-RELEASE-ACCEPTANCE.md",
+      "mode": "100644",
+      "blob_sha": "7a894055a575fa7ee2bb3e8b2881617560a4bd6f",
+      "size_bytes": 3211
+    },
+    {
+      "path": "docs/ARCHITECTURE-REVIEW-2026-11-18.md",
+      "mode": "100644",
+      "blob_sha": "e2f6ba2bada239066234e50a2a91e5354acf08a7",
+      "size_bytes": 11109
+    },
+    {
+      "path": "docs/BUILD-INVENTORY-1-385.md",
+      "mode": "100644",
+      "blob_sha": "d950f588f6f3e4102b1081c2ac5d3d111d9a27d6",
+      "size_bytes": 67947
+    },
+    {
+      "path": "docs/CAPABILITY-BENCHMARKS.md",
+      "mode": "100644",
+      "blob_sha": "1e12f469410136ddc77142384c59703ac0ac7225",
+      "size_bytes": 3287
+    },
+    {
+      "path": "docs/CAPABILITY-EXPANSION-PLAN.md",
+      "mode": "100644",
+      "blob_sha": "210ccfa4813657c611474040d96536499ea2e3e7",
+      "size_bytes": 8243
+    },
+    {
+      "path": "docs/DATASET-RIGHTS-REVIEW-2026-11-18.md",
+      "mode": "100644",
+      "blob_sha": "bba0d48282a35eb81d23e9665495bd88f7fb0749",
+      "size_bytes": 5732
+    },
+    {
+      "path": "docs/FINAL-AUDIT-STATUS.md",
+      "mode": "100644",
+      "blob_sha": "a89fc901f401a0ab9541418ed7e0cae26d1d38e4",
+      "size_bytes": 34339
+    },
+    {
+      "path": "docs/FOUNDATION-MODEL-ROADMAP.md",
+      "mode": "100644",
+      "blob_sha": "94fbbebeb8178b12beab755b9dd0add77856ad2e",
+      "size_bytes": 4861
+    },
+    {
+      "path": "docs/HANDOFF.md",
+      "mode": "100644",
+      "blob_sha": "46a6d07cb05c51d58a67c5e89d7252d5aed8e79b",
+      "size_bytes": 5237
+    },
+    {
+      "path": "docs/HISTORICAL-ARTIFACT-ARCHIVE-STATUS-2026-11-18.md",
+      "mode": "100644",
+      "blob_sha": "d1340c8823a67ec562024ee7da6b0190f05f26cb",
+      "size_bytes": 2469
+    },
+    {
+      "path": "docs/HYBRID_ARCHITECTURE.md",
+      "mode": "100644",
+      "blob_sha": "7b8917b88abc8d5d75f2307021cbb5cf8b433ea5",
+      "size_bytes": 3684
+    },
+    {
+      "path": "docs/INTELLIGENCE-CAPABILITY-MATRIX.md",
+      "mode": "100644",
+      "blob_sha": "a817d016a8162894d82359cd751c33d42c363b08",
+      "size_bytes": 6325
+    },
+    {
+      "path": "docs/LEGACY-APK-RECOVERY-2026-11-18.md",
+      "mode": "100644",
+      "blob_sha": "256cb301106b3955896bfc51bd1f91eeb0c259a4",
+      "size_bytes": 3138
+    },
+    {
+      "path": "docs/MASTER-EXECUTION-PLAN.md",
+      "mode": "100644",
+      "blob_sha": "b552c920bcd4859d4bff325360e92174815cee98",
+      "size_bytes": 9362
+    },
+    {
+      "path": "docs/PR-81-BOUNDED-AI-FOUNDATIONS.md",
+      "mode": "100644",
+      "blob_sha": "d27a28a8f47481469c32f8049c702e9efdf9b017",
+      "size_bytes": 8008
+    },
+    {
+      "path": "docs/PR-81-REMAINING-ACCEPTANCE.md",
+      "mode": "100644",
+      "blob_sha": "23d5749c9341a811ba551e85abc2e9c9e4e82544",
+      "size_bytes": 6049
+    },
+    {
+      "path": "docs/PR-81-SANGRAHA-CANDIDATE-AUDIT.md",
+      "mode": "100644",
+      "blob_sha": "dcbd3c65905e127d07c6b09d470509a86eda6c1c",
+      "size_bytes": 8030
+    },
+    {
+      "path": "docs/RELEASE-ASSET-SHA256-INVENTORY-2026-11-18.csv",
+      "mode": "100644",
+      "blob_sha": "f2c57b35cf9891a4a8bec405fb9e42a438cb72b1",
+      "size_bytes": 78111
+    },
+    {
+      "path": "docs/SELF-CODING-ENGINEERING-AUDIT.md",
+      "mode": "100644",
+      "blob_sha": "88e3c3d941398bac80c8510033c30a8a8ce93da1",
+      "size_bytes": 4965
+    },
+    {
+      "path": "docs/SELF-CODING-SANDBOX-DESIGN.md",
+      "mode": "100644",
+      "blob_sha": "2ad7660996777f97f8855303eef9903d0429852b",
+      "size_bytes": 2189
+    },
+    {
+      "path": "foundation-model/README.md",
+      "mode": "100644",
+      "blob_sha": "09514ba81c0d58251469f25c796762d097397360",
+      "size_bytes": 20757
+    },
+    {
+      "path": "foundation-model/SYNTHETIC-TRAINING-SMOKE.md",
+      "mode": "100644",
+      "blob_sha": "f804161d2c586723667ca386902a3e914c278f10",
+      "size_bytes": 1051
+    },
+    {
+      "path": "foundation-model/alignment.py",
+      "mode": "100644",
+      "blob_sha": "d600b0775955f9ae50e802f268cf7523ac1a20ab",
+      "size_bytes": 4806
+    },
+    {
+      "path": "foundation-model/alignment_provenance.py",
+      "mode": "100644",
+      "blob_sha": "907b8e7cdc213febe1ebf1e687bd89ef2adf97c2",
+      "size_bytes": 1677
+    },
+    {
+      "path": "foundation-model/benchmark_quantized.py",
+      "mode": "100644",
+      "blob_sha": "75efbf2b883c9d413022c30d6b6ba4cd7070e556",
+      "size_bytes": 6264
+    },
+    {
+      "path": "foundation-model/bpe_tokenizer.py",
+      "mode": "100644",
+      "blob_sha": "0cea3a03b5a776d18bfeeebf35e54095b18e18e6",
+      "size_bytes": 5565
+    },
+    {
+      "path": "foundation-model/core.py",
+      "mode": "100644",
+      "blob_sha": "ffc2809ce0add6bda2ce97514ac845b0bd970c8a",
+      "size_bytes": 14268
+    },
+    {
+      "path": "foundation-model/datasets/CANDIDATE-CORPUS-REVIEW.md",
+      "mode": "100644",
+      "blob_sha": "b63458b11ecb6cf07cef866e1923de6ca4c0a872",
+      "size_bytes": 15862
+    },
+    {
+      "path": "foundation-model/datasets/G09-CORPUS-READINESS-2026-12-08.md",
+      "mode": "100644",
+      "blob_sha": "6bc1ab2e8eb004071782d40a7591714171113d92",
+      "size_bytes": 76325
+    },
+    {
+      "path": "foundation-model/datasets/MDC-HINDI-V27-METADATA-AUDIT.md",
+      "mode": "100644",
+      "blob_sha": "89c11b9bff07c24432f0c6ca644ed6918e0feac6",
+      "size_bytes": 6392
+    },
+    {
+      "path": "foundation-model/datasets/README.md",
+      "mode": "100644",
+      "blob_sha": "5f827a793563db8ec713cf5d4adca2f866ba2159",
+      "size_bytes": 9767
+    },
+    {
+      "path": "foundation-model/datasets/TATOEBA-CC0-IMPORTER.md",
+      "mode": "100644",
+      "blob_sha": "73c5b71b9956a8438fd5f128d0d226dd1f503a47",
+      "size_bytes": 2499
+    },
+    {
+      "path": "foundation-model/datasets/__init__.py",
+      "mode": "100644",
+      "blob_sha": "d3b8ee8ed94798e46a4b9104c246c70ab82b55e1",
+      "size_bytes": 66
+    },
+    {
+      "path": "foundation-model/datasets/audit_common_voice_asr_subset.py",
+      "mode": "100644",
+      "blob_sha": "65ab99612e1749df4efa02b01ca6ef5819d29b8f",
+      "size_bytes": 12626
+    },
+    {
+      "path": "foundation-model/datasets/audit_mdc_common_voice_release.py",
+      "mode": "100644",
+      "blob_sha": "3bac04ac7161d0cdab0f9280a5f0cce7be83c675",
+      "size_bytes": 20581
+    },
+    {
+      "path": "foundation-model/datasets/audit_nemotron_indic_shard.py",
+      "mode": "100644",
+      "blob_sha": "9ca976de0916925396e936898b3661babd46f2a0",
+      "size_bytes": 7252
+    },
+    {
+      "path": "foundation-model/datasets/candidate_sources/sangraha_verified_eng_data-27.metadata.json",
+      "mode": "100644",
+      "blob_sha": "496b74ab2dbea2c9d1ff6efd067417d83bdddf1e",
+      "size_bytes": 1229
+    },
+    {
+      "path": "foundation-model/datasets/drafts/README.md",
+      "mode": "100644",
+      "blob_sha": "64b548ae0c285a118776529201c473178b2ccc3c",
+      "size_bytes": 1819
+    },
+    {
+      "path": "foundation-model/datasets/drafts/reasoning-benchmark-v1.jsonl",
+      "mode": "100644",
+      "blob_sha": "ae73a26ff2acffb656295e7ea67d8ced36ec7c32",
+      "size_bytes": 4452
+    },
+    {
+      "path": "foundation-model/datasets/manifest.json",
+      "mode": "100644",
+      "blob_sha": "886a08f9a18211945930d6cd042157b87cbb3ecc",
+      "size_bytes": 46
+    },
+    {
+      "path": "foundation-model/datasets/prepare_corpus.py",
+      "mode": "100644",
+      "blob_sha": "04b9afc6e81a6d15f3a6eacf7c8a341a55a38101",
+      "size_bytes": 6691
+    },
+    {
+      "path": "foundation-model/datasets/prepare_parquet.py",
+      "mode": "100644",
+      "blob_sha": "050db8239ec59ae9184b573884f58a88a08d9f8e",
+      "size_bytes": 11681
+    },
+    {
+      "path": "foundation-model/datasets/prepare_tatoeba_cc0.py",
+      "mode": "100644",
+      "blob_sha": "880d6d7d7c898c2fa2207bf2a60e5334c3c99c2a",
+      "size_bytes": 9564
+    },
+    {
+      "path": "foundation-model/datasets/test_audit_common_voice_asr_subset.py",
+      "mode": "100644",
+      "blob_sha": "f5bd5b26f7c388c06ffaef633c04179a8194a58b",
+      "size_bytes": 10953
+    },
+    {
+      "path": "foundation-model/datasets/test_audit_mdc_common_voice_release.py",
+      "mode": "100644",
+      "blob_sha": "983c2ebac025313aeabd001261d18382c4bc3f0e",
+      "size_bytes": 17973
+    },
+    {
+      "path": "foundation-model/datasets/test_audit_nemotron_indic_shard.py",
+      "mode": "100644",
+      "blob_sha": "b1173303676b4e167c18501f0168f9604b1ea5d3",
+      "size_bytes": 5318
+    },
+    {
+      "path": "foundation-model/datasets/test_manifest.py",
+      "mode": "100644",
+      "blob_sha": "07a6b16ae46a49571e97fdd64d3b1746c6ace77c",
+      "size_bytes": 13919
+    },
+    {
+      "path": "foundation-model/datasets/test_prepare_tatoeba_cc0.py",
+      "mode": "100644",
+      "blob_sha": "069bc908bd239c162853728cf74a81bcb1edc46c",
+      "size_bytes": 10613
+    },
+    {
+      "path": "foundation-model/datasets/validate_manifest.py",
+      "mode": "100644",
+      "blob_sha": "374eb067279ac2c88bae288ef2a5177000dcbf68",
+      "size_bytes": 11304
+    },
+    {
+      "path": "foundation-model/evaluate.py",
+      "mode": "100644",
+      "blob_sha": "b466c17800449a61935a1b503fdbedf85d735de9",
+      "size_bytes": 8092
+    },
+    {
+      "path": "foundation-model/evaluate_reasoning.py",
+      "mode": "100644",
+      "blob_sha": "1d66ee78d210714dc6140bd04bce8145b09997ea",
+      "size_bytes": 9264
+    },
+    {
+      "path": "foundation-model/prepare_instructions.py",
+      "mode": "100644",
+      "blob_sha": "135d32ae8960e79a9392a43c92c84c95df738ed4",
+      "size_bytes": 5433
+    },
+    {
+      "path": "foundation-model/quantize.py",
+      "mode": "100644",
+      "blob_sha": "02996ea29e1943488183d6e5c688e6a16ec457de",
+      "size_bytes": 3133
+    },
+    {
+      "path": "foundation-model/reward_model.py",
+      "mode": "100644",
+      "blob_sha": "375727b57f3be59e61f61e878bdf2c0fa5676d93",
+      "size_bytes": 11468
+    },
+    {
+      "path": "foundation-model/smoke_train.py",
+      "mode": "100644",
+      "blob_sha": "d621c1b02275a2ff394be870a5fb6d9da667b586",
+      "size_bytes": 5132
+    },
+    {
+      "path": "foundation-model/test_alignment.py",
+      "mode": "100644",
+      "blob_sha": "986cdb73884d1318b49c821ba865979c48b50344",
+      "size_bytes": 1896
+    },
+    {
+      "path": "foundation-model/test_alignment_pipeline.py",
+      "mode": "100644",
+      "blob_sha": "f02fc4b439439783a6600771fce30cf68c3bccef",
+      "size_bytes": 14139
+    },
+    {
+      "path": "foundation-model/test_benchmark_quantized.py",
+      "mode": "100644",
+      "blob_sha": "2fd601431a4152cefba0f6c3dd3bfb49511abfdb",
+      "size_bytes": 2924
+    },
+    {
+      "path": "foundation-model/test_bpe_tokenizer.py",
+      "mode": "100644",
+      "blob_sha": "3fcd64bee7216859f18b45ab05a58173de3845e9",
+      "size_bytes": 2446
+    },
+    {
+      "path": "foundation-model/test_bpe_training_integration.py",
+      "mode": "100644",
+      "blob_sha": "41d4f8883b16a24739b89fb6ffd374b3bdbc3651",
+      "size_bytes": 6028
+    },
+    {
+      "path": "foundation-model/test_core.py",
+      "mode": "100644",
+      "blob_sha": "5c15526d645b57a02a42f39c261aff8acebc37a0",
+      "size_bytes": 7469
+    },
+    {
+      "path": "foundation-model/test_evaluate.py",
+      "mode": "100644",
+      "blob_sha": "6b3c39c313021a0d680e590fc5b5dbc17d4da747",
+      "size_bytes": 11800
+    },
+    {
+      "path": "foundation-model/test_evaluate_reasoning.py",
+      "mode": "100644",
+      "blob_sha": "fe1a993d5c0235688c925bdd8c06e2da6dcf010f",
+      "size_bytes": 11804
+    },
+    {
+      "path": "foundation-model/test_prepare_corpus.py",
+      "mode": "100644",
+      "blob_sha": "2d3d198ce9c568b37ae1c0de0e601b5e3ad7866f",
+      "size_bytes": 3628
+    },
+    {
+      "path": "foundation-model/test_prepare_instructions.py",
+      "mode": "100644",
+      "blob_sha": "5ddec0567e46bc8e8488b467c386f48fdd77dbd9",
+      "size_bytes": 2368
+    },
+    {
+      "path": "foundation-model/test_prepare_parquet.py",
+      "mode": "100644",
+      "blob_sha": "78ff8840ac4348b27c23df89aaffb86f4b8abb14",
+      "size_bytes": 7161
+    },
+    {
+      "path": "foundation-model/test_quantize.py",
+      "mode": "100644",
+      "blob_sha": "0da616450f5191922b0a96742a6af37d4dbcda64",
+      "size_bytes": 2254
+    },
+    {
+      "path": "foundation-model/test_smoke_train.py",
+      "mode": "100644",
+      "blob_sha": "8e66218af5d408eacde1855c4de848b58f0f1e74",
+      "size_bytes": 900
+    },
+    {
+      "path": "foundation-model/test_train.py",
+      "mode": "100644",
+      "blob_sha": "61a16711151fe113efd7f26eb03e597c47f340b3",
+      "size_bytes": 21142
+    },
+    {
+      "path": "foundation-model/train.py",
+      "mode": "100644",
+      "blob_sha": "ed7a173563996e521e4c703a5dff5967786d6395",
+      "size_bytes": 24684
+    },
+    {
+      "path": "foundation-model/train_dpo.py",
+      "mode": "100644",
+      "blob_sha": "4723381cf95dc3d8b1646e8d3d38dff0146b1641",
+      "size_bytes": 8994
+    },
+    {
+      "path": "foundation-model/train_ppo.py",
+      "mode": "100644",
+      "blob_sha": "6b187d7b9dd8ce24df2e83aaf7d30bda629adf19",
+      "size_bytes": 14216
+    },
+    {
+      "path": "gradle.properties",
+      "mode": "100644",
+      "blob_sha": "f5bf5ab457caea3fc722825f56cfd9990cd45578",
+      "size_bytes": 151
+    },
+    {
+      "path": "knowledge-base/README.md",
+      "mode": "100644",
+      "blob_sha": "4d917e14caea1252e42cac93ec03bf9ef7922fb7",
+      "size_bytes": 4440
+    },
+    {
+      "path": "knowledge-base/schema/knowledge-record.schema.json",
+      "mode": "100644",
+      "blob_sha": "150ebb1034594af6b00129bdf49ae498631ab599",
+      "size_bytes": 2589
+    },
+    {
+      "path": "knowledge-base/seed/foundations.jsonl",
+      "mode": "100644",
+      "blob_sha": "f6f1a5a14bde243666d70a7e74ee278661422400",
+      "size_bytes": 25861
+    },
+    {
+      "path": "knowledge-base/sources/source-registry.json",
+      "mode": "100644",
+      "blob_sha": "5eae9565545c5c56ae507337bae44db5291a3efe",
+      "size_bytes": 4718
+    },
+    {
+      "path": "scripts/verify-android-navigation.mjs",
+      "mode": "100644",
+      "blob_sha": "83aea09411c487ef99ef17541d6150bc3a8e9e0c",
+      "size_bytes": 1870
+    },
+    {
+      "path": "scripts/verify-build-inventory.mjs",
+      "mode": "100644",
+      "blob_sha": "f212339987c710403d0b7fa892cde2d956f2966e",
+      "size_bytes": 3020
+    },
+    {
+      "path": "settings.gradle.kts",
+      "mode": "100644",
+      "blob_sha": "d6d821f4db11f7319ed8751340e93c4c90e432ad",
+      "size_bytes": 347
+    },
+    {
+      "path": "website/README.md",
+      "mode": "100644",
+      "blob_sha": "e184fe09ddc048d0b49999a361c778e1e7224e8e",
+      "size_bytes": 2588
+    },
+    {
+      "path": "website/app.js",
+      "mode": "100644",
+      "blob_sha": "276a1a6ae85394d51d0091fef88da1dddb61fb80",
+      "size_bytes": 3634
+    },
+    {
+      "path": "website/app.test.js",
+      "mode": "100644",
+      "blob_sha": "d80626c33520192b6cbce9c78ddfc1855d807bf8",
+      "size_bytes": 1737
+    },
+    {
+      "path": "website/e2e/chat.e2e.mjs",
+      "mode": "100644",
+      "blob_sha": "22ff07bc2704610a7fda95a7a4aedc4a73849af2",
+      "size_bytes": 2758
+    },
+    {
+      "path": "website/index.html",
+      "mode": "100644",
+      "blob_sha": "b314e037669674280140f5fca90ee985bdb1c2ac",
+      "size_bytes": 1260
+    },
+    {
+      "path": "website/package-lock.json",
+      "mode": "100644",
+      "blob_sha": "b9116cdeaa5f71c37dcf6f0e9cb759a85ab79b4d",
+      "size_bytes": 1252
+    },
+    {
+      "path": "website/package.json",
+      "mode": "100644",
+      "blob_sha": "f943074a3c69a2e9a46a5179eacef5c0671d4b95",
+      "size_bytes": 329
+    },
+    {
+      "path": "website/serve.js",
+      "mode": "100644",
+      "blob_sha": "1867b0447f927e66a831332f8a4c1886d781a50b",
+      "size_bytes": 6556
+    },
+    {
+      "path": "website/server.test.js",
+      "mode": "100644",
+      "blob_sha": "7eaaff89f83190f0a0f25758dc20db87928c85ab",
+      "size_bytes": 4972
+    },
+    {
+      "path": "website/styles.css",
+      "mode": "100644",
+      "blob_sha": "373317239aafa0931da8525899d4d3c1a00a04de",
+      "size_bytes": 2114
+    }
+  ],
+  "recovery_limits": [
+    "This is a complete Git tree inventory at source_commit, not a copy of file contents.",
+    "Blob SHA values identify exact Git objects and can be used to verify recovered file contents.",
+    "Git LFS pointer files require separate retrieval of their referenced LFS objects.",
+    "GitHub release assets, Actions artifacts, external service data, secrets, and untracked local files are not included."
+  ]
+}
