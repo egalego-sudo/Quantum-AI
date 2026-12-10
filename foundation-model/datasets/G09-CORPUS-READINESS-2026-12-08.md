@@ -680,3 +680,18 @@ Exact-head CI on `ee8b85520f31730dffb24af6429a18ea9b509c36`:
 The synthetic archive tests do not represent a real Mozilla download. The
 production manifest remains empty; no real corpus has been approved and no
 real training has started.
+
+
+## Verification update — 2026-12-10
+
+Latest code commit `da7cf44386e19f33b0d2abaad2e2f5bc4ed48651` fixes a regression-test import omission in the Common Voice ASR metadata-mutation test. The preceding Foundation CI failure was a test harness `NameError` (`auditor` was referenced without importing the module); it was not a corpus/training runtime failure.
+
+Exact-head CI for `da7cf443`:
+- Foundation Model Lab CI run [#48457883791](https://github.com/egalego-sudo/Quantum-AI/actions/runs/48457883791): success; manifest validation succeeded; **144 Python tests passed**; synthetic training smoke tests completed.
+- Agent Engine Tests run [#48457883830](https://github.com/egalego-sudo/Quantum-AI/actions/runs/48457883830): success; **14/14 tests passed**.
+
+The run logs include non-fatal dependency/runtime warnings (PyTorch reports NumPy unavailable in the test environment; GitHub reports Node 20 action deprecation). These did not fail either workflow and are not evidence of a corpus issue.
+
+A follow-up source review rechecked the Tatoeba importer, NVIDIA Indic shard auditor, production manifest validator, and their regression tests. These remain audit/preparation-only: no dataset artifact has been supplied or approved, and the production manifest remains empty. No real corpus training has started.
+
+**PR #87 remains Draft and Unmerged.** No rebase, merge, main-branch edit, license acceptance, or gated data access was performed.
