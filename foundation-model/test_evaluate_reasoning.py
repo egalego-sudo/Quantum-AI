@@ -83,6 +83,23 @@ class ReasoningBenchmarkTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "requires split=test"):
                 evaluate_reasoning_tasks(checkpoint, task_file, "reasoning-fixture", manifest, torch.device("cpu"))
 
+    def test_reasoning_benchmark_requires_checkpoint_validation_provenance(self):
+        with tempfile.TemporaryDirectory() as directory:
+            checkpoint, task_file, manifest = self._fixtures(Path(directory))
+            payload = torch.load(checkpoint, map_location="cpu", weights_only=True)
+            payload.pop("evaluation_dataset")
+            torch.save(payload, checkpoint)
+            with self.assertRaisesRegex(ValueError, "missing valid checkpoint-selection validation corpus provenance"):
+                evaluate_reasoning_tasks(checkpoint, task_file, "reasoning-fixture", manifest, torch.device("cpu"))
+
+    def test_reasoning_benchmark_rejects_symlinked_test_file(self):
+        with tempfile.TemporaryDirectory() as directory:
+            checkpoint, task_file, manifest = self._fixtures(Path(directory))
+            alias = task_file.with_name("tasks-alias.jsonl")
+            alias.symlink_to(task_file)
+            with self.assertRaisesRegex(ValueError, "symlink|safely read"):
+                evaluate_reasoning_tasks(checkpoint, alias, "reasoning-fixture", manifest, torch.device("cpu"))
+
     def test_reasoning_benchmark_rejects_training_corpus_reuse(self):
         with tempfile.TemporaryDirectory() as directory:
             checkpoint, task_file, manifest = self._fixtures(Path(directory))
