@@ -169,6 +169,12 @@ def train(args: argparse.Namespace) -> Path:
         raise ValueError(f"training corpus exceeds configured {args.max_corpus_mb} MiB safety limit")
     manifest_path = Path(args.manifest)
     approved_record = verify_training_corpus(manifest_path, args.dataset_id, corpus_path)
+    # Read and bind the training bytes immediately after their approval check.
+    # This also ensures a concurrent corpus mutation is reported before any
+    # unrelated evaluation-input validation can mask the integrity failure.
+    corpus_bytes = _read_verified_corpus_snapshot(
+        corpus_path, approved_record["sha256"], max_bytes, "training corpus"
+    )
     validation_path = Path(args.validation_file)
     if validation_path.stat().st_size > max_bytes:
         raise ValueError(f"evaluation corpus exceeds configured {args.max_corpus_mb} MiB safety limit")
@@ -177,11 +183,7 @@ def train(args: argparse.Namespace) -> Path:
     )
     if validation_record["split"] != "validation":
         raise ValueError("training checkpoint selection requires split=validation; test data is reserved for final evaluation")
-    # Read each approved artifact through one no-follow descriptor. The exact
-    # bytes tokenized below must match the independent manifest approvals.
-    corpus_bytes = _read_verified_corpus_snapshot(
-        corpus_path, approved_record["sha256"], max_bytes, "training corpus"
-    )
+    # The exact held-out bytes tokenized below must match independent approval.
     validation_bytes = _read_verified_corpus_snapshot(
         validation_path, validation_record["sha256"], max_bytes, "evaluation corpus"
     )
