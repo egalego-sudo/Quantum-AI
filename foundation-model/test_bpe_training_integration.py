@@ -14,32 +14,52 @@ from train import train
 
 
 def approved_manifest(corpus: Path, manifest: Path, dataset_id: str):
+    validation = corpus.with_name(f"{dataset_id}-validation.txt")
+    validation.write_text(("held-out Hindi English validation fixture. नमस्ते। " * 80), encoding="utf-8")
+    train_record = {
+        "id": dataset_id, "name": "Synthetic approved test fixture",
+        "source_url": "https://example.org/test-fixture",
+        "license_id": "CC0-1.0",
+        "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+        "languages": ["hi", "en"],
+        "sha256": hashlib.sha256(corpus.read_bytes()).hexdigest(),
+        "usage": "train", "split": "train",
+        "attribution": "Synthetic test fixture", "review_status": "approved",
+        "source_revision": "0123456789abcdef0123456789abcdef01234567",
+        "source_files": ["synthetic-test-fixture.txt"],
+        "reviewed_by": "automated-test-fixture",
+        "reviewed_at": "2026-12-06",
+        "review_evidence": "synthetic fixture; no external corpus rights implied",
+        "privacy_review": True, "commercial_use_approved": True,
+    }
+    evaluation_record = {
+        "id": f"{dataset_id}-validation", "name": "Synthetic held-out validation fixture",
+        "source_url": "https://example.org/validation-fixture",
+        "license_id": "CC0-1.0",
+        "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+        "languages": ["hi", "en"],
+        "sha256": hashlib.sha256(validation.read_bytes()).hexdigest(),
+        "usage": "evaluate", "split": "validation",
+        "attribution": "Synthetic validation fixture", "review_status": "approved",
+        "source_revision": "abcdefabcdefabcdefabcdefabcdefabcdefabcd",
+        "source_files": ["synthetic-validation-fixture.txt"],
+        "reviewed_by": "automated-test-fixture",
+        "reviewed_at": "2026-12-06",
+        "review_evidence": "synthetic fixture; no external corpus rights implied",
+        "privacy_review": True,
+    }
     manifest.write_text(json.dumps({
-        "manifest_version": 1,
-        "datasets": [{
-            "id": dataset_id, "name": "Synthetic approved test fixture",
-            "source_url": "https://example.org/test-fixture",
-            "license_id": "CC0-1.0",
-            "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
-            "languages": ["hi", "en"],
-            "sha256": hashlib.sha256(corpus.read_bytes()).hexdigest(),
-            "usage": "train", "split": "train",
-            "attribution": "Synthetic test fixture",
-            "review_status": "approved",
-                    "source_revision": "0123456789abcdef0123456789abcdef01234567",
-                    "source_files": ["synthetic-test-fixture.txt"],
-                    "reviewed_by": "automated-test-fixture",
-                    "reviewed_at": "2026-12-06",
-                    "review_evidence": "synthetic fixture; no external corpus rights implied",
-                    "privacy_review": True,
-                    "commercial_use_approved": True,
-        }]
+        "manifest_version": 1, "datasets": [train_record, evaluation_record]
     }), encoding="utf-8")
+    return validation
 
 
 def args_for(corpus, manifest, output, dataset_id, tokenizer="bpe", init_checkpoint=None):
+    validation = corpus.with_name(f"{dataset_id}-validation.txt")
     return Namespace(
-        text_file=str(corpus), dataset_id=dataset_id, manifest=str(manifest),
+        text_file=str(corpus), dataset_id=dataset_id,
+        validation_file=str(validation), validation_dataset_id=f"{dataset_id}-validation",
+        manifest=str(manifest),
         output=str(output), steps=2, batch_size=2, block_size=8,
         width=16, heads=4, layers=1, dropout=0.0, learning_rate=1e-3,
         eval_interval=1, seed=123, max_corpus_mb=2, warmup_steps=0,
