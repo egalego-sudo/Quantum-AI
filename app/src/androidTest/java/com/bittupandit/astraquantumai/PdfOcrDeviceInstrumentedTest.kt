@@ -45,7 +45,12 @@ class PdfOcrDeviceInstrumentedTest {
         try {
             resolver.openOutputStream(uri, "w").use { output ->
                 requireNotNull(output) { "Could not open the temporary OCR PDF for writing" }
-                createScannedPdf().use { document -> document.writeTo(output) }
+                val document = createScannedPdf()
+                try {
+                    document.writeTo(output)
+                } finally {
+                    document.close()
+                }
             }
             resolver.update(uri, ContentValues().apply {
                 put(MediaStore.MediaColumns.IS_PENDING, 0)
