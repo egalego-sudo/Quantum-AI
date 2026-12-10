@@ -160,3 +160,26 @@ values into its JSON report. It reports only which split pairs overlap, and
 rejects a symlinked locale root before resolving it. Treat audit reports and
 per-clip hashes as controlled audit artifacts; do not publish them with dataset
 payloads or attempt to identify contributors.
+
+## Independent training and evaluation gates
+
+The training CLI requires two distinct manifest records and two separately
+hashed local artifacts:
+
+- Training input: `usage=train`, `review_status=approved`, `split=train`.
+- Checkpoint-selection input: `usage=evaluate`, `review_status=approved`,
+  `split=validation`.
+
+The training loop does not carve a validation slice out of the training file.
+It reads both approved files through no-follow, stable descriptors and binds
+the exact bytes tokenized to the approved SHA-256 values. A `test` split is
+not accepted for repeated checkpoint selection; reserve it for final
+evaluation after model selection. Resume checkpoints are bound to both the
+training and validation dataset IDs and hashes. A changed validation corpus
+requires a new training run rather than silently resuming against a different
+selection set.
+
+These checks enforce artifact identity and the repository's explicit review
+fields; they do not independently establish copyright ownership, consent,
+privacy compliance, or the truth of human review attestations. The production
+manifest remains empty until an authorized maintainer reviews real artifacts.
