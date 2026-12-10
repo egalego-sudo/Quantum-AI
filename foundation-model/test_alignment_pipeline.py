@@ -160,8 +160,34 @@ class AlignmentPipelineTests(unittest.TestCase):
             ))
             ppo_model, ppo_meta = load_checkpoint(ppo)
             self.assertEqual(ppo_meta["alignment"]["method"], "PPO")
+            self.assertEqual(ppo_meta["alignment"]["parent_alignment"]["method"], "DPO")
+            self.assertEqual(
+                ppo_meta["alignment"]["parent_alignment"]["validation_preference_dataset"]["id"],
+                validation_preference_id,
+            )
+            self.assertEqual(
+                ppo_meta["alignment"]["reward_model_training_dataset"]["id"],
+                "approved-preference-fixture",
+            )
+            self.assertEqual(
+                ppo_meta["alignment"]["reward_model_validation_dataset"]["id"],
+                validation_preference_id,
+            )
+            self.assertEqual(ppo_meta["alignment"]["prompt_dataset"]["id"], "approved-prompt-fixture")
             self.assertIn("ppo_value_head_state_dict", ppo_meta)
             self.assertEqual(ppo_model.config.vocab_size, 258)
+
+            reward_payload["base_checkpoint_sha256"] = "f" * 64
+            torch.save(reward_payload, reward)
+            with self.assertRaisesRegex(ValueError, "different policy checkpoint"):
+                train_ppo(Namespace(
+                    checkpoint=str(dpo), reward_checkpoint=str(reward),
+                    prompt_file=str(prompts), dataset_id="approved-prompt-fixture",
+                    manifest=str(prompt_manifest), output=str(root / "bad-ppo.pt"), steps=1,
+                    batch_size=2, ppo_epochs=1, max_new_tokens=2, learning_rate=1e-5,
+                    clip_epsilon=0.2, value_coefficient=0.5, temperature=1.0,
+                    top_k=8, max_prompts=20, seed=14, cpu=True,
+                ))
 
 
     def test_preference_train_validation_rows_must_be_disjoint(self):
