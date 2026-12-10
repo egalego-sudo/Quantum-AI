@@ -134,3 +134,19 @@ The public Hugging Face pages were inspected directly for the current `main` rev
 - Repository README revision: https://huggingface.co/datasets/ai4bharat/sangraha/commit/8b813c3f62d37b2fa174d68c31e8b35ae2fe85e8
 - Verified directory-content revision: https://huggingface.co/datasets/ai4bharat/sangraha/commit/654c02de6fa4cff1e3ade4e5c9242bedc7ad7629
 - AI4Bharat source description and curation pipeline: https://github.com/AI4Bharat/IndicLLMSuite
+
+
+### 2026-12-10 follow-up — one immutable English shard metadata record
+
+A concrete shard metadata page was inspected to replace generic directory-only evidence with one traceable file example:
+
+- Path: `verified/eng/data-27.parquet`
+- Directory commit shown by the file page: `654c02de6fa4cff1e3ade4e5c9242bedc7ad7629`
+- Reported remote size: 599 MB
+- Hugging Face Xet hash: `c570d34fe981ef433fc7a36e7f17863d0f4f7dc2153f6f77fa5d19f3daf14bd0`
+- Hub-displayed SHA-256: `5a2f242d0caa3eb8d12edb3449bb033c89ba5a73a0214cf9ece236622b29ba13`
+- File page: https://huggingface.co/datasets/ai4bharat/sangraha/blob/main/verified/eng/data-27.parquet
+
+**Hash semantics:** this SHA-256 is the value displayed by Hugging Face for the remote file; it is not a locally recomputed digest. It must not be represented as a local artifact hash or inserted into the production training manifest. The file page shows the same 654c02d content commit as the verified English directory history. For deterministic retrieval, use the full commit SHA recorded above rather than `main`.
+
+This is one metadata sample only. It does not establish the complete English shard inventory, Hindi shard metadata, row-level source provenance, or legal approval. No file was downloaded and no corpus was trained.
