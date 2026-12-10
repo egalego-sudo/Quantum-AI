@@ -1,0 +1,174 @@
+name: QUANTUM AI Full Source Recovery Archive
+
+on:
+  workflow_dispatch:
+    inputs:
+      include_all_release_assets:
+        description: Download and archive every asset from every published GitHub Release (about 7.6 GB at the 2026-12-11 inventory)
+        required: true
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: quantum-ai-full-source-recovery
+  cancel-in-progress: false
+
+jobs:
+  recovery-archive:
+    name: Build source, Git history, LFS and release-asset recovery bundle
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - name: Checkout complete repository with Git LFS
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          lfs: true
+          persist-credentials: false
+
+      - name: Install Git LFS and archive utilities
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y git-lfs zstd
+          git lfs install --local
+          git lfs fetch --all origin
+          git lfs pull
+          git lfs fsck
+
+      - name: Create source snapshot, Git history bundle and LFS object archive
+        shell: bash
+        run: |
+          set -euo pipefail
+          OUT="$RUNNER_TEMP/quantum-source-recovery"
+          mkdir -p "$OUT"
+          printf '%s\n' "$GITHUB_SHA" > "$OUT/SOURCE-COMMIT.txt"
+          git rev-parse 'HEAD^{tree}' > "$OUT/SOURCE-TREE-SHA.txt"
+          git ls-tree -rl HEAD > "$OUT/SOURCE-TREE-MANIFEST.txt"
+          git status --short
+          git bundle create "$OUT/QUANTUM-AI-GIT-HISTORY.bundle" --all
+          git bundle verify "$OUT/QUANTUM-AI-GIT-HISTORY.bundle"
+          tar -czf "$OUT/QUANTUM-AI-SOURCE-TREE.tar.gz" \
+            --exclude='./.git' \
+            --exclude='./.env' --exclude='./.env.local' --exclude='./.env.production' \
+            --exclude='*/.env' --exclude='*/.env.local' --exclude='*/.env.production' \
+            --exclude='*.jks' --exclude='*.keystore' \
+            .
+          if [ -d .git/lfs/objects ] && find .git/lfs/objects -type f -print -quit | grep -q .; then
+            tar -czf "$OUT/QUANTUM-AI-GIT-LFS-OBJECTS.tar.gz" -C .git/lfs objects
+          else
+            mkdir -p "$RUNNER_TEMP/empty-lfs"
+            tar -czf "$OUT/QUANTUM-AI-GIT-LFS-OBJECTS.tar.gz" -C "$RUNNER_TEMP/empty-lfs" .
+          fi
+          git lfs ls-files --long > "$OUT/GIT-LFS-TRACKED-FILES.txt"
+          cp "$OUT/GIT-LFS-TRACKED-FILES.txt" "$RUNNER_TEMP/GIT-LFS-TRACKED-FILES.txt"
+          echo "SOURCE_RECOVERY_OUT=$OUT" >> "$GITHUB_ENV"
+
+      - name: Download every published release asset and verify its inventory
+        if: inputs.include_all_release_assets == true
+        shell: bash
+        run: |
+          set -euo pipefail
+          OUT="$RUNNER_TEMP/quantum-source-recovery"
+          ROOT="$RUNNER_TEMP/quantum-release-assets"
+          mkdir -p "$ROOT"
+          gh release list --repo "$GITHUB_REPOSITORY" --limit 1000 --json tagName > "$RUNNER_TEMP/release-tags.json"
+          python3 - "$RUNNER_TEMP/release-tags.json" "$ROOT" "$OUT" <<'PY'
+          import hashlib, json, pathlib, subprocess, sys
+          tags = [x["tagName"] for x in json.load(open(sys.argv[1], encoding="utf-8"))]
+          root, out = pathlib.Path(sys.argv[2]), pathlib.Path(sys.argv[3])
+          if not tags:
+              raise SystemExit("No published releases were returned; refusing to create an incomplete release backup.")
+          inventory = []
+          for index, tag in enumerate(tags, 1):
+              release = json.loads(subprocess.check_output(
+                  ["gh", "api", f"repos/{__import__('os').environ['GITHUB_REPOSITORY']}/releases/tags/{tag}"],
+                  text=True
+              ))
+              assets = release.get("assets", [])
+              target = root / tag
+              target.mkdir(parents=True, exist_ok=True)
+              if assets:
+                  subprocess.run(
+                      ["gh", "release", "download", tag, "--repo", __import__('os').environ["GITHUB_REPOSITORY"], "--dir", str(target)],
+                      check=True
+                  )
+              expected = {a["name"] for a in assets}
+              actual = {p.name for p in target.iterdir() if p.is_file()}
+              if actual != expected:
+                  raise SystemExit(f"Asset inventory mismatch for {tag}: expected={sorted(expected)}, downloaded={sorted(actual)}")
+              for asset in assets:
+                  path = target / asset["name"]
+                  digest = hashlib.sha256(path.read_bytes()).hexdigest()
+                  if path.stat().st_size != asset["size"]:
+                      raise SystemExit(f"Size mismatch for {tag}/{asset['name']}")
+                  inventory.append({
+                      "release_tag": tag,
+                      "asset_name": asset["name"],
+                      "relative_path": str(path.relative_to(root)),
+                      "size_bytes": path.stat().st_size,
+                      "sha256": digest,
+                      "download_url": asset["browser_download_url"],
+                  })
+              print(f"[{index}/{len(tags)}] verified {len(assets)} assets for {tag}", flush=True)
+          summary = {
+              "repository": __import__('os').environ["GITHUB_REPOSITORY"],
+              "release_count": len(tags),
+              "asset_count": len(inventory),
+              "total_asset_bytes": sum(x["size_bytes"] for x in inventory),
+              "assets": inventory,
+          }
+          (out / "RELEASE-ASSET-INVENTORY.json").write_text(
+              json.dumps(summary, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+          )
+          PY
+          tar --zstd -cf "$OUT/QUANTUM-AI-ALL-PUBLISHED-RELEASE-ASSETS.tar.zst" -C "$ROOT" .
+
+      - name: Record recovery provenance and checksums
+        shell: bash
+        run: |
+          set -euo pipefail
+          OUT="$RUNNER_TEMP/quantum-source-recovery"
+          python3 - "$OUT" <<'PY'
+          import json, os, pathlib, subprocess, sys
+          out = pathlib.Path(sys.argv[1])
+          lfs = (out / "GIT-LFS-TRACKED-FILES.txt").read_text(encoding="utf-8").splitlines()
+          release_file = out / "RELEASE-ASSET-INVENTORY.json"
+          releases = json.loads(release_file.read_text(encoding="utf-8")) if release_file.exists() else None
+          metadata = {
+              "repository": os.environ["GITHUB_REPOSITORY"],
+              "source_commit": os.environ["GITHUB_SHA"],
+              "workflow_run_id": os.environ["GITHUB_RUN_ID"],
+              "workflow_run_attempt": os.environ["GITHUB_RUN_ATTEMPT"],
+              "git_lfs_tracked_file_count": len([x for x in lfs if x.strip()]),
+              "release_assets_included": releases is not None,
+              "release_count": releases["release_count"] if releases else None,
+              "release_asset_count": releases["asset_count"] if releases else None,
+              "release_asset_total_bytes": releases["total_asset_bytes"] if releases else None,
+              "notes": [
+                  "Source tree is a working-tree snapshot with fetched LFS content.",
+                  "Git history is a separate verified bundle.",
+                  "LFS objects are a separate archive; the tracked-pointer list is included.",
+                  "Published release binaries are separate from source and are included only when the dispatch input is true.",
+                  "Secrets and local environment files are intentionally excluded."
+              ]
+          }
+          (out / "RECOVERY-METADATA.json").write_text(json.dumps(metadata, indent=2) + "\n", encoding="utf-8")
+          PY
+          (cd "$OUT" && find . -maxdepth 1 -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS)
+          du -h "$OUT"/*
+
+      - name: Upload complete recovery bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: QUANTUM-AI-FULL-SOURCE-RECOVERY
+          path: ${{ runner.temp }}/quantum-source-recovery/
+          if-no-files-found: error
+          retention-days: 90
+          compression-level: 0
