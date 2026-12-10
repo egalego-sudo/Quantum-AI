@@ -167,5 +167,36 @@ class EvaluationTests(unittest.TestCase):
                 evaluate_checkpoint(checkpoint, corpus, "heldout-hi-en", manifest, torch.device("cpu"), generation_tokens=0)
 
 
+    def test_evaluation_rejects_reuse_in_nested_ppo_parent_alignment(self):
+        with tempfile.TemporaryDirectory() as directory:
+            checkpoint, corpus, manifest = self._fixtures(Path(directory))
+            payload = torch.load(checkpoint, map_location="cpu", weights_only=True)
+            payload["alignment"] = {
+                "method": "PPO",
+                "parent_alignment": {"method": "DPO", "validation_preference_dataset": {
+                    "id": "earlier-validation",
+                    "sha256": hashlib.sha256(corpus.read_bytes()).hexdigest(),
+                }},
+                "reward_model_training_dataset": {
+                    "id": "reward-train", "sha256": "c" * 64,
+                },
+                "reward_model_validation_dataset": {
+                    "id": "reward-validation", "sha256": "d" * 64,
+                },
+            }
+            torch.save(payload, checkpoint)
+            with self.assertRaisesRegex(ValueError, "parent_alignment.validation_preference_dataset"):
+                evaluate_checkpoint(checkpoint, corpus, "heldout-hi-en", manifest, torch.device("cpu"), generation_tokens=0)
+
+    def test_evaluation_rejects_malformed_nested_alignment_artifact(self):
+        with tempfile.TemporaryDirectory() as directory:
+            checkpoint, corpus, manifest = self._fixtures(Path(directory))
+            payload = torch.load(checkpoint, map_location="cpu", weights_only=True)
+            payload["alignment"] = {"parent_alignment": {"preference_dataset": {"id": "missing-hash"}}}
+            torch.save(payload, checkpoint)
+            with self.assertRaisesRegex(ValueError, "parent_alignment.preference_dataset"):
+                evaluate_checkpoint(checkpoint, corpus, "heldout-hi-en", manifest, torch.device("cpu"), generation_tokens=0)
+
+
 if __name__ == "__main__":
     unittest.main()
