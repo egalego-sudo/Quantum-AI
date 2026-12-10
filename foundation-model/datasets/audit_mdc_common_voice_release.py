@@ -96,7 +96,7 @@ def _clip_path(root: Path, relative: str) -> Path:
     if not relative or not relative.strip():
         raise ValueError("metadata contains an empty clip path")
     posix = PurePosixPath(relative)
-    if posix.is_absolute() or any(part in {"", ".", ".."} for part in posix.parts):
+    if "\\" in relative or posix.is_absolute() or any(part in {"", ".", ".."} for part in posix.parts):
         raise ValueError("metadata contains an unsafe clip path")
     if len(posix.parts) != 1 or posix.suffix.lower() != ".mp3":
         raise ValueError("Common Voice path must be a clip filename ending in .mp3")
