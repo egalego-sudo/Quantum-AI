@@ -53,21 +53,13 @@ object PdfOcrExtractor {
                         val image = InputImage.fromBitmap(bitmap, 0)
                         val latin = latinRecognizer.process(image).awaitResult()
                         val devanagari = devanagariRecognizer.process(image).awaitResult()
-                        data class OcrLine(val top: Int, val left: Int, val text: String)
-                        val lines = buildList {
-                            latin.textBlocks.flatMap { it.lines }.forEach { line ->
-                                if (line.text.none { it in '\u0900'..'\u097F' }) {
-                                    add(OcrLine(line.boundingBox?.top ?: 0, line.boundingBox?.left ?: 0, line.text))
-                                }
-                            }
-                            devanagari.textBlocks.flatMap { it.lines }.forEach { line ->
-                                if (line.text.any { it in '\u0900'..'\u097F' }) {
-                                    add(OcrLine(line.boundingBox?.top ?: 0, line.boundingBox?.left ?: 0, line.text))
-                                }
-                            }
+                        val latinLines = latin.textBlocks.flatMap { it.lines }.map { line ->
+                            PdfOcrLine(line.boundingBox?.top ?: 0, line.boundingBox?.left ?: 0, line.text)
                         }
-                        val pageText = lines.sortedWith(compareBy<OcrLine> { it.top }.thenBy { it.left })
-                            .joinToString("\n") { it.text }.trim()
+                        val devanagariLines = devanagari.textBlocks.flatMap { it.lines }.map { line ->
+                            PdfOcrLine(line.boundingBox?.top ?: 0, line.boundingBox?.left ?: 0, line.text)
+                        }
+                        val pageText = mergePdfOcrLines(latinLines, devanagariLines)
                         if (pageText.isNotBlank()) {
                             val remaining = MAX_CHARS - output.length
                             if (remaining <= 0) break
@@ -109,4 +101,24 @@ object PdfOcrExtractor {
             if (continuation.isActive) continuation.cancel()
         }
     }
+}
+
+
+internal data class PdfOcrLine(val top: Int, val left: Int, val text: String)
+
+/** Keep each script from its matching recognizer and restore approximate page reading order. */
+internal fun mergePdfOcrLines(
+    latinLines: List<PdfOcrLine>,
+    devanagariLines: List<PdfOcrLine>
+): String {
+    val accepted = buildList {
+        latinLines.forEach { line ->
+            if (line.text.none { it in '\u0900'..'\u097F' }) add(line)
+        }
+        devanagariLines.forEach { line ->
+            if (line.text.any { it in '\u0900'..'\u097F' }) add(line)
+        }
+    }
+    return accepted.sortedWith(compareBy<PdfOcrLine> { it.top }.thenBy { it.left })
+        .joinToString("\n") { it.text }.trim()
 }
