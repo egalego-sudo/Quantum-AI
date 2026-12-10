@@ -61,7 +61,7 @@ class PdfOcrDeviceInstrumentedTest {
             )
             assertTrue(
                 "Devanagari OCR text was not found in the image-only PDF. Extracted: $extracted",
-                extracted.any { it in '\\u0900'..'\\u097F' }
+                extracted.any { it in '\u0900'..'\u097F' }
             )
         } finally {
             resolver.delete(uri, null, null)
