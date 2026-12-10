@@ -78,6 +78,15 @@ class DatasetManifestTests(unittest.TestCase):
         self.assertTrue(any("privacy_review=true" in error for error in errors))
         self.assertTrue(any("commercial_use_approved=true" in error for error in errors))
 
+    def test_approved_record_rejects_mutable_source_revision(self):
+        for revision in ("main", "v27.0", "0123456789abcdef"):
+            with self.subTest(revision=revision):
+                errors = validate_manifest({
+                    "manifest_version": 1,
+                    "datasets": [valid_record(source_revision=revision)],
+                })
+                self.assertTrue(any("immutable 40-character lowercase commit SHA" in error for error in errors))
+
     def test_evaluation_record_must_use_held_out_split(self):
         errors = validate_manifest({
             "manifest_version": 1,
