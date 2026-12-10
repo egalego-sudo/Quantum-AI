@@ -240,30 +240,28 @@ preference-corpus SHA-256.
 
 ```bash
 python foundation-model/reward_model.py --checkpoint ./quantum-sft.pt \
-  --preference-file ./reviewed-preferences.jsonl --dataset-id reviewed-prefs-v1 \
-  --manifest ./reviewed-manifest.json --steps 2000 --output ./reward.pt
+  --preference-file ./reviewed-preferences-train.jsonl --dataset-id reviewed-prefs-train-v1 \
+  --validation-file ./reviewed-preferences-validation.jsonl --validation-dataset-id reviewed-prefs-validation-v1 \
+  --manifest ./combined-reviewed-manifest.json --steps 2000 --output ./reward.pt
 ```
 
 `train_dpo.py` runs offline DPO against a frozen reference copy of the
 starting policy. `train_ppo.py` samples response rollouts, scores them with
 the trained reward model, and performs clipped policy/value optimization
-with a learned prompt-value head. All three governed alignment trainers now
-read the exact manifest-approved JSONL bytes through a no-follow stable
-snapshot before parsing; the default input-size limit is 64 MiB and can be
-changed with `--max-dataset-mb`. Their current 90/10 random row split is an
-internal training diagnostic only, not an independently sourced validation
-benchmark; near-duplicate or related examples can still cross that split.
-Do not use these internal validation losses as final generalization claims.
+with a learned prompt-value head. Reward-model and DPO training require
+separate approved training and validation preference JSONL artifacts; they
+never select checkpoints using rows drawn from the training file. Both files
+are read from no-follow stable snapshots and their hashes are checked against
+the manifest. The default per-file input-size limit is 64 MiB and can be
+changed with `--max-dataset-mb`. PPO currently reports training-rollout reward
+only; it does not claim an independent validation score. Keep final test data
+separate from both training and checkpoint-selection validation.
 
 ```bash
 python foundation-model/train_dpo.py --checkpoint ./quantum-sft.pt \
-  --preference-file ./reviewed-preferences.jsonl --dataset-id reviewed-prefs-v1 \
-  --manifest ./reviewed-manifest.json --steps 1000 --output ./quantum-dpo.pt
-
-python foundation-model/train_ppo.py --checkpoint ./quantum-dpo.pt \
-  --reward-checkpoint ./reward.pt --prompt-file ./reviewed-prompts.jsonl \
-  --dataset-id reviewed-prompts-v1 --manifest ./reviewed-manifest.json \
-  --steps 100 --output ./quantum-ppo.pt
+  --preference-file ./reviewed-preferences-train.jsonl --dataset-id reviewed-prefs-train-v1 \
+  --validation-file ./reviewed-preferences-validation.jsonl --validation-dataset-id reviewed-prefs-validation-v1 \
+  --manifest ./combined-reviewed-manifest.json --steps 1000 --output ./quantum-dpo.pt
 ```
 
 The PPO implementation is an episodic research baseline with a scalar
