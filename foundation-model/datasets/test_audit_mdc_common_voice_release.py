@@ -42,6 +42,10 @@ class MdcCommonVoiceAuditTests(unittest.TestCase):
             self.assertFalse(report["evaluation_permitted"])
             self.assertEqual(report["speaker_leakage_check"], "no_overlap_in_supplied_client_ids")
             self.assertEqual(len(report["archive"]["computed_sha256"]), 64)
+            self.assertEqual(
+                report["archive_to_extracted_tree_binding"],
+                "NOT_VERIFIED_BY_THIS_TOOL",
+            )
             self.assertEqual(len(report["splits"]), 3)
             self.assertEqual(report["splits"][0]["matched_nonempty_audio"], 1)
 
