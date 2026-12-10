@@ -192,7 +192,7 @@ def train_ppo(args) -> Path:
     payload["alignment"] = {
         "method": "PPO",
         "reward_checkpoint_sha256": hashlib.sha256(reward_path.read_bytes()).hexdigest(),
-        "prompt_dataset": {"id": record["id"], "sha256": prompt_hash, "license_id": record["license_id"], "source_url": record["source_url"]},
+        "prompt_dataset": {"id": record["id"], "sha256": prompt_hash, "usage": record["usage"], "split": record["split"], "license_id": record["license_id"], "source_url": record["source_url"]},
         "steps": args.steps, "ppo_epochs": args.ppo_epochs, "clip_epsilon": args.clip_epsilon,
         "best_mean_rollout_reward": best_reward, "seed": args.seed,
         "rollout_mode": "sampled episodic response; scalar reward and prompt-value baseline",
