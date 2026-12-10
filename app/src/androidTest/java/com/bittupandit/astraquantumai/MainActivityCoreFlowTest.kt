@@ -55,6 +55,18 @@ class MainActivityCoreFlowTest {
     val composeRule = createAndroidComposeRule<MainActivity>()
 
     @Test
+    fun filesScreenAlwaysShowsAnalysisFeedbackAndDisablesAnalyzeWithoutSelection() {
+        composeRule.waitUntil(timeoutMillis = 15_000) {
+            composeRule.onAllNodesWithText("Memory", substring = false).fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithTag("main_navigation").performScrollToNode(hasTestTag("nav_Files"))
+        composeRule.onNodeWithTag("nav_Files").performClick()
+        composeRule.onNodeWithText("QUANTUM AI FILE INTELLIGENCE").fetchSemanticsNode()
+        composeRule.onNodeWithTag("file_analysis_status").fetchSemanticsNode()
+        composeRule.onNodeWithText("AI से विश्लेषण").assertIsNotEnabled()
+    }
+
+    @Test
     fun chatNavigationAndPrivateMemorySurviveActivityRecreation() {
         composeRule.waitUntil(timeoutMillis = 15_000) {
             composeRule.onAllNodesWithText("Memory", substring = false).fetchSemanticsNodes().isNotEmpty()
