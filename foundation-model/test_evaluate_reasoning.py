@@ -46,8 +46,8 @@ class ReasoningBenchmarkTests(unittest.TestCase):
         torch.save({
             "format": "quantum-gpt-research-v1", "tokenizer": "utf8-byte-v1",
             "config": model.config_dict(), "state_dict": model.state_dict(),
-            "dataset": {"id": "reasoning-training-fixture", "sha256": "a" * 64},
-            "evaluation_dataset": {"id": "reasoning-selection-validation", "sha256": "b" * 64},
+            "dataset": {"id": "reasoning-training-fixture", "sha256": "a" * 64, "usage": "train", "split": "train"},
+            "evaluation_dataset": {"id": "reasoning-selection-validation", "sha256": "b" * 64, "usage": "evaluate", "split": "validation"},
             "training": {"steps": 1}, "seed": 1,
         }, checkpoint)
         return checkpoint, task_file, manifest
