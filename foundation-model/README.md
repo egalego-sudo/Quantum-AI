@@ -48,9 +48,9 @@ The script first checks `foundation-model/datasets/manifest.json` (or `--manifes
 The evaluation CLI measures byte-level next-token cross-entropy, perplexity,
 next-token accuracy, evaluation throughput, and autoregressive generation
 throughput. It requires a separate, human-approved manifest record with
-`usage=evaluate` and `split=test`; the test artifact must differ from both
-the checkpoint's training corpus and its checkpoint-selection validation
-corpus. The exact artifact SHA-256 is checked before evaluation. Keep this
+`usage=evaluate` and `split=test`; the test artifact must differ from the
+checkpoint's pretraining and checkpoint-selection corpora, plus any reward,
+preference, DPO, or PPO dataset provenance recorded in its alignment metadata. The exact artifact SHA-256 is checked before evaluation. Keep this
 final test corpus untouched until model selection is complete.
 
 ```bash
@@ -236,7 +236,7 @@ python foundation-model/train.py --text-file ./prepared/instructions.txt --datas
 `reward_model.py` trains a Bradley-Terry pairwise reward model from approved
 JSONL records containing exactly `id`, `prompt`, `chosen`, and
 `rejected`. It saves a reward checkpoint tied to the source model and
-preference-corpus SHA-256.
+training and independent validation preference-corpus SHA-256 values. Repeated IDs or exact prompt/chosen/rejected triples across the two files are rejected.
 
 ```bash
 python foundation-model/reward_model.py --checkpoint ./quantum-sft.pt \
@@ -250,7 +250,7 @@ starting policy. `train_ppo.py` samples response rollouts, scores them with
 the trained reward model, and performs clipped policy/value optimization
 with a learned prompt-value head. Reward-model and DPO training require
 separate approved training and validation preference JSONL artifacts; they
-never select checkpoints using rows drawn from the training file. Both files
+never select checkpoints using rows drawn from the training file. Repeated example IDs and exact prompt/chosen/rejected duplicates across the two files are rejected. Both files
 are read from no-follow stable snapshots and their hashes are checked against
 the manifest. The default per-file input-size limit is 64 MiB and can be
 changed with `--max-dataset-mb`. PPO currently reports training-rollout reward
