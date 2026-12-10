@@ -20,14 +20,16 @@ This document tracks only the three gates that remained after PR #92. It does no
 ### Automation added in this follow-up
 Run **Actions → QUANTUM AI Full Source Recovery Archive → Run workflow** on `main`, leaving `include_all_release_assets=true`. The workflow downloads and size-checks every published release asset, computes SHA-256 values, verifies the Git bundle and uploads one recovery artifact named `QUANTUM-AI-FULL-SOURCE-RECOVERY`.
 
-At the 2026-12-11 inventory, the public repository exposed 64 releases, 514 assets and 7,647,727,329 bytes of release assets. This is an inventory snapshot, not proof that the archive has been produced. The gate is complete only after the workflow succeeds, the artifact is downloaded, and its SHA256SUMS and internal inventories are verified.
+At the 2026-12-11 inventory, the public repository exposed 64 releases, 514 assets and 7,647,727,329 bytes of release assets. The workflow completed successfully on `main` commit `b0466ffef286fdf533723fa57171b9d7abd8f649` (run `48651210436`); all nine job steps passed, including Git bundle verification, Git LFS integrity, release-asset inventory/size checks, checksum generation and artifact upload. GitHub reports artifact `QUANTUM-AI-FULL-SOURCE-RECOVERY` (ID `16459076753`, 5,005,949,632 bytes). The remaining gate is to download the artifact and independently verify `SHA256SUMS` and its internal inventories; successful upload alone does not prove a usable restore.
+
+The checked-in source manifest had been pinned to the earlier `67b9a9ad19a0f3462b808af13a209f2e1d825eb6` commit and therefore did not describe the recovery run's source. This change regenerates it against the exact `main` recovery baseline `b0466ffef286fdf533723fa57171b9d7abd8f649`: 259 files, 50 directories, 309 tree entries, no truncated tree and no non-file entries. It intentionally describes the immutable recovery baseline, not this follow-up PR's added changes.
 
 ## 2. Scanned-PDF OCR on Android
 
 ### Instrumented test added
 `PdfOcrDeviceInstrumentedTest` creates an image-only PDF (not a text-layer PDF), stores it through MediaStore, and invokes the real `PdfOcrExtractor.extract` path. It checks for both Latin-script and Devanagari output and removes its temporary PDF afterward.
 
-The existing Capability CI emulator job runs Android instrumentation tests. A passing emulator run proves this generated regression fixture on that emulator only.
+The existing Capability CI emulator job runs Android instrumentation tests. Run `48644387286` completed successfully; its Android emulator instrumentation job and all listed steps passed. This proves the generated regression fixture on that emulator only.
 
 ### Physical handset acceptance still required
 On the owner's actual Android phone:
@@ -55,8 +57,8 @@ AI-assisted inspection, including this assistant's own reading, is not an indepe
 
 | Gate | Code / preparation | External acceptance |
 |---|---|---|
-| Source archive | Workflow added | Pending successful run, artifact download and checksum verification |
-| Scanned-PDF OCR | Instrumented image-only PDF test added | Pending CI result and physical handset evidence |
-| Benchmark v2 | Existing 37-pair worksheet retained; review request prepared | Pending two independent human reviewers and maintainer approval |
+| Source archive | Workflow executed successfully; recovery artifact uploaded (run `48651210436`) | Artifact download and independent checksum/inventory verification pending |
+| Scanned-PDF OCR | Image-only PDF instrumentation test added; emulator run `48644387286` passed | Physical handset evidence and real scanned-PDF acceptance pending |
+| Benchmark v2 | Existing 37-pair worksheet retained | No PR #86 reviews or requested reviewers recorded; two independent human reviews and maintainer approval pending |
 
 **No production benchmark promotion, source deletion, signing-key change, release publication or deployment is authorized by this follow-up.**

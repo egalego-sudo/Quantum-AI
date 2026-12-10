@@ -47,8 +47,9 @@ jobs:
       # On main pushes, also produce an installable release APK when the persistent signing key is configured.
       # This is an artifact-only build; public release publishing remains separately gated below.
       SIGNED_APK_BUILD_APPROVED: ${{ (github.event_name == 'push' && secrets.ASTRA_KEYSTORE_BASE64 != '' && secrets.ASTRA_KEYSTORE_PASSWORD != '' && secrets.ASTRA_KEY_PASSWORD != '') || (github.event_name == 'workflow_dispatch' && inputs.build_signed_apk == true) }}
-      # Every successful push to main publishes its verified signed update; manual dispatch still requires explicit approval.
-      RELEASE_PUBLISH_APPROVED: ${{ (github.event_name == 'push') || (github.event_name == 'workflow_dispatch' && inputs.publish_release == true) }}
+      # Public release publication requires an explicit manual workflow_dispatch approval.
+      # A push to main may build and upload CI artifacts, but must never publish a GitHub Release.
+      RELEASE_PUBLISH_APPROVED: ${{ github.event_name == 'workflow_dispatch' && inputs.publish_release == true }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4

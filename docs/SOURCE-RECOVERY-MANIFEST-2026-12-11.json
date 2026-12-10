@@ -2,20 +2,20 @@
   "schema_version": 1,
   "repository": "egalego-sudo/Quantum-AI",
   "source_ref": "main",
-  "source_commit": "67b9a9ad19a0f3462b808af13a209f2e1d825eb6",
+  "source_commit": "b0466ffef286fdf533723fa57171b9d7abd8f649",
   "generated_on": "2026-12-11",
   "inventory_complete": true,
   "github_tree_truncated": false,
-  "tree_entries": 304,
-  "file_count": 254,
+  "tree_entries": 309,
+  "file_count": 259,
   "directory_count": 50,
   "non_file_entries": [],
   "files": [
     {
       "path": ".github/scripts/run-emulator-tests.sh",
       "mode": "100644",
-      "blob_sha": "a23f8ebe43036d4e5f5b026f61ff9ab732698d64",
-      "size_bytes": 2348
+      "blob_sha": "b4986046eac91f29ffc5bfcb0dfc826ed3f8556c",
+      "size_bytes": 3637
     },
     {
       "path": ".github/workflows/agent-engine.yml",
@@ -54,6 +54,12 @@
       "size_bytes": 5914
     },
     {
+      "path": ".github/workflows/source-recovery-archive.yml",
+      "mode": "100644",
+      "blob_sha": "70cac42a04528c2824d598f82bd779f7693c5025",
+      "size_bytes": 8192
+    },
+    {
       "path": ".github/workflows/website-tests.yml",
       "mode": "100644",
       "blob_sha": "a1f912ff51a7bf2b79556a1307c17b0129dc73ca",
@@ -66,12 +72,6 @@
       "size_bytes": 428
     },
     {
-      "path": "ApkPatchLibrary/THIRD_PARTY_LICENSE_APACHE-2.0.txt",
-      "mode": "100644",
-      "blob_sha": "d645695673349e3947e8e5ae42332d0ac3164cd7",
-      "size_bytes": 11358
-    },
-    {
       "path": "ApkPatchLibrary/build.gradle.kts",
       "mode": "100644",
       "blob_sha": "d3dac652caf62a9758d3a8a07edb0105c028a9a4",
@@ -82,12 +82,6 @@
       "mode": "100644",
       "blob_sha": "61eb70a27e1fff70ad0705f288ff747aea086c98",
       "size_bytes": 169
-    },
-    {
-      "path": "ApkPatchLibrary/src/main/cpp/CMakeLists.txt",
-      "mode": "100644",
-      "blob_sha": "d66a83808507e4224597527de850fb2daa2a3ea4",
-      "size_bytes": 1860
     },
     {
       "path": "ApkPatchLibrary/src/main/cpp/apk_patch_jni.c",
@@ -108,16 +102,16 @@
       "size_bytes": 2288
     },
     {
-      "path": "ApkPatchLibrary/src/main/cpp/bzip2/LICENSE",
-      "mode": "100644",
-      "blob_sha": "81a37eab7a5be1a34456f38adb74928cc9073e9b",
-      "size_bytes": 1896
-    },
-    {
       "path": "ApkPatchLibrary/src/main/cpp/bzip2/blocksort.c",
       "mode": "100644",
       "blob_sha": "92d81fe287eaec21c78b1fe8557bdf60929dc217",
       "size_bytes": 30713
+    },
+    {
+      "path": "ApkPatchLibrary/src/main/cpp/bzip2/bzlib_private.h",
+      "mode": "100644",
+      "blob_sha": "3755a6f701ec1b9276f90a8404eda541dac0385d",
+      "size_bytes": 13239
     },
     {
       "path": "ApkPatchLibrary/src/main/cpp/bzip2/bzlib.c",
@@ -130,12 +124,6 @@
       "mode": "100644",
       "blob_sha": "8966a6c5804e87a37354e28882117af0876fa0d2",
       "size_bytes": 6240
-    },
-    {
-      "path": "ApkPatchLibrary/src/main/cpp/bzip2/bzlib_private.h",
-      "mode": "100644",
-      "blob_sha": "3755a6f701ec1b9276f90a8404eda541dac0385d",
-      "size_bytes": 13239
     },
     {
       "path": "ApkPatchLibrary/src/main/cpp/bzip2/compress.c",
@@ -162,6 +150,12 @@
       "size_bytes": 6986
     },
     {
+      "path": "ApkPatchLibrary/src/main/cpp/bzip2/LICENSE",
+      "mode": "100644",
+      "blob_sha": "81a37eab7a5be1a34456f38adb74928cc9073e9b",
+      "size_bytes": 1896
+    },
+    {
       "path": "ApkPatchLibrary/src/main/cpp/bzip2/randtable.c",
       "mode": "100644",
       "blob_sha": "bdc6d4a4cc9a652bf0018a533431df2d732cd607",
@@ -172,6 +166,12 @@
       "mode": "100644",
       "blob_sha": "a4bf451b6196d3f7dd08357b805f14395bd60bdd",
       "size_bytes": 433
+    },
+    {
+      "path": "ApkPatchLibrary/src/main/cpp/CMakeLists.txt",
+      "mode": "100644",
+      "blob_sha": "d66a83808507e4224597527de850fb2daa2a3ea4",
+      "size_bytes": 1860
     },
     {
       "path": "ApkPatchLibrary/src/main/cpp/com_cundong_utils_PatchUtils.h",
@@ -192,10 +192,10 @@
       "size_bytes": 4417
     },
     {
-      "path": "README.md",
+      "path": "ApkPatchLibrary/THIRD_PARTY_LICENSE_APACHE-2.0.txt",
       "mode": "100644",
-      "blob_sha": "ecb33ff9a557cdbf41f69907693bdb6461ac7704",
-      "size_bytes": 8867
+      "blob_sha": "d645695673349e3947e8e5ae42332d0ac3164cd7",
+      "size_bytes": 11358
     },
     {
       "path": "app/build.gradle.kts",
@@ -214,6 +214,12 @@
       "mode": "100644",
       "blob_sha": "9b92a5b378896da984998399ceb6fa6c691b81e0",
       "size_bytes": 12956
+    },
+    {
+      "path": "app/src/androidTest/java/com/bittupandit/astraquantumai/PdfOcrDeviceInstrumentedTest.kt",
+      "mode": "100644",
+      "blob_sha": "c8c1453932feae11b37c7395360fd295aa28658a",
+      "size_bytes": 3977
     },
     {
       "path": "app/src/debug/AndroidManifest.xml",
@@ -338,8 +344,8 @@
     {
       "path": "app/src/main/java/com/bittupandit/astraquantumai/PdfOcrExtractor.kt",
       "mode": "100644",
-      "blob_sha": "9f299914373f5f0bfc258069a3cf9a35a48c8402",
-      "size_bytes": 5878
+      "blob_sha": "d7789f61dbe7e84c961ac9a1015feff1db974596",
+      "size_bytes": 6091
     },
     {
       "path": "app/src/main/java/com/bittupandit/astraquantumai/PeriodicTableCatalog.kt",
@@ -492,6 +498,12 @@
       "size_bytes": 1713
     },
     {
+      "path": "app/src/test/java/com/bittupandit/astraquantumai/PdfOcrExtractorTest.kt",
+      "mode": "100644",
+      "blob_sha": "ac9e6ac2332778f8f64ac454f3a90a90fb3e909c",
+      "size_bytes": 2016
+    },
+    {
       "path": "app/src/test/java/com/bittupandit/astraquantumai/PreviewSecurityPolicyTest.kt",
       "mode": "100644",
       "blob_sha": "a315cd443a77cfea8ed4921db7193e75cfb83cab",
@@ -564,24 +576,6 @@
       "size_bytes": 947
     },
     {
-      "path": "backend/README.md",
-      "mode": "100644",
-      "blob_sha": "5874fc157f27807111be4216fd75f9b74061c5e7",
-      "size_bytes": 16317
-    },
-    {
-      "path": "backend/agents/CHECKPOINT.md",
-      "mode": "100644",
-      "blob_sha": "8fb7efe1b720d8074f96ea555032ef51e20704ac",
-      "size_bytes": 3286
-    },
-    {
-      "path": "backend/agents/README.md",
-      "mode": "100644",
-      "blob_sha": "db312a7577ee4b6e6b663dab8e23f45991e776fd",
-      "size_bytes": 6751
-    },
-    {
       "path": "backend/agents/agent-engine.js",
       "mode": "100644",
       "blob_sha": "0ff7d06c9c706232bc609862f2f78619aa208bbb",
@@ -626,14 +620,26 @@
     {
       "path": "backend/agents/agent-preview.js",
       "mode": "100644",
-      "blob_sha": "e58679c0f774fc5d5da281e42e61262acff01adb",
-      "size_bytes": 9836
+      "blob_sha": "7bab7406326d419652de646836828275b786900f",
+      "size_bytes": 10077
     },
     {
       "path": "backend/agents/agent-preview.test.js",
       "mode": "100644",
-      "blob_sha": "bc70fe9b01113c2c2df6cf9f0b2d25aee96adfb4",
-      "size_bytes": 5831
+      "blob_sha": "273d3eb79d2dbf04798c758f2ac2b4cabe140f64",
+      "size_bytes": 6654
+    },
+    {
+      "path": "backend/agents/CHECKPOINT.md",
+      "mode": "100644",
+      "blob_sha": "8fb7efe1b720d8074f96ea555032ef51e20704ac",
+      "size_bytes": 3286
+    },
+    {
+      "path": "backend/agents/README.md",
+      "mode": "100644",
+      "blob_sha": "db312a7577ee4b6e6b663dab8e23f45991e776fd",
+      "size_bytes": 6751
     },
     {
       "path": "backend/arxiv-atom.js",
@@ -858,6 +864,12 @@
       "size_bytes": 1206
     },
     {
+      "path": "backend/README.md",
+      "mode": "100644",
+      "blob_sha": "5874fc157f27807111be4216fd75f9b74061c5e7",
+      "size_bytes": 16317
+    },
+    {
       "path": "backend/reasoning-engine-routing.test.js",
       "mode": "100644",
       "blob_sha": "e95f5f9ab8cdd868dfb657bc6e63a46e2e77d3a2",
@@ -1044,6 +1056,12 @@
       "size_bytes": 4861
     },
     {
+      "path": "docs/GPT6-REMAINING-ACCEPTANCE-2026-12-11.md",
+      "mode": "100644",
+      "blob_sha": "4366e506379d0cebb8d32beccd42774ea4dbe586",
+      "size_bytes": 4674
+    },
+    {
       "path": "docs/HANDOFF.md",
       "mode": "100644",
       "blob_sha": "46a6d07cb05c51d58a67c5e89d7252d5aed8e79b",
@@ -1076,8 +1094,8 @@
     {
       "path": "docs/MASTER-EXECUTION-PLAN.md",
       "mode": "100644",
-      "blob_sha": "b552c920bcd4859d4bff325360e92174815cee98",
-      "size_bytes": 9362
+      "blob_sha": "cf54c27e2083a58e445ac0367ba9b168037b7a51",
+      "size_bytes": 9582
     },
     {
       "path": "docs/PR-81-BOUNDED-AI-FOUNDATIONS.md",
@@ -1088,8 +1106,8 @@
     {
       "path": "docs/PR-81-REMAINING-ACCEPTANCE.md",
       "mode": "100644",
-      "blob_sha": "23d5749c9341a811ba551e85abc2e9c9e4e82544",
-      "size_bytes": 6049
+      "blob_sha": "e0c934f0a3b18f494f43b548b7478e9e3d4cd122",
+      "size_bytes": 7438
     },
     {
       "path": "docs/PR-81-SANGRAHA-CANDIDATE-AUDIT.md",
@@ -1116,28 +1134,22 @@
       "size_bytes": 2189
     },
     {
-      "path": "foundation-model/README.md",
+      "path": "docs/SOURCE-RECOVERY-MANIFEST-2026-12-11.json",
       "mode": "100644",
-      "blob_sha": "09514ba81c0d58251469f25c796762d097397360",
-      "size_bytes": 20757
-    },
-    {
-      "path": "foundation-model/SYNTHETIC-TRAINING-SMOKE.md",
-      "mode": "100644",
-      "blob_sha": "f804161d2c586723667ca386902a3e914c278f10",
-      "size_bytes": 1051
-    },
-    {
-      "path": "foundation-model/alignment.py",
-      "mode": "100644",
-      "blob_sha": "d600b0775955f9ae50e802f268cf7523ac1a20ab",
-      "size_bytes": 4806
+      "blob_sha": "6f9e12216d5a1cea13acc71ea4171f5e5121016d",
+      "size_bytes": 48137
     },
     {
       "path": "foundation-model/alignment_provenance.py",
       "mode": "100644",
       "blob_sha": "907b8e7cdc213febe1ebf1e687bd89ef2adf97c2",
       "size_bytes": 1677
+    },
+    {
+      "path": "foundation-model/alignment.py",
+      "mode": "100644",
+      "blob_sha": "d600b0775955f9ae50e802f268cf7523ac1a20ab",
+      "size_bytes": 4806
     },
     {
       "path": "foundation-model/benchmark_quantized.py",
@@ -1156,36 +1168,6 @@
       "mode": "100644",
       "blob_sha": "ffc2809ce0add6bda2ce97514ac845b0bd970c8a",
       "size_bytes": 14268
-    },
-    {
-      "path": "foundation-model/datasets/CANDIDATE-CORPUS-REVIEW.md",
-      "mode": "100644",
-      "blob_sha": "b63458b11ecb6cf07cef866e1923de6ca4c0a872",
-      "size_bytes": 15862
-    },
-    {
-      "path": "foundation-model/datasets/G09-CORPUS-READINESS-2026-12-08.md",
-      "mode": "100644",
-      "blob_sha": "6bc1ab2e8eb004071782d40a7591714171113d92",
-      "size_bytes": 76325
-    },
-    {
-      "path": "foundation-model/datasets/MDC-HINDI-V27-METADATA-AUDIT.md",
-      "mode": "100644",
-      "blob_sha": "89c11b9bff07c24432f0c6ca644ed6918e0feac6",
-      "size_bytes": 6392
-    },
-    {
-      "path": "foundation-model/datasets/README.md",
-      "mode": "100644",
-      "blob_sha": "5f827a793563db8ec713cf5d4adca2f866ba2159",
-      "size_bytes": 9767
-    },
-    {
-      "path": "foundation-model/datasets/TATOEBA-CC0-IMPORTER.md",
-      "mode": "100644",
-      "blob_sha": "73c5b71b9956a8438fd5f128d0d226dd1f503a47",
-      "size_bytes": 2499
     },
     {
       "path": "foundation-model/datasets/__init__.py",
@@ -1218,6 +1200,12 @@
       "size_bytes": 1229
     },
     {
+      "path": "foundation-model/datasets/CANDIDATE-CORPUS-REVIEW.md",
+      "mode": "100644",
+      "blob_sha": "b63458b11ecb6cf07cef866e1923de6ca4c0a872",
+      "size_bytes": 15862
+    },
+    {
       "path": "foundation-model/datasets/drafts/README.md",
       "mode": "100644",
       "blob_sha": "64b548ae0c285a118776529201c473178b2ccc3c",
@@ -1230,10 +1218,22 @@
       "size_bytes": 4452
     },
     {
+      "path": "foundation-model/datasets/G09-CORPUS-READINESS-2026-12-08.md",
+      "mode": "100644",
+      "blob_sha": "6bc1ab2e8eb004071782d40a7591714171113d92",
+      "size_bytes": 76325
+    },
+    {
       "path": "foundation-model/datasets/manifest.json",
       "mode": "100644",
       "blob_sha": "886a08f9a18211945930d6cd042157b87cbb3ecc",
       "size_bytes": 46
+    },
+    {
+      "path": "foundation-model/datasets/MDC-HINDI-V27-METADATA-AUDIT.md",
+      "mode": "100644",
+      "blob_sha": "89c11b9bff07c24432f0c6ca644ed6918e0feac6",
+      "size_bytes": 6392
     },
     {
       "path": "foundation-model/datasets/prepare_corpus.py",
@@ -1252,6 +1252,18 @@
       "mode": "100644",
       "blob_sha": "880d6d7d7c898c2fa2207bf2a60e5334c3c99c2a",
       "size_bytes": 9564
+    },
+    {
+      "path": "foundation-model/datasets/README.md",
+      "mode": "100644",
+      "blob_sha": "5f827a793563db8ec713cf5d4adca2f866ba2159",
+      "size_bytes": 9767
+    },
+    {
+      "path": "foundation-model/datasets/TATOEBA-CC0-IMPORTER.md",
+      "mode": "100644",
+      "blob_sha": "73c5b71b9956a8438fd5f128d0d226dd1f503a47",
+      "size_bytes": 2499
     },
     {
       "path": "foundation-model/datasets/test_audit_common_voice_asr_subset.py",
@@ -1290,16 +1302,16 @@
       "size_bytes": 11304
     },
     {
-      "path": "foundation-model/evaluate.py",
-      "mode": "100644",
-      "blob_sha": "b466c17800449a61935a1b503fdbedf85d735de9",
-      "size_bytes": 8092
-    },
-    {
       "path": "foundation-model/evaluate_reasoning.py",
       "mode": "100644",
       "blob_sha": "1d66ee78d210714dc6140bd04bce8145b09997ea",
       "size_bytes": 9264
+    },
+    {
+      "path": "foundation-model/evaluate.py",
+      "mode": "100644",
+      "blob_sha": "b466c17800449a61935a1b503fdbedf85d735de9",
+      "size_bytes": 8092
     },
     {
       "path": "foundation-model/prepare_instructions.py",
@@ -1314,6 +1326,12 @@
       "size_bytes": 3133
     },
     {
+      "path": "foundation-model/README.md",
+      "mode": "100644",
+      "blob_sha": "09514ba81c0d58251469f25c796762d097397360",
+      "size_bytes": 20757
+    },
+    {
       "path": "foundation-model/reward_model.py",
       "mode": "100644",
       "blob_sha": "375727b57f3be59e61f61e878bdf2c0fa5676d93",
@@ -1326,16 +1344,22 @@
       "size_bytes": 5132
     },
     {
-      "path": "foundation-model/test_alignment.py",
+      "path": "foundation-model/SYNTHETIC-TRAINING-SMOKE.md",
       "mode": "100644",
-      "blob_sha": "986cdb73884d1318b49c821ba865979c48b50344",
-      "size_bytes": 1896
+      "blob_sha": "f804161d2c586723667ca386902a3e914c278f10",
+      "size_bytes": 1051
     },
     {
       "path": "foundation-model/test_alignment_pipeline.py",
       "mode": "100644",
       "blob_sha": "f02fc4b439439783a6600771fce30cf68c3bccef",
       "size_bytes": 14139
+    },
+    {
+      "path": "foundation-model/test_alignment.py",
+      "mode": "100644",
+      "blob_sha": "986cdb73884d1318b49c821ba865979c48b50344",
+      "size_bytes": 1896
     },
     {
       "path": "foundation-model/test_benchmark_quantized.py",
@@ -1362,16 +1386,16 @@
       "size_bytes": 7469
     },
     {
-      "path": "foundation-model/test_evaluate.py",
-      "mode": "100644",
-      "blob_sha": "6b3c39c313021a0d680e590fc5b5dbc17d4da747",
-      "size_bytes": 11800
-    },
-    {
       "path": "foundation-model/test_evaluate_reasoning.py",
       "mode": "100644",
       "blob_sha": "fe1a993d5c0235688c925bdd8c06e2da6dcf010f",
       "size_bytes": 11804
+    },
+    {
+      "path": "foundation-model/test_evaluate.py",
+      "mode": "100644",
+      "blob_sha": "6b3c39c313021a0d680e590fc5b5dbc17d4da747",
+      "size_bytes": 11800
     },
     {
       "path": "foundation-model/test_prepare_corpus.py",
@@ -1410,12 +1434,6 @@
       "size_bytes": 21142
     },
     {
-      "path": "foundation-model/train.py",
-      "mode": "100644",
-      "blob_sha": "ed7a173563996e521e4c703a5dff5967786d6395",
-      "size_bytes": 24684
-    },
-    {
       "path": "foundation-model/train_dpo.py",
       "mode": "100644",
       "blob_sha": "4723381cf95dc3d8b1646e8d3d38dff0146b1641",
@@ -1426,6 +1444,12 @@
       "mode": "100644",
       "blob_sha": "6b187d7b9dd8ce24df2e83aaf7d30bda629adf19",
       "size_bytes": 14216
+    },
+    {
+      "path": "foundation-model/train.py",
+      "mode": "100644",
+      "blob_sha": "ed7a173563996e521e4c703a5dff5967786d6395",
+      "size_bytes": 24684
     },
     {
       "path": "gradle.properties",
@@ -1458,6 +1482,12 @@
       "size_bytes": 4718
     },
     {
+      "path": "README.md",
+      "mode": "100644",
+      "blob_sha": "ecb33ff9a557cdbf41f69907693bdb6461ac7704",
+      "size_bytes": 8867
+    },
+    {
       "path": "scripts/verify-android-navigation.mjs",
       "mode": "100644",
       "blob_sha": "83aea09411c487ef99ef17541d6150bc3a8e9e0c",
@@ -1474,12 +1504,6 @@
       "mode": "100644",
       "blob_sha": "d6d821f4db11f7319ed8751340e93c4c90e432ad",
       "size_bytes": 347
-    },
-    {
-      "path": "website/README.md",
-      "mode": "100644",
-      "blob_sha": "e184fe09ddc048d0b49999a361c778e1e7224e8e",
-      "size_bytes": 2588
     },
     {
       "path": "website/app.js",
@@ -1518,6 +1542,12 @@
       "size_bytes": 329
     },
     {
+      "path": "website/README.md",
+      "mode": "100644",
+      "blob_sha": "e184fe09ddc048d0b49999a361c778e1e7224e8e",
+      "size_bytes": 2588
+    },
+    {
       "path": "website/serve.js",
       "mode": "100644",
       "blob_sha": "1867b0447f927e66a831332f8a4c1886d781a50b",
@@ -1535,11 +1565,5 @@
       "blob_sha": "373317239aafa0931da8525899d4d3c1a00a04de",
       "size_bytes": 2114
     }
-  ],
-  "recovery_limits": [
-    "This is a complete Git tree inventory at source_commit, not a copy of file contents.",
-    "Blob SHA values identify exact Git objects and can be used to verify recovered file contents.",
-    "Git LFS pointer files require separate retrieval of their referenced LFS objects.",
-    "GitHub release assets, Actions artifacts, external service data, secrets, and untracked local files are not included."
   ]
 }
