@@ -49,7 +49,10 @@ const configuredMaxRequests = Number(process.env.API_MAX_REQUESTS_PER_MINUTE ?? 
 const MAX_REQUESTS = Number.isFinite(configuredMaxRequests)
   ? Math.min(1_000, Math.max(1, Math.floor(configuredMaxRequests)))
   : 20;
-const RATE_LIMIT_USER_PER_MINUTE = Math.min(1_000, Math.max(1, Number(process.env.API_MAX_USER_REQUESTS_PER_MINUTE || 60)));
+const configuredUserLimit = Number(process.env.API_MAX_USER_REQUESTS_PER_MINUTE ?? 60);
+const RATE_LIMIT_USER_PER_MINUTE = Number.isFinite(configuredUserLimit)
+  ? Math.min(1_000, Math.max(1, Math.floor(configuredUserLimit)))
+  : 60;
 const rateLimiter = createRateLimiter({
   redisUrl: process.env.RATE_LIMIT_REDIS_REST_URL,
   redisToken: process.env.RATE_LIMIT_REDIS_REST_TOKEN
@@ -914,6 +917,19 @@ const server = http.createServer(async (req, res) => {
       return send(res, 200, await quantumJob(jobId), requestOrigin);
     }
     const input = await readJsonBody(req, { maxBytes: isAgentRoute ? 32 * 1024 : 12 * 1024 * 1024 });
+    if (input.base64 && input.mimeType) {
+      try {
+        const fileBudget = await rateLimiter.consume({ key: `ip:${ip}:file-analysis`, limit: 6 });
+        if (!fileBudget.allowed) return send(res, 429, { error: "File-analysis request budget reached. Try again in a minute." }, requestOrigin);
+        if (accountIdentity?.id) {
+          const userFileBudget = await rateLimiter.consume({ key: `user:${accountIdentity.id}:file-analysis`, limit: 10 });
+          if (!userFileBudget.allowed) return send(res, 429, { error: "Account file-analysis budget reached. Try again in a minute." }, requestOrigin);
+        }
+      } catch (error) {
+        console.error("QUANTUM AI file rate-limit store unavailable:", { requestId, message: error?.message || "unknown error" });
+        return send(res, 503, { error: "Request protection is temporarily unavailable. Try again shortly.", requestId }, requestOrigin);
+      }
+    }
     if (pathname === "/v1/agent/generate-plan") {
       return send(res, 200, await buildStructuredAgentPlan({ request: input.request, apiKey: API_KEY, model: MODEL }), requestOrigin);
     }
