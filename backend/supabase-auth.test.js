@@ -12,6 +12,17 @@ function response(status, body) {
   return { ok: status >= 200 && status < 300, status, json: async () => body };
 }
 
+test("rejects Supabase Auth URLs containing credentials, paths, queries or fragments", () => {
+  for (const url of [
+    "https://user:pass@quantum-test.supabase.co",
+    "https://quantum-test.supabase.co/other",
+    "https://quantum-test.supabase.co?redirect=elsewhere",
+    "https://quantum-test.supabase.co#fragment"
+  ]) {
+    assert.throws(() => createSupabaseAuth({ url, anonKey: ANON, serviceRoleKey: SERVICE }), /origin-only HTTPS URL/);
+  }
+});
+
 test("signup uses Supabase Auth and never returns a session before email verification", async () => {
   const calls = [];
   const auth = createSupabaseAuth({
