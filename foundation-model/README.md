@@ -264,6 +264,8 @@ python foundation-model/train_dpo.py --checkpoint ./quantum-sft.pt \
   --manifest ./combined-reviewed-manifest.json --steps 1000 --output ./quantum-dpo.pt
 ```
 
+Before PPO, train the reward model from the exact policy checkpoint that PPO will optimize. For example, if PPO starts from `quantum-dpo.pt`, run the reward-model command again with `--checkpoint ./quantum-dpo.pt`; PPO rejects a reward checkpoint whose recorded base-checkpoint SHA-256 does not match its policy input. PPO checkpoints also preserve the prior alignment lineage and the reward model's training/validation dataset provenance, so final benchmarks can check every recorded stage rather than only the latest one.
+
 The PPO implementation is an episodic research baseline with a scalar
 response reward and prompt-value baseline; it is not a production-grade
 token-level long-horizon RLHF system. Preference labels, prompt safety,
