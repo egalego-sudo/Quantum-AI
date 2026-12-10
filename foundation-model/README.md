@@ -24,7 +24,7 @@ python -m unittest discover -s foundation-model -p 'test_*.py' -v
 
 ## Train a small experiment
 
-Prepare a UTF-8 plain-text file that you have the right to use:
+Prepare two UTF-8 plain-text artifacts that you have the right to use: a training-only file and a separately approved validation file:
 
 ```bash
 python foundation-model/train.py --text-file ./prepared/train.txt --dataset-id YOUR_APPROVED_TRAIN_DATASET_ID --validation-file ./prepared/validation.txt --validation-dataset-id YOUR_APPROVED_VALIDATION_DATASET_ID --steps 500 --batch-size 16 --block-size 128 --output ./quantum-small.pt
