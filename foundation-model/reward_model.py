@@ -161,7 +161,7 @@ def train_reward_model(args) -> Path:
         "tokenizer": metadata.get("tokenizer", "utf8-byte-v1"),
         "tokenizer_config": metadata.get("tokenizer_config"),
         "reward_state_dict": best_state,
-        "dataset": {"id": record["id"], "sha256": digest, "license_id": record["license_id"], "source_url": record["source_url"]},
+        "dataset": {"id": record["id"], "sha256": digest, "usage": record["usage"], "split": record["split"], "license_id": record["license_id"], "source_url": record["source_url"]},
         "training": {"steps": args.steps, "seed": args.seed, "batch_size": args.batch_size, "best_validation_loss": best_loss, "pairs": len(rows), "device": str(device)},
     }
     temporary = output.with_suffix(output.suffix + ".tmp")
