@@ -234,6 +234,16 @@ class TrainingTests(unittest.TestCase):
                 train(args)
             self.assertFalse(Path(args.output).exists())
 
+            # A test split is not allowed for repeated checkpoint selection.
+            manifest_data = json.loads(manifest.read_text(encoding="utf-8"))
+            manifest_data["datasets"][1]["split"] = "test"
+            manifest.write_text(json.dumps(manifest_data), encoding="utf-8")
+            args.validation_dataset_id = "local-approved-validation"
+            args.output = str(root / "test-split-must-not-train.pt")
+            with self.assertRaisesRegex(ValueError, "test data is reserved for final evaluation"):
+                train(args)
+            self.assertFalse(Path(args.output).exists())
+
     def test_training_rejects_corpus_hash_mismatch(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
