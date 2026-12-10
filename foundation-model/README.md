@@ -48,8 +48,10 @@ The script first checks `foundation-model/datasets/manifest.json` (or `--manifes
 The evaluation CLI measures byte-level next-token cross-entropy, perplexity,
 next-token accuracy, evaluation throughput, and autoregressive generation
 throughput. It requires a separate, human-approved manifest record with
-`usage=evaluate` and `split=validation` or `split=test`; the exact artifact
-SHA-256 is checked before evaluation. Keep this corpus held out from training.
+`usage=evaluate` and `split=test`; the test artifact must differ from both
+the checkpoint's training corpus and its checkpoint-selection validation
+corpus. The exact artifact SHA-256 is checked before evaluation. Keep this
+final test corpus untouched until model selection is complete.
 
 ```bash
 python foundation-model/evaluate.py \
