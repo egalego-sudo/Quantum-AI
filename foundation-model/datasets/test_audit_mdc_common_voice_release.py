@@ -316,6 +316,48 @@ class MdcCommonVoiceAuditTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "unsafe clip path"):
                 audit(archive, root, "dataset-id-123", "27.0")
 
+    def test_metadata_snapshot_rejects_mutation_during_read(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            metadata = root / "train.tsv"
+            metadata.write_text(
+                "client_id\\tpath\\tsentence\\nspeaker\\tclip.mp3\\tनमस्ते\\n",
+                encoding="utf-8",
+            )
+            real_fdopen = auditor.os.fdopen
+
+            class MutatingReader:
+                def __init__(self, handle):
+                    self.handle = handle
+                    self.mutated = False
+
+                def __enter__(self):
+                    return self
+
+                def __exit__(self, *args):
+                    self.handle.close()
+
+                def fileno(self):
+                    return self.handle.fileno()
+
+                def read(self, size=-1):
+                    chunk = self.handle.read(size)
+                    if chunk and not self.mutated:
+                        self.mutated = True
+                        metadata.write_text(
+                            "client_id\\tpath\\tsentence\\nspeaker\\tother.mp3\\tबदला\\n",
+                            encoding="utf-8",
+                        )
+                    return chunk
+
+            def fdopen_with_mutation(descriptor, mode):
+                handle = real_fdopen(descriptor, mode)
+                return MutatingReader(handle) if mode == "rb" else handle
+
+            with patch.object(auditor.os, "fdopen", side_effect=fdopen_with_mutation):
+                with self.assertRaisesRegex(ValueError, "changed while being audited"):
+                    auditor._read_regular_metadata(metadata)
+
 
 if __name__ == "__main__":
     unittest.main()
