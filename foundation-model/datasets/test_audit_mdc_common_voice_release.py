@@ -4,6 +4,7 @@ from __future__ import annotations
 import hashlib
 import json
 import tempfile
+import tarfile
 import unittest
 from unittest.mock import patch
 from pathlib import Path
@@ -27,8 +28,14 @@ class MdcCommonVoiceAuditTests(unittest.TestCase):
                 encoding="utf-8",
             )
         archive = root.parent / "official.tar.gz"
-        archive.write_bytes(b"synthetic-archive-bytes")
+        self._repack(root, archive)
         return archive
+
+    def _repack(self, root: Path, archive: Path) -> None:
+        with tarfile.open(archive, "w:gz") as output:
+            for path in sorted(root.rglob("*")):
+                if path.is_file() and not path.is_symlink():
+                    output.add(path, arcname=f"release/hi/{path.relative_to(root).as_posix()}")
 
     def test_hashes_archive_and_each_split_without_approving(self):
         with tempfile.TemporaryDirectory() as temp:
@@ -43,11 +50,29 @@ class MdcCommonVoiceAuditTests(unittest.TestCase):
             self.assertEqual(report["speaker_leakage_check"], "no_overlap_in_supplied_client_ids")
             self.assertEqual(len(report["archive"]["computed_sha256"]), 64)
             self.assertEqual(
-                report["archive_to_extracted_tree_binding"],
-                "NOT_VERIFIED_BY_THIS_TOOL",
+                report["archive_to_extracted_tree_binding"]["status"],
+                "VERIFIED_FOR_AUDITED_FILES",
+            )
+            self.assertEqual(
+                report["archive_to_extracted_tree_binding"]["verified_metadata_and_audio_files"],
+                6,
+            )
+            self.assertEqual(
+                report["archive_to_extracted_tree_binding"]["archive_root"],
+                "release/hi",
             )
             self.assertEqual(len(report["splits"]), 3)
             self.assertEqual(report["splits"][0]["matched_nonempty_audio"], 1)
+
+    def test_rejects_extracted_audio_that_does_not_match_source_archive(self):
+        with tempfile.TemporaryDirectory() as temp:
+            base = Path(temp)
+            root = base / "hi"
+            root.mkdir()
+            archive = self._fixture(root)
+            (root / "clips" / "train.mp3").write_bytes(b"tampered extracted audio")
+            with self.assertRaisesRegex(ValueError, "does not match source archive member"):
+                audit(archive, root, "dataset-id-123", "27.0")
 
     def test_checks_supplied_official_archive_checksum(self):
         with tempfile.TemporaryDirectory() as temp:
@@ -97,6 +122,7 @@ class MdcCommonVoiceAuditTests(unittest.TestCase):
                 "speaker-leak\tdev.mp3\tनमस्ते दुनिया\n",
                 encoding="utf-8",
             )
+            self._repack(root, archive)
             report = audit(archive, root, "dataset-id-123", "27.0")
             self.assertEqual(report["splits"][0]["duplicate_path_count"], 1)
             self.assertEqual(report["speaker_leakage_check"], "overlap_found")
@@ -128,6 +154,7 @@ class MdcCommonVoiceAuditTests(unittest.TestCase):
                 "speaker-b\tmissing.mp3\tदोहराव\n",
                 encoding="utf-8",
             )
+            self._repack(root, archive)
             report = audit(archive, root, "dataset-id-123", "27.0")
             train = report["splits"][0]
             self.assertEqual(train["missing_audio_count"], 1)
