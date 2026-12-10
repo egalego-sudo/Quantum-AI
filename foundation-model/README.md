@@ -24,13 +24,13 @@ python -m unittest discover -s foundation-model -p 'test_*.py' -v
 
 ## Train a small experiment
 
-Prepare a UTF-8 plain-text file that you have the right to use:
+Prepare two UTF-8 plain-text artifacts that you have the right to use: a training-only file and a separately approved validation file:
 
 ```bash
-python foundation-model/train.py --text-file ./your-lawful-corpus.txt --dataset-id YOUR_APPROVED_DATASET_ID --steps 500 --batch-size 16 --block-size 128 --output ./quantum-small.pt
+python foundation-model/train.py --text-file ./prepared/train.txt --dataset-id YOUR_APPROVED_TRAIN_DATASET_ID --validation-file ./prepared/validation.txt --validation-dataset-id YOUR_APPROVED_VALIDATION_DATASET_ID --steps 500 --batch-size 16 --block-size 128 --output ./quantum-small.pt
 ```
 
-The script first checks `foundation-model/datasets/manifest.json` (or `--manifest`) and refuses training unless `--dataset-id` identifies a record with `usage=train`, `review_status=approved`, `split=train`, and an exact matching SHA-256. The script then splits the text sequentially into train/validation regions, reports loss using fixed, evenly spaced validation windows that do not consume the training RNG, clips gradients, applies a linear-warmup/cosine-decay learning-rate schedule and saves model plus optimizer/RNG state from the step with the lowest observed validation loss. The checkpoint records the step, token throughput and available peak CUDA memory. Continue a run with `--resume ./quantum-small.pt`; the resume path requires the same approved dataset hash and model configuration, and the `--steps` value is the new total target step count. Each checkpoint also records the approved dataset ID, SHA-256, license ID, source URL, and key training hyperparameters so an experiment can be audited later. Load a saved research checkpoint with `from core import load_checkpoint; model, metadata = load_checkpoint('./quantum-small.pt')`; the loader rejects unsupported formats and malformed weights. The validation split is not a substitute for a held-out benchmark. Use small values first; training memory grows with batch size, context length, width and layer count.
+The script first checks `foundation-model/datasets/manifest.json` (or `--manifest`) and refuses to run unless `--dataset-id` identifies an approved `usage=train`, `split=train` artifact and `--validation-dataset-id` identifies a separately approved `usage=evaluate`, `split=validation` artifact. The `test` split is deliberately rejected by the training loop and reserved for final, one-time evaluation. Both exact SHA-256 values are verified, and both files are read through no-follow stable snapshots before tokenization. The training file is never split internally and never supplies its own validation examples; held-out evaluation comes only from the separately approved evaluation file. Validation loss uses fixed, evenly spaced windows that do not consume the training RNG, then gradients are clipped, a linear-warmup/cosine-decay learning-rate schedule is applied, and model plus optimizer/RNG state are saved from the step with the lowest observed held-out loss. The checkpoint records the step, token throughput and available peak CUDA memory. Continue a run with `--resume ./quantum-small.pt`; the resume path requires the same approved dataset hash and model configuration, and the `--steps` value is the new total target step count. Each checkpoint records both the training and held-out evaluation dataset IDs, SHA-256 values, license IDs and source URLs, plus key training hyperparameters. Resume rejects a checkpoint if either approved corpus identity/hash changes. Load a saved research checkpoint with `from core import load_checkpoint; model, metadata = load_checkpoint('./quantum-small.pt')`; the loader rejects unsupported formats and malformed weights. The validation split is not a substitute for a held-out benchmark. Use small values first; training memory grows with batch size, context length, width and layer count.
 
 ## Next research gates
 
@@ -48,8 +48,10 @@ The script first checks `foundation-model/datasets/manifest.json` (or `--manifes
 The evaluation CLI measures byte-level next-token cross-entropy, perplexity,
 next-token accuracy, evaluation throughput, and autoregressive generation
 throughput. It requires a separate, human-approved manifest record with
-`usage=evaluate` and `split=validation` or `split=test`; the exact artifact
-SHA-256 is checked before evaluation. Keep this corpus held out from training.
+`usage=evaluate` and `split=test`; the test artifact must differ from the
+checkpoint's pretraining and checkpoint-selection corpora, plus any reward,
+preference, DPO, or PPO dataset provenance recorded in its alignment metadata. The exact artifact SHA-256 is checked before evaluation. Keep this
+final test corpus untouched until model selection is complete.
 
 ```bash
 python foundation-model/evaluate.py \
@@ -75,8 +77,10 @@ For a task-level check, prepare a UTF-8 JSONL file with one object per line.
 Each object must contain exactly `id`, `category`, `prompt`, and
 `reference`. Use human-reviewed, unambiguous questions and expected answers.
 Register the exact JSONL artifact in the dataset manifest with
-`usage=evaluate`, `review_status=approved`, and a held-out
-`split=validation` or `split=test` before running.
+`usage=evaluate`, `review_status=approved`, and `split=test`. The
+benchmark rejects the checkpoint's training and checkpoint-selection
+validation artifacts; keep this final test set untouched until model
+selection is complete.
 
 ```bash
 python foundation-model/evaluate_reasoning.py \
@@ -224,9 +228,7 @@ python foundation-model/prepare_instructions.py --input ./reviewed-instructions.
   --dataset-id reviewed-sft-v1 --source-url https://example.org/dataset-card --license-id CC0-1.0
 
 # After reviewing provenance and explicitly approving the manifest record:
-python foundation-model/train.py --text-file ./prepared/instructions.txt \
-  --dataset-id reviewed-sft-v1 --manifest ./prepared/instructions-manifest.json \
-  --init-checkpoint ./quantum-bpe.pt --steps 3000 --output ./quantum-sft.pt
+python foundation-model/train.py --text-file ./prepared/instructions.txt --dataset-id reviewed-sft-v1 --validation-file ./prepared/validation.txt --validation-dataset-id reviewed-validation-v1 --manifest ./prepared/combined-approved-manifest.json --init-checkpoint ./quantum-bpe.pt --steps 3000 --output ./quantum-sft.pt
 ```
 
 ## Reward model, DPO and PPO research pipelines
@@ -234,29 +236,35 @@ python foundation-model/train.py --text-file ./prepared/instructions.txt \
 `reward_model.py` trains a Bradley-Terry pairwise reward model from approved
 JSONL records containing exactly `id`, `prompt`, `chosen`, and
 `rejected`. It saves a reward checkpoint tied to the source model and
-preference-corpus SHA-256.
+training and independent validation preference-corpus SHA-256 values. Repeated IDs or exact prompt/chosen/rejected triples across the two files are rejected.
 
 ```bash
 python foundation-model/reward_model.py --checkpoint ./quantum-sft.pt \
-  --preference-file ./reviewed-preferences.jsonl --dataset-id reviewed-prefs-v1 \
-  --manifest ./reviewed-manifest.json --steps 2000 --output ./reward.pt
+  --preference-file ./reviewed-preferences-train.jsonl --dataset-id reviewed-prefs-train-v1 \
+  --validation-file ./reviewed-preferences-validation.jsonl --validation-dataset-id reviewed-prefs-validation-v1 \
+  --manifest ./combined-reviewed-manifest.json --steps 2000 --output ./reward.pt
 ```
 
 `train_dpo.py` runs offline DPO against a frozen reference copy of the
 starting policy. `train_ppo.py` samples response rollouts, scores them with
 the trained reward model, and performs clipped policy/value optimization
-with a learned prompt-value head.
+with a learned prompt-value head. Reward-model and DPO training require
+separate approved training and validation preference JSONL artifacts; they
+never select checkpoints using rows drawn from the training file. Repeated example IDs and exact prompt/chosen/rejected duplicates across the two files are rejected. Both files
+are read from no-follow stable snapshots and their hashes are checked against
+the manifest. The default per-file input-size limit is 64 MiB and can be
+changed with `--max-dataset-mb`. PPO currently reports training-rollout reward
+only; it does not claim an independent validation score. Keep final test data
+separate from both training and checkpoint-selection validation.
 
 ```bash
 python foundation-model/train_dpo.py --checkpoint ./quantum-sft.pt \
-  --preference-file ./reviewed-preferences.jsonl --dataset-id reviewed-prefs-v1 \
-  --manifest ./reviewed-manifest.json --steps 1000 --output ./quantum-dpo.pt
-
-python foundation-model/train_ppo.py --checkpoint ./quantum-dpo.pt \
-  --reward-checkpoint ./reward.pt --prompt-file ./reviewed-prompts.jsonl \
-  --dataset-id reviewed-prompts-v1 --manifest ./reviewed-manifest.json \
-  --steps 100 --output ./quantum-ppo.pt
+  --preference-file ./reviewed-preferences-train.jsonl --dataset-id reviewed-prefs-train-v1 \
+  --validation-file ./reviewed-preferences-validation.jsonl --validation-dataset-id reviewed-prefs-validation-v1 \
+  --manifest ./combined-reviewed-manifest.json --steps 1000 --output ./quantum-dpo.pt
 ```
+
+Before PPO, train the reward model from the exact policy checkpoint that PPO will optimize. For example, if PPO starts from `quantum-dpo.pt`, run the reward-model command again with `--checkpoint ./quantum-dpo.pt`; PPO rejects a reward checkpoint whose recorded base-checkpoint SHA-256 does not match its policy input. PPO checkpoints also preserve the prior alignment lineage and the reward model's training/validation dataset provenance, so final benchmarks can check every recorded stage rather than only the latest one.
 
 The PPO implementation is an episodic research baseline with a scalar
 response reward and prompt-value baseline; it is not a production-grade

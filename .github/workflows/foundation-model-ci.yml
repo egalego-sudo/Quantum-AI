@@ -6,7 +6,7 @@ on:
       - "foundation-model/**"
       - ".github/workflows/foundation-model-ci.yml"
   push:
-    branches: [main]
+    branches: [main, work/g09-corpus-readiness]
     paths:
       - "foundation-model/**"
       - ".github/workflows/foundation-model-ci.yml"

@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 import argparse
-import hashlib
 import json
 import re
 import time
@@ -12,7 +11,9 @@ from pathlib import Path
 import torch
 
 from core import load_checkpoint, load_tokenizer
+from alignment_provenance import validate_alignment_provenance_separation
 from datasets.validate_manifest import verify_evaluation_corpus
+from train import _read_verified_corpus_snapshot
 
 
 def normalize_answer(value: str) -> str:
@@ -69,15 +70,37 @@ def evaluate_reasoning_tasks(
     if max_corpus_mb < 1 or max_tasks < 1 or max_new_tokens < 1 or seed < 0:
         raise ValueError("limits must be positive and seed must be non-negative")
     max_bytes = max_corpus_mb * 1024 * 1024
-    if task_file.stat().st_size > max_bytes:
-        raise ValueError(f"task file exceeds configured {max_corpus_mb} MiB safety limit")
     record = verify_evaluation_corpus(manifest_path, dataset_id, task_file)
-    raw = task_file.read_bytes()
-    if len(raw) > max_bytes or hashlib.sha256(raw).hexdigest() != record["sha256"]:
-        raise ValueError("task file changed after manifest verification or exceeds size limit")
+    if record["split"] != "test":
+        raise ValueError("final reasoning benchmark requires split=test; validation data is reserved for checkpoint selection")
+    raw = _read_verified_corpus_snapshot(
+        task_file, record["sha256"], max_bytes, "reasoning test corpus"
+    )
     tasks = load_tasks(raw, max_tasks=max_tasks)
 
     model, checkpoint_metadata = load_checkpoint(checkpoint_path, map_location=device)
+    training_meta = checkpoint_metadata.get("dataset")
+    selection_meta = checkpoint_metadata.get("evaluation_dataset")
+    for label, metadata in (("training", training_meta), ("checkpoint-selection validation", selection_meta)):
+        if (
+            not isinstance(metadata, dict)
+            or not isinstance(metadata.get("id"), str) or not metadata["id"]
+            or not isinstance(metadata.get("sha256"), str)
+            or len(metadata["sha256"]) != 64
+            or any(char not in "0123456789abcdef" for char in metadata["sha256"])
+        ):
+            raise ValueError(f"checkpoint is missing valid {label} corpus provenance; reasoning evaluation is refused")
+    if training_meta.get("usage") != "train" or training_meta.get("split") != "train":
+        raise ValueError("checkpoint training provenance must identify usage=train, split=train")
+    if selection_meta.get("usage") != "evaluate" or selection_meta.get("split") != "validation":
+        raise ValueError("checkpoint selection provenance must identify usage=evaluate, split=validation")
+    if training_meta["id"] == record["id"] or training_meta["sha256"] == record["sha256"]:
+        raise ValueError("reasoning test corpus must be distinct from the checkpoint training corpus")
+    if selection_meta["id"] == record["id"] or selection_meta["sha256"] == record["sha256"]:
+        raise ValueError("reasoning test corpus must be distinct from checkpoint-selection validation data")
+    validate_alignment_provenance_separation(
+        checkpoint_metadata.get("alignment"), record["id"], record["sha256"], "reasoning test"
+    )
     model.to(device)
     model.eval()
     tokenizer = load_tokenizer({"tokenizer": checkpoint_metadata.get("tokenizer", "utf8-byte-v1"),

@@ -4,6 +4,8 @@ from __future__ import annotations
 import argparse
 import hashlib
 import math
+import os
+import stat
 import time
 from pathlib import Path
 
@@ -11,7 +13,7 @@ import torch
 
 from core import ByteTokenizer, ModelConfig, QuantumGPT, load_checkpoint
 from bpe_tokenizer import BytePairTokenizer
-from datasets.validate_manifest import verify_training_corpus
+from datasets.validate_manifest import verify_evaluation_corpus, verify_training_corpus
 
 
 def make_batch(data: torch.Tensor, batch_size: int, block_size: int, device: torch.device):
@@ -111,6 +113,41 @@ def _to_cpu_tree(value):
     return value
 
 
+
+def _read_verified_corpus_snapshot(path: Path, expected_sha256: str, max_bytes: int, label: str) -> bytes:
+    """Read one no-follow regular-file snapshot and bind it to the approved hash."""
+    flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0)
+    try:
+        descriptor = os.open(path, flags)
+        with os.fdopen(descriptor, "rb") as handle:
+            before = os.fstat(handle.fileno())
+            if not stat.S_ISREG(before.st_mode):
+                raise ValueError(f"{label} must be a regular file")
+            if before.st_size > max_bytes:
+                raise ValueError(f"{label} exceeds the configured corpus size limit")
+            chunks = []
+            digest = hashlib.sha256()
+            total = 0
+            while True:
+                chunk = handle.read(min(1024 * 1024, max_bytes + 1 - total))
+                if not chunk:
+                    break
+                total += len(chunk)
+                if total > max_bytes:
+                    raise ValueError(f"{label} exceeds the configured corpus size limit")
+                chunks.append(chunk)
+                digest.update(chunk)
+            after = os.fstat(handle.fileno())
+            identity = lambda item: (item.st_dev, item.st_ino, item.st_size, item.st_mtime_ns, item.st_ctime_ns)
+            if identity(before) != identity(after) or total != after.st_size:
+                raise ValueError(f"{label} changed while being read")
+            if digest.hexdigest() != expected_sha256:
+                raise ValueError(f"{label} changed after approval verification; refusing to use it")
+            return b"".join(chunks)
+    except OSError as exc:
+        raise ValueError(f"cannot safely read {label}: {exc}") from exc
+
+
 def train(args: argparse.Namespace) -> Path:
     warmup_steps = getattr(args, "warmup_steps", 0)
     resume_path = getattr(args, "resume", None)
@@ -129,18 +166,29 @@ def train(args: argparse.Namespace) -> Path:
     corpus_path = Path(args.text_file)
     max_bytes = args.max_corpus_mb * 1024 * 1024
     if corpus_path.stat().st_size > max_bytes:
-        raise ValueError(f"corpus exceeds configured {args.max_corpus_mb} MiB safety limit")
+        raise ValueError(f"training corpus exceeds configured {args.max_corpus_mb} MiB safety limit")
     manifest_path = Path(args.manifest)
     approved_record = verify_training_corpus(manifest_path, args.dataset_id, corpus_path)
-    # Hash and decode the same byte snapshot to avoid a file-change race between
-    # the approval check and the actual training read.
-    with corpus_path.open("rb") as corpus_file:
-        corpus_bytes = corpus_file.read(max_bytes + 1)
-    if len(corpus_bytes) > max_bytes:
-        raise ValueError(f"corpus exceeds configured {args.max_corpus_mb} MiB safety limit")
-    if hashlib.sha256(corpus_bytes).hexdigest() != approved_record["sha256"]:
-        raise ValueError("corpus changed after approval verification; refusing to train")
+    # Read and bind the training bytes immediately after their approval check.
+    # This also ensures a concurrent corpus mutation is reported before any
+    # unrelated evaluation-input validation can mask the integrity failure.
+    corpus_bytes = _read_verified_corpus_snapshot(
+        corpus_path, approved_record["sha256"], max_bytes, "training corpus"
+    )
+    validation_path = Path(args.validation_file)
+    if validation_path.stat().st_size > max_bytes:
+        raise ValueError(f"evaluation corpus exceeds configured {args.max_corpus_mb} MiB safety limit")
+    validation_record = verify_evaluation_corpus(
+        manifest_path, args.validation_dataset_id, validation_path
+    )
+    if validation_record["split"] != "validation":
+        raise ValueError("training checkpoint selection requires split=validation; test data is reserved for final evaluation")
+    # The exact held-out bytes tokenized below must match independent approval.
+    validation_bytes = _read_verified_corpus_snapshot(
+        validation_path, validation_record["sha256"], max_bytes, "evaluation corpus"
+    )
     text = corpus_bytes.decode("utf-8")
+    validation_text = validation_bytes.decode("utf-8")
     source_model = None
     source_metadata = None
     if init_checkpoint_path:
@@ -149,28 +197,24 @@ def train(args: argparse.Namespace) -> Path:
         tokenizer = load_tokenizer(source_metadata)
         tokenizer_name = source_metadata.get("tokenizer", "utf8-byte-v1")
         tokenizer_config = source_metadata.get("tokenizer_config")
-        train_tokens_all = tokenizer.encode(text)
-        split = int(len(train_tokens_all) * 0.9)
-        train_tokens, val_tokens = train_tokens_all[:split], train_tokens_all[split:]
+        train_tokens = tokenizer.encode(text)
+        val_tokens = tokenizer.encode(validation_text, add_bos=False)
     else:
         tokenizer_kind = getattr(args, "tokenizer", "byte")
     if not init_checkpoint_path and tokenizer_kind == "bpe":
-        split_char = int(len(text) * 0.9)
-        training_text, validation_text = text[:split_char], text[split_char:]
         tokenizer = BytePairTokenizer.train(
-            training_text.splitlines() or [training_text],
+            text.splitlines() or [text],
             vocab_size=getattr(args, "tokenizer_vocab_size", 512),
             min_frequency=getattr(args, "tokenizer_min_frequency", 2),
         )
-        train_tokens = tokenizer.encode(training_text)
+        train_tokens = tokenizer.encode(text)
         val_tokens = tokenizer.encode(validation_text, add_bos=False)
         tokenizer_name = "quantum-bpe-v1"
         tokenizer_config = {"format": "quantum-bpe-v1", "merges": [list(pair) for pair in tokenizer.merges]}
     elif not init_checkpoint_path and tokenizer_kind == "byte":
         tokenizer = ByteTokenizer()
-        tokens = torch.tensor(tokenizer.encode(text), dtype=torch.long)
-        split = int(tokens.numel() * 0.9)
-        train_tokens, val_tokens = tokens[:split], tokens[split:]
+        train_tokens = tokenizer.encode(text)
+        val_tokens = tokenizer.encode(validation_text, add_bos=False)
         tokenizer_name = "utf8-byte-v1"
         tokenizer_config = None
     elif init_checkpoint_path:
@@ -180,7 +224,7 @@ def train(args: argparse.Namespace) -> Path:
     train_data = torch.as_tensor(train_tokens, dtype=torch.long)
     val_data = torch.as_tensor(val_tokens, dtype=torch.long)
     if train_data.numel() <= args.block_size + 1 or val_data.numel() <= args.block_size + 1:
-        raise ValueError("corpus is too small for the selected context length and 90/10 split")
+        raise ValueError("training and validation corpora must each contain at least block_size + 2 tokens")
 
     torch.manual_seed(args.seed)
     if torch.cuda.is_available():
@@ -224,6 +268,13 @@ def train(args: argparse.Namespace) -> Path:
         dataset_metadata = metadata.get("dataset")
         if not isinstance(dataset_metadata, dict) or dataset_metadata.get("id") != args.dataset_id or dataset_metadata.get("sha256") != approved_record["sha256"]:
             raise ValueError("resume checkpoint dataset provenance does not match the approved corpus")
+        evaluation_metadata = metadata.get("evaluation_dataset")
+        if (
+            not isinstance(evaluation_metadata, dict)
+            or evaluation_metadata.get("id") != args.validation_dataset_id
+            or evaluation_metadata.get("sha256") != validation_record["sha256"]
+        ):
+            raise ValueError("resume checkpoint evaluation dataset provenance does not match the approved held-out corpus")
         saved_training = metadata.get("training")
         if not isinstance(saved_training, dict):
             raise ValueError("resume checkpoint lacks training configuration metadata")
@@ -343,8 +394,18 @@ def train(args: argparse.Namespace) -> Path:
         "dataset": {
             "id": args.dataset_id,
             "sha256": approved_record["sha256"],
+            "usage": approved_record["usage"],
+            "split": approved_record["split"],
             "license_id": approved_record["license_id"],
             "source_url": approved_record["source_url"],
+        },
+        "evaluation_dataset": {
+            "id": args.validation_dataset_id,
+            "sha256": validation_record["sha256"],
+            "usage": validation_record["usage"],
+            "license_id": validation_record["license_id"],
+            "source_url": validation_record["source_url"],
+            "split": validation_record["split"],
         },
         "training": training_metadata,
         "optimizer_state_dict": best_optimizer_state,
@@ -361,6 +422,8 @@ def parse_args():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--text-file", required=True)
     parser.add_argument("--dataset-id", required=True, help="approved training dataset ID in the manifest")
+    parser.add_argument("--validation-file", required=True, help="separate approved validation/test corpus file")
+    parser.add_argument("--validation-dataset-id", required=True, help="approved evaluation dataset ID in the manifest")
     parser.add_argument(
         "--manifest",
         default=str(Path(__file__).resolve().parent / "datasets" / "manifest.json"),

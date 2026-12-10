@@ -3,7 +3,9 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import re
+import stat
 import sys
 from pathlib import Path
 from urllib.parse import urlparse
@@ -121,12 +123,73 @@ def validate_manifest(data: object) -> list[str]:
 
 
 
+def _sha256_regular_file(path: Path, label: str) -> str:
+    """Hash a regular file through one no-follow descriptor and reject mutation."""
+    if path.is_symlink():
+        raise ValueError(f"{label} must not be a symlink")
+    flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0)
+    try:
+        descriptor = os.open(path, flags)
+        with os.fdopen(descriptor, "rb") as handle:
+            before = os.fstat(handle.fileno())
+            if not stat.S_ISREG(before.st_mode):
+                raise ValueError(f"{label} must be a regular file")
+
+            def digest_open_file() -> str:
+                digest = hashlib.sha256()
+                handle.seek(0)
+                for chunk in iter(lambda: handle.read(1024 * 1024), b""):
+                    digest.update(chunk)
+                return digest.hexdigest()
+
+            first_digest = digest_open_file()
+            middle = os.fstat(handle.fileno())
+            second_digest = digest_open_file()
+            after = os.fstat(handle.fileno())
+            identity = lambda item: (
+                item.st_dev, item.st_ino, item.st_size,
+                item.st_mtime_ns, item.st_ctime_ns,
+            )
+            if (identity(before) != identity(middle)
+                    or identity(middle) != identity(after)
+                    or first_digest != second_digest):
+                raise ValueError(f"{label} changed while its SHA-256 was being verified")
+            return first_digest
+    except OSError as exc:
+        raise ValueError(f"cannot safely read {label}: {exc}") from exc
+
+
+
+def _read_manifest(manifest_path: Path) -> object:
+    """Read and parse one stable manifest snapshot through a no-follow descriptor."""
+    if manifest_path.is_symlink():
+        raise ValueError("dataset manifest must not be a symlink")
+    flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0)
+    try:
+        descriptor = os.open(manifest_path, flags)
+        with os.fdopen(descriptor, "rb") as handle:
+            before = os.fstat(handle.fileno())
+            if not stat.S_ISREG(before.st_mode):
+                raise ValueError("dataset manifest must be a regular file")
+            raw = handle.read()
+            after = os.fstat(handle.fileno())
+            identity = lambda item: (
+                item.st_dev, item.st_ino, item.st_size,
+                item.st_mtime_ns, item.st_ctime_ns,
+            )
+            if identity(before) != identity(after) or len(raw) != after.st_size:
+                raise ValueError("dataset manifest changed while it was being read")
+    except OSError as exc:
+        raise ValueError(f"cannot safely read dataset manifest: {exc}") from exc
+    try:
+        return json.loads(raw.decode("utf-8"))
+    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+        raise ValueError(f"cannot parse dataset manifest: {exc}") from exc
+
+
 def verify_training_corpus(manifest_path: Path, dataset_id: str, corpus_path: Path) -> dict:
     """Require an approved training record and hash the artifact in bounded chunks."""
-    try:
-        data = json.loads(manifest_path.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError) as exc:
-        raise ValueError(f"cannot read dataset manifest: {exc}") from exc
+    data = _read_manifest(manifest_path)
     errors = validate_manifest(data)
     if errors:
         raise ValueError("dataset manifest is invalid: " + "; ".join(errors))
@@ -138,22 +201,15 @@ def verify_training_corpus(manifest_path: Path, dataset_id: str, corpus_path: Pa
         raise ValueError("dataset is not approved for training")
     if record["split"] != "train":
         raise ValueError("training requires a dataset record with split=train")
-    digest = hashlib.sha256()
-    try:
-        with corpus_path.open("rb") as corpus_file:
-            for chunk in iter(lambda: corpus_file.read(1024 * 1024), b""):
-                digest.update(chunk)
-    except OSError as exc:
-        raise ValueError(f"cannot read training corpus: {exc}") from exc
-    if digest.hexdigest() != record["sha256"]:
+    if _sha256_regular_file(corpus_path, "training corpus") != record["sha256"]:
         raise ValueError("local corpus SHA-256 does not match the approved manifest record")
     return record
 
 
 def main() -> int:
     try:
-        data = json.loads(MANIFEST.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError) as exc:
+        data = _read_manifest(MANIFEST)
+    except ValueError as exc:
         print(f"Manifest read error: {exc}", file=sys.stderr)
         return 2
 
@@ -172,10 +228,7 @@ if __name__ == "__main__":
 
 def verify_evaluation_corpus(manifest_path: Path, dataset_id: str, corpus_path: Path) -> dict:
     """Require an approved held-out evaluation record and exact artifact hash."""
-    try:
-        data = json.loads(manifest_path.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError) as exc:
-        raise ValueError(f"cannot read dataset manifest: {exc}") from exc
+    data = _read_manifest(manifest_path)
     errors = validate_manifest(data)
     if errors:
         raise ValueError("dataset manifest is invalid: " + "; ".join(errors))
@@ -187,13 +240,6 @@ def verify_evaluation_corpus(manifest_path: Path, dataset_id: str, corpus_path: 
         raise ValueError("dataset is not approved for evaluation")
     if record["split"] not in {"validation", "test"}:
         raise ValueError("evaluation requires split=validation or split=test")
-    digest = hashlib.sha256()
-    try:
-        with corpus_path.open("rb") as corpus_file:
-            for chunk in iter(lambda: corpus_file.read(1024 * 1024), b""):
-                digest.update(chunk)
-    except OSError as exc:
-        raise ValueError(f"cannot read evaluation corpus: {exc}") from exc
-    if digest.hexdigest() != record["sha256"]:
+    if _sha256_regular_file(corpus_path, "evaluation corpus") != record["sha256"]:
         raise ValueError("evaluation corpus SHA-256 does not match the manifest record")
     return record

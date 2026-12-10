@@ -13,13 +13,19 @@ from torch import nn
 from torch.nn import functional as F
 
 from core import QuantumGPT, load_checkpoint, load_tokenizer
-from datasets.validate_manifest import verify_training_corpus
+from datasets.validate_manifest import verify_evaluation_corpus, verify_training_corpus
+from train import _read_verified_corpus_snapshot
 
 
-def load_preferences(path: Path, max_pairs: int = 100_000) -> list[dict[str, str]]:
+def parse_preferences(raw: bytes, max_pairs: int = 100_000) -> list[dict[str, str]]:
+    """Parse preference rows from the exact byte snapshot approved by the manifest."""
+    try:
+        decoded = raw.decode("utf-8")
+    except UnicodeDecodeError as exc:
+        raise ValueError("preference dataset must be UTF-8") from exc
     rows = []
     seen = set()
-    for line_no, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+    for line_no, line in enumerate(decoded.splitlines(), 1):
         if not line.strip():
             continue
         if len(rows) >= max_pairs:
@@ -41,6 +47,29 @@ def load_preferences(path: Path, max_pairs: int = 100_000) -> list[dict[str, str
     if len(rows) < 2:
         raise ValueError("at least two reviewed preference pairs are required")
     return rows
+
+
+def validate_preference_splits_disjoint(
+    training_rows: list[dict[str, str]], validation_rows: list[dict[str, str]]
+) -> None:
+    """Reject repeated IDs or identical prompt/answer triples across the split boundary."""
+    training_ids = {item["id"] for item in training_rows}
+    validation_ids = {item["id"] for item in validation_rows}
+    if training_ids & validation_ids:
+        raise ValueError("preference training and validation datasets share example IDs")
+    training_examples = {
+        (item["prompt"], item["chosen"], item["rejected"]) for item in training_rows
+    }
+    if any(
+        (item["prompt"], item["chosen"], item["rejected"]) in training_examples
+        for item in validation_rows
+    ):
+        raise ValueError("preference training and validation datasets contain duplicate examples")
+
+
+def load_preferences(path: Path, max_pairs: int = 100_000) -> list[dict[str, str]]:
+    """Compatibility wrapper; governed trainers should call parse_preferences on verified bytes."""
+    return parse_preferences(path.read_bytes(), max_pairs=max_pairs)
 
 
 class PreferenceRewardModel(nn.Module):
@@ -80,10 +109,29 @@ def train_reward_model(args) -> Path:
     source = Path(args.checkpoint)
     dataset = Path(args.preference_file)
     record = verify_training_corpus(Path(args.manifest), args.dataset_id, dataset)
-    raw = dataset.read_bytes()
-    if hashlib.sha256(raw).hexdigest() != record["sha256"]:
-        raise ValueError("preference dataset changed after manifest approval")
-    rows = load_preferences(dataset, args.max_pairs)
+    validation_path = Path(args.validation_file)
+    validation_record = verify_evaluation_corpus(
+        Path(args.manifest), args.validation_dataset_id, validation_path
+    )
+    if validation_record["split"] != "validation":
+        raise ValueError("reward-model checkpoint selection requires split=validation; test data is reserved for final evaluation")
+    max_dataset_mb = getattr(args, "max_dataset_mb", 64)
+    if validation_record["id"] == record["id"] or validation_record["sha256"] == record["sha256"]:
+        raise ValueError("preference validation dataset must be distinct from the training dataset")
+    if max_dataset_mb < 1:
+        raise ValueError("max_dataset_mb must be positive")
+    max_bytes = max_dataset_mb * 1024 * 1024
+    raw = _read_verified_corpus_snapshot(
+        dataset, record["sha256"], max_bytes, "preference training dataset"
+    )
+    validation_raw = _read_verified_corpus_snapshot(
+        validation_path, validation_record["sha256"], max_bytes, "preference validation dataset"
+    )
+    digest = hashlib.sha256(raw).hexdigest()
+    validation_digest = hashlib.sha256(validation_raw).hexdigest()
+    rows = parse_preferences(raw, args.max_pairs)
+    validation_rows = parse_preferences(validation_raw, args.max_pairs)
+    validate_preference_splits_disjoint(rows, validation_rows)
     if args.steps < 1 or args.batch_size < 1 or args.eval_interval < 1 or args.max_pairs < 2 or not math.isfinite(args.learning_rate) or args.learning_rate <= 0:
         raise ValueError("steps, batch_size, eval_interval, max_pairs or learning_rate are invalid")
     if args.seed < 0:
@@ -97,11 +145,8 @@ def train_reward_model(args) -> Path:
     reward_model = PreferenceRewardModel(base).to(device)
     optimizer = torch.optim.AdamW(reward_model.parameters(), lr=args.learning_rate)
     rng = random.Random(args.seed)
-    order = list(range(len(rows)))
-    rng.shuffle(order)
-    split = max(1, int(len(order) * 0.9))
-    training = [rows[i] for i in order[:split]]
-    validation = [rows[i] for i in order[split:]] or training[-1:]
+    training = rows
+    validation = validation_rows
     cache = []
     for item in training + validation:
         cache.append((
@@ -146,7 +191,8 @@ def train_reward_model(args) -> Path:
         "tokenizer": metadata.get("tokenizer", "utf8-byte-v1"),
         "tokenizer_config": metadata.get("tokenizer_config"),
         "reward_state_dict": best_state,
-        "dataset": {"id": record["id"], "sha256": record["sha256"], "license_id": record["license_id"], "source_url": record["source_url"]},
+        "dataset": {"id": record["id"], "sha256": digest, "usage": record["usage"], "split": record["split"], "license_id": record["license_id"], "source_url": record["source_url"]},
+        "validation_dataset": {"id": validation_record["id"], "sha256": validation_digest, "usage": validation_record["usage"], "split": validation_record["split"], "license_id": validation_record["license_id"], "source_url": validation_record["source_url"]},
         "training": {"steps": args.steps, "seed": args.seed, "batch_size": args.batch_size, "best_validation_loss": best_loss, "pairs": len(rows), "device": str(device)},
     }
     temporary = output.with_suffix(output.suffix + ".tmp")
@@ -160,6 +206,8 @@ def main():
     parser.add_argument("--checkpoint", required=True)
     parser.add_argument("--preference-file", required=True)
     parser.add_argument("--dataset-id", required=True)
+    parser.add_argument("--validation-file", required=True)
+    parser.add_argument("--validation-dataset-id", required=True)
     parser.add_argument("--manifest", default=str(Path(__file__).with_name("datasets") / "manifest.json"))
     parser.add_argument("--output", default="quantum-reward.pt")
     parser.add_argument("--steps", type=int, default=500)
@@ -167,6 +215,7 @@ def main():
     parser.add_argument("--learning-rate", type=float, default=1e-5)
     parser.add_argument("--eval-interval", type=int, default=50)
     parser.add_argument("--max-pairs", type=int, default=100000)
+    parser.add_argument("--max-dataset-mb", type=int, default=64)
     parser.add_argument("--seed", type=int, default=2026)
     parser.add_argument("--cpu", action="store_true")
     args = parser.parse_args()

@@ -10,10 +10,48 @@ from pathlib import Path
 import torch
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from train import evaluate, make_batch, scheduled_learning_rate, train
+from train import _read_verified_corpus_snapshot, evaluate, make_batch, scheduled_learning_rate, train
 
 
 class TrainingTests(unittest.TestCase):
+    def test_verified_corpus_snapshot_rejects_hash_mismatch(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "corpus.txt"
+            path.write_text("approved bytes", encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "changed after approval verification"):
+                _read_verified_corpus_snapshot(path, "0" * 64, 1024, "evaluation corpus")
+
+    def test_verified_corpus_snapshot_rejects_symlink(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            target = root / "real.txt"
+            target.write_text("approved bytes", encoding="utf-8")
+            alias = root / "alias.txt"
+            alias.symlink_to(target)
+            digest = hashlib.sha256(target.read_bytes()).hexdigest()
+            with self.assertRaisesRegex(ValueError, "cannot safely read evaluation corpus"):
+                _read_verified_corpus_snapshot(alias, digest, 1024, "evaluation corpus")
+
+    def test_verified_corpus_snapshot_rejects_mutation_during_read(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "corpus.txt"
+            path.write_text("approved bytes", encoding="utf-8")
+            digest = hashlib.sha256(path.read_bytes()).hexdigest()
+            import os
+            real_fstat = os.fstat
+            calls = 0
+
+            def mutate_before_after_stat(descriptor):
+                nonlocal calls
+                calls += 1
+                if calls == 2:
+                    path.write_text("changed bytes", encoding="utf-8")
+                return real_fstat(descriptor)
+
+            with patch("train.os.fstat", side_effect=mutate_before_after_stat):
+                with self.assertRaisesRegex(ValueError, "changed while being read"):
+                    _read_verified_corpus_snapshot(path, digest, 1024, "evaluation corpus")
+
     def test_make_batch_returns_shifted_sequences(self):
         data = torch.arange(40)
         x, y = make_batch(data, batch_size=3, block_size=8, device=torch.device("cpu"))
@@ -83,8 +121,10 @@ class TrainingTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             corpus = root / "corpus.txt"
+            validation = root / "validation.txt"
             output = root / "model.pt"
             corpus.write_text(("Quantum AI शोध और language model training. " * 40), encoding="utf-8")
+            validation.write_text(("स्वतंत्र held-out evaluation corpus. " * 30), encoding="utf-8")
             manifest = root / "manifest.json"
             manifest.write_text(json.dumps({
                 "manifest_version": 1,
@@ -104,11 +144,28 @@ class TrainingTests(unittest.TestCase):
                     "review_evidence": "synthetic fixture; no external corpus rights implied",
                     "privacy_review": True,
                     "commercial_use_approved": True,
+                }, {
+                    "id": "local-approved-validation", "name": "Local approved validation fixture",
+                    "source_url": "https://example.org/validation",
+                    "license_id": "CC-BY-4.0",
+                    "license_url": "https://creativecommons.org/licenses/by/4.0/",
+                    "languages": ["en", "hi"],
+                    "sha256": hashlib.sha256(validation.read_bytes()).hexdigest(),
+                    "usage": "evaluate", "split": "validation",
+                    "attribution": "Local test fixture", "review_status": "approved",
+                    "source_revision": "abcdefabcdefabcdefabcdefabcdefabcdefabcd",
+                    "source_files": ["synthetic-validation-fixture.txt"],
+                    "reviewed_by": "automated-test-fixture",
+                    "reviewed_at": "2026-12-06",
+                    "review_evidence": "synthetic fixture; no external corpus rights implied",
+                    "privacy_review": True,
                 }]
             }), encoding="utf-8")
             args = argparse.Namespace(
                 text_file=str(corpus),
                 dataset_id="local-approved-corpus",
+                validation_file=str(validation),
+                validation_dataset_id="local-approved-validation",
                 manifest=str(manifest),
                 output=str(output),
                 steps=2,
@@ -150,6 +207,9 @@ class TrainingTests(unittest.TestCase):
             self.assertEqual(checkpoint["dataset"]["id"], "local-approved-corpus")
             self.assertEqual(checkpoint["dataset"]["sha256"], hashlib.sha256(corpus.read_bytes()).hexdigest())
             self.assertEqual(checkpoint["dataset"]["license_id"], "CC-BY-4.0")
+            self.assertEqual(checkpoint["evaluation_dataset"]["id"], "local-approved-validation")
+            self.assertEqual(checkpoint["evaluation_dataset"]["split"], "validation")
+            self.assertEqual(checkpoint["evaluation_dataset"]["sha256"], hashlib.sha256(validation.read_bytes()).hexdigest())
             self.assertEqual(checkpoint["training"]["steps"], 2)
             self.assertEqual(checkpoint["training"]["block_size"], 8)
             self.assertEqual(checkpoint["best_validation_loss"], 1.0)
@@ -204,6 +264,23 @@ class TrainingTests(unittest.TestCase):
             self.assertIn("optimizer_state_dict", resumed)
             self.assertIn("rng_state", resumed)
             self.assertGreater(resumed["metrics"]["tokens_seen"], 0)
+
+            # A training run cannot proceed without its separately approved held-out corpus.
+            args.validation_dataset_id = "missing-evaluation-record"
+            args.output = str(root / "missing-evaluation-output.pt")
+            with self.assertRaisesRegex(ValueError, "exactly one manifest record"):
+                train(args)
+            self.assertFalse(Path(args.output).exists())
+
+            # A test split is not allowed for repeated checkpoint selection.
+            manifest_data = json.loads(manifest.read_text(encoding="utf-8"))
+            manifest_data["datasets"][1]["split"] = "test"
+            manifest.write_text(json.dumps(manifest_data), encoding="utf-8")
+            args.validation_dataset_id = "local-approved-validation"
+            args.output = str(root / "test-split-must-not-train.pt")
+            with self.assertRaisesRegex(ValueError, "test data is reserved for final evaluation"):
+                train(args)
+            self.assertFalse(Path(args.output).exists())
 
     def test_training_rejects_corpus_hash_mismatch(self):
         with tempfile.TemporaryDirectory() as directory:

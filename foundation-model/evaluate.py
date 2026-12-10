@@ -12,7 +12,9 @@ import torch
 import torch.nn.functional as F
 
 from core import load_checkpoint, load_tokenizer
+from alignment_provenance import validate_alignment_provenance_separation
 from datasets.validate_manifest import verify_evaluation_corpus
+from train import _read_verified_corpus_snapshot
 
 
 @torch.no_grad()
@@ -29,18 +31,39 @@ def evaluate_checkpoint(
     if max_corpus_mb < 1 or generation_tokens < 0 or seed < 0:
         raise ValueError("max_corpus_mb must be positive; generation_tokens and seed must be non-negative")
     max_bytes = max_corpus_mb * 1024 * 1024
-    if corpus_path.stat().st_size > max_bytes:
-        raise ValueError(f"evaluation corpus exceeds configured {max_corpus_mb} MiB safety limit")
     record = verify_evaluation_corpus(manifest_path, dataset_id, corpus_path)
-    with corpus_path.open("rb") as stream:
-        raw = stream.read(max_bytes + 1)
-    if len(raw) > max_bytes:
-        raise ValueError(f"evaluation corpus exceeds configured {max_corpus_mb} MiB safety limit")
+    if record["split"] != "test":
+        raise ValueError("final checkpoint evaluation requires split=test; validation data is reserved for checkpoint selection")
+    raw = _read_verified_corpus_snapshot(
+        corpus_path, record["sha256"], max_bytes, "final test corpus"
+    )
     digest = hashlib.sha256(raw).hexdigest()
-    if digest != record["sha256"]:
-        raise ValueError("evaluation corpus changed after manifest verification")
     text = raw.decode("utf-8")
     model, checkpoint_metadata = load_checkpoint(checkpoint_path, map_location=device)
+    dataset_meta = checkpoint_metadata.get("dataset")
+    selection_meta = checkpoint_metadata.get("evaluation_dataset")
+    for label, metadata in (("training", dataset_meta), ("checkpoint-selection validation", selection_meta)):
+        if (
+            not isinstance(metadata, dict)
+            or not isinstance(metadata.get("id"), str) or not metadata["id"]
+            or not isinstance(metadata.get("sha256"), str)
+            or len(metadata["sha256"]) != 64
+            or any(char not in "0123456789abcdef" for char in metadata["sha256"])
+        ):
+            raise ValueError(f"checkpoint is missing valid {label} corpus provenance; final evaluation is refused")
+    if dataset_meta.get("usage") != "train" or dataset_meta.get("split") != "train":
+        raise ValueError("checkpoint training provenance must identify usage=train, split=train")
+    if selection_meta.get("usage") != "evaluate" or selection_meta.get("split") != "validation":
+        raise ValueError("checkpoint selection provenance must identify usage=evaluate, split=validation")
+    checkpoint_dataset_id = dataset_meta["id"]
+    checkpoint_dataset_sha = dataset_meta["sha256"]
+    if checkpoint_dataset_id == record["id"] or checkpoint_dataset_sha == digest:
+        raise ValueError("final test corpus must be distinct from the checkpoint training corpus")
+    if selection_meta["id"] == record["id"] or selection_meta["sha256"] == digest:
+        raise ValueError("final test corpus must be distinct from the checkpoint-selection validation corpus")
+    validate_alignment_provenance_separation(
+        checkpoint_metadata.get("alignment"), record["id"], digest, "final test"
+    )
     tokenizer = load_tokenizer({"tokenizer": checkpoint_metadata.get("tokenizer", "utf8-byte-v1"),
                                 "tokenizer_config": checkpoint_metadata.get("tokenizer_config")})
     tokens = torch.tensor(tokenizer.encode(text), dtype=torch.long)
@@ -80,8 +103,6 @@ def evaluate_checkpoint(
         generation_seconds = time.perf_counter() - before
         generated_count = int(generated.shape[1] - prompt.shape[1])
 
-    dataset_meta = checkpoint_metadata.get("dataset", {})
-    checkpoint_dataset_id = dataset_meta.get("id") if isinstance(dataset_meta, dict) else None
     return {
         "benchmark": "quantum-heldout-tokenizer-aware-lm-v2",
         "model": {

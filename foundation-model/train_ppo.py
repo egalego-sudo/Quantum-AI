@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import io
 import json
 import math
 import random
@@ -21,11 +22,17 @@ from alignment import clipped_value_loss, ppo_policy_loss
 from core import load_checkpoint, load_tokenizer
 from reward_model import PreferenceRewardModel
 from datasets.validate_manifest import verify_training_corpus
+from train import _read_verified_corpus_snapshot
 
 
-def load_prompts(path: Path, max_prompts: int = 100000) -> list[str]:
+def parse_prompts(raw: bytes, max_prompts: int = 100_000) -> list[str]:
+    """Parse prompt rows from the exact byte snapshot approved by the manifest."""
+    try:
+        decoded = raw.decode("utf-8")
+    except UnicodeDecodeError as exc:
+        raise ValueError("prompt dataset must be UTF-8") from exc
     prompts, seen = [], set()
-    for line_no, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+    for line_no, line in enumerate(decoded.splitlines(), 1):
         if not line.strip():
             continue
         if len(prompts) >= max_prompts:
@@ -45,6 +52,11 @@ def load_prompts(path: Path, max_prompts: int = 100000) -> list[str]:
     if len(prompts) < 2:
         raise ValueError("at least two reviewed prompts are required for PPO")
     return prompts
+
+
+def load_prompts(path: Path, max_prompts: int = 100_000) -> list[str]:
+    """Compatibility wrapper; governed training should parse verified bytes."""
+    return parse_prompts(path.read_bytes(), max_prompts=max_prompts)
 
 
 def token_logps(model, sequence: list[int], prompt_length: int, device):
@@ -70,10 +82,14 @@ def train_ppo(args) -> Path:
     reward_path = Path(args.reward_checkpoint)
     prompt_path = Path(args.prompt_file)
     record = verify_training_corpus(Path(args.manifest), args.dataset_id, prompt_path)
-    prompt_hash = hashlib.sha256(prompt_path.read_bytes()).hexdigest()
-    if prompt_hash != record["sha256"]:
-        raise ValueError("prompt dataset changed after manifest approval")
-    prompts = load_prompts(prompt_path, args.max_prompts)
+    max_dataset_mb = getattr(args, "max_dataset_mb", 64)
+    if max_dataset_mb < 1:
+        raise ValueError("max_dataset_mb must be positive")
+    raw = _read_verified_corpus_snapshot(
+        prompt_path, record["sha256"], max_dataset_mb * 1024 * 1024, "PPO prompt dataset"
+    )
+    prompt_hash = hashlib.sha256(raw).hexdigest()
+    prompts = parse_prompts(raw, args.max_prompts)
     if min(args.steps, args.batch_size, args.ppo_epochs, args.max_new_tokens) < 1:
         raise ValueError("steps, batch size, PPO epochs and max_new_tokens must be positive")
     if not math.isfinite(args.learning_rate) or args.learning_rate <= 0 or not math.isfinite(args.clip_epsilon) or not 0 < args.clip_epsilon < 1 or not math.isfinite(args.temperature) or args.temperature <= 0 or args.top_k < 1 or args.max_prompts < 2 or not math.isfinite(args.value_coefficient) or args.value_coefficient < 0 or args.seed < 0:
@@ -82,11 +98,16 @@ def train_ppo(args) -> Path:
     policy, policy_meta = load_checkpoint(policy_path, map_location="cpu")
     if args.max_new_tokens > policy.config.block_size:
         raise ValueError("max_new_tokens cannot exceed the model context window")
-    reward_payload = torch.load(reward_path, map_location="cpu", weights_only=True)
+    reward_checkpoint_bytes = reward_path.read_bytes()
+    reward_checkpoint_sha256 = hashlib.sha256(reward_checkpoint_bytes).hexdigest()
+    reward_payload = torch.load(io.BytesIO(reward_checkpoint_bytes), map_location="cpu", weights_only=True)
     if not isinstance(reward_payload, dict) or reward_payload.get("format") != "quantum-reward-model-v1":
         raise ValueError("unsupported reward-model checkpoint")
     if reward_payload.get("base_config") != policy.config_dict():
         raise ValueError("reward model architecture does not match policy")
+    policy_checkpoint_sha256 = hashlib.sha256(policy_path.read_bytes()).hexdigest()
+    if reward_payload.get("base_checkpoint_sha256") != policy_checkpoint_sha256:
+        raise ValueError("reward model was trained from a different policy checkpoint")
     if reward_payload.get("tokenizer") != policy_meta.get("tokenizer", "utf8-byte-v1") or reward_payload.get("tokenizer_config") != policy_meta.get("tokenizer_config"):
         raise ValueError("reward model tokenizer does not match policy tokenizer")
 
@@ -174,10 +195,26 @@ def train_ppo(args) -> Path:
     payload = torch.load(policy_path, map_location="cpu", weights_only=True)
     payload["state_dict"] = best_policy
     payload["ppo_value_head_state_dict"] = best_value_head
+    prior_alignment = policy_meta.get("alignment")
+    if prior_alignment is not None and not isinstance(prior_alignment, dict):
+        raise ValueError("input policy alignment provenance is malformed")
+    for field in ("dataset", "validation_dataset"):
+        artifact = reward_payload.get(field)
+        if (
+            not isinstance(artifact, dict)
+            or not isinstance(artifact.get("id"), str) or not artifact["id"]
+            or not isinstance(artifact.get("sha256"), str)
+            or len(artifact["sha256"]) != 64
+            or any(char not in "0123456789abcdef" for char in artifact["sha256"])
+        ):
+            raise ValueError(f"reward checkpoint is missing valid {field} provenance")
     payload["alignment"] = {
         "method": "PPO",
-        "reward_checkpoint_sha256": hashlib.sha256(reward_path.read_bytes()).hexdigest(),
-        "prompt_dataset": {"id": record["id"], "sha256": prompt_hash, "license_id": record["license_id"], "source_url": record["source_url"]},
+        "parent_alignment": prior_alignment,
+        "reward_model_training_dataset": reward_payload["dataset"],
+        "reward_model_validation_dataset": reward_payload["validation_dataset"],
+        "reward_checkpoint_sha256": reward_checkpoint_sha256,
+        "prompt_dataset": {"id": record["id"], "sha256": prompt_hash, "usage": record["usage"], "split": record["split"], "license_id": record["license_id"], "source_url": record["source_url"]},
         "steps": args.steps, "ppo_epochs": args.ppo_epochs, "clip_epsilon": args.clip_epsilon,
         "best_mean_rollout_reward": best_reward, "seed": args.seed,
         "rollout_mode": "sampled episodic response; scalar reward and prompt-value baseline",
@@ -208,6 +245,7 @@ def main():
     parser.add_argument("--temperature", type=float, default=1.0)
     parser.add_argument("--top-k", type=int, default=40)
     parser.add_argument("--max-prompts", type=int, default=100000)
+    parser.add_argument("--max-dataset-mb", type=int, default=64)
     parser.add_argument("--seed", type=int, default=2026)
     parser.add_argument("--cpu", action="store_true")
     args = parser.parse_args()

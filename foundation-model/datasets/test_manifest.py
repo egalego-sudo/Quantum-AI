@@ -1,10 +1,15 @@
 """Tests for dataset manifest governance validation."""
 import unittest
+import hashlib
+import json
+import tempfile
+from pathlib import Path
+from unittest.mock import patch
 
 try:
-    from .validate_manifest import validate_manifest
+    from .validate_manifest import _read_manifest, _sha256_regular_file, validate_manifest, verify_evaluation_corpus, verify_training_corpus
 except ImportError:  # Support direct execution from the repository root.
-    from validate_manifest import validate_manifest
+    from validate_manifest import _read_manifest, _sha256_regular_file, validate_manifest, verify_evaluation_corpus, verify_training_corpus
 
 
 def valid_record(**overrides):
@@ -134,6 +139,155 @@ class DatasetManifestTests(unittest.TestCase):
     def test_non_object_record_is_rejected(self):
         errors = validate_manifest({"manifest_version": 1, "datasets": ["bad"]})
         self.assertTrue(any("must be an object" in error for error in errors))
+
+    def test_manifest_reader_rejects_symlink(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            target = root / "real-manifest.json"
+            target.write_text(json.dumps({"manifest_version": 1, "datasets": []}), encoding="utf-8")
+            alias = root / "manifest-link.json"
+            alias.symlink_to(target)
+            with self.assertRaisesRegex(ValueError, "dataset manifest must not be a symlink"):
+                _read_manifest(alias)
+
+    def test_manifest_reader_rejects_mutation_during_snapshot(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "manifest.json"
+            original = json.dumps({"manifest_version": 1, "datasets": []})
+            path.write_text(original, encoding="utf-8")
+            import os
+            real_fstat = os.fstat
+            calls = 0
+
+            def mutate_before_after_stat(descriptor):
+                nonlocal calls
+                calls += 1
+                if calls == 2:
+                    path.write_text(json.dumps({"manifest_version": 1, "datasets": [valid_record()]}), encoding="utf-8")
+                return real_fstat(descriptor)
+
+            with patch("datasets.validate_manifest.os.fstat", side_effect=mutate_before_after_stat):
+                with self.assertRaisesRegex(ValueError, "dataset manifest changed while it was being read"):
+                    _read_manifest(path)
+
+    def test_empty_manifest_cannot_authorize_training(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            manifest = root / "manifest.json"
+            corpus = root / "corpus.txt"
+            corpus.write_text("synthetic fixture only", encoding="utf-8")
+            manifest.write_text(json.dumps({"manifest_version": 1, "datasets": []}), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "exactly one manifest record"):
+                verify_training_corpus(manifest, "g09-candidate", corpus)
+
+    def test_pending_candidate_cannot_authorize_training(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            manifest = root / "manifest.json"
+            corpus = root / "corpus.txt"
+            corpus.write_text("candidate data", encoding="utf-8")
+            record = valid_record(
+                id="g09-candidate",
+                usage="train",
+                split="train",
+                review_status="pending",
+                sha256=hashlib.sha256(corpus.read_bytes()).hexdigest(),
+            )
+            manifest.write_text(json.dumps({"manifest_version": 1, "datasets": [record]}), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "manifest is invalid"):
+                verify_training_corpus(manifest, "g09-candidate", corpus)
+
+
+
+    def test_corpus_hash_verifier_rejects_mutation_during_hashing(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "corpus.txt"
+            path.write_text("approved fixture bytes", encoding="utf-8")
+            original_sha256 = hashlib.sha256
+            calls = 0
+
+            def mutate_before_second_pass(*args, **kwargs):
+                nonlocal calls
+                calls += 1
+                if calls == 2:
+                    path.write_bytes(path.read_bytes() + b"changed")
+                return original_sha256(*args, **kwargs)
+
+            with patch("datasets.validate_manifest.hashlib.sha256", side_effect=mutate_before_second_pass):
+                with self.assertRaisesRegex(ValueError, "changed while its SHA-256 was being verified"):
+                    _sha256_regular_file(path, "training corpus")
+
+    def test_training_verifier_rejects_symlinked_corpus(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            target = root / "real-corpus.txt"
+            target.write_text("approved synthetic fixture", encoding="utf-8")
+            alias = root / "corpus-link.txt"
+            alias.symlink_to(target)
+            manifest = root / "manifest.json"
+            record = valid_record(
+                id="approved-training-fixture",
+                usage="train",
+                split="train",
+                review_status="approved",
+                sha256=hashlib.sha256(target.read_bytes()).hexdigest(),
+            )
+            manifest.write_text(json.dumps({"manifest_version": 1, "datasets": [record]}), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "training corpus must not be a symlink"):
+                verify_training_corpus(manifest, record["id"], alias)
+
+    def test_evaluation_verifier_requires_approved_held_out_artifact(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            corpus = root / "evaluation.txt"
+            corpus.write_text("held-out synthetic fixture", encoding="utf-8")
+            manifest = root / "manifest.json"
+            record = valid_record(
+                id="approved-evaluation-fixture",
+                usage="evaluate",
+                split="test",
+                review_status="approved",
+                sha256=hashlib.sha256(corpus.read_bytes()).hexdigest(),
+            )
+            manifest.write_text(json.dumps({"manifest_version": 1, "datasets": [record]}), encoding="utf-8")
+            verified = verify_evaluation_corpus(manifest, record["id"], corpus)
+            self.assertEqual(verified["id"], record["id"])
+
+    def test_evaluation_verifier_rejects_symlinked_corpus(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            target = root / "real-evaluation.txt"
+            target.write_text("held-out synthetic fixture", encoding="utf-8")
+            alias = root / "evaluation-link.txt"
+            alias.symlink_to(target)
+            manifest = root / "manifest.json"
+            record = valid_record(
+                id="approved-evaluation-fixture",
+                usage="evaluate",
+                split="test",
+                review_status="approved",
+                sha256=hashlib.sha256(target.read_bytes()).hexdigest(),
+            )
+            manifest.write_text(json.dumps({"manifest_version": 1, "datasets": [record]}), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "evaluation corpus must not be a symlink"):
+                verify_evaluation_corpus(manifest, record["id"], alias)
+
+    def test_approved_training_requires_exact_artifact_hash(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            manifest = root / "manifest.json"
+            corpus = root / "corpus.txt"
+            corpus.write_text("actual corpus bytes", encoding="utf-8")
+            record = valid_record(
+                id="g09-approved-fixture",
+                usage="train",
+                split="train",
+                review_status="approved",
+                sha256="b" * 64,
+            )
+            manifest.write_text(json.dumps({"manifest_version": 1, "datasets": [record]}), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "SHA-256"):
+                verify_training_corpus(manifest, "g09-approved-fixture", corpus)
 
 
 if __name__ == "__main__":
