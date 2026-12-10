@@ -77,8 +77,10 @@ For a task-level check, prepare a UTF-8 JSONL file with one object per line.
 Each object must contain exactly `id`, `category`, `prompt`, and
 `reference`. Use human-reviewed, unambiguous questions and expected answers.
 Register the exact JSONL artifact in the dataset manifest with
-`usage=evaluate`, `review_status=approved`, and a held-out
-`split=validation` or `split=test` before running.
+`usage=evaluate`, `review_status=approved`, and `split=test`. The
+benchmark rejects the checkpoint's training and checkpoint-selection
+validation artifacts; keep this final test set untouched until model
+selection is complete.
 
 ```bash
 python foundation-model/evaluate_reasoning.py \
