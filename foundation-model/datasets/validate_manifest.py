@@ -159,12 +159,37 @@ def _sha256_regular_file(path: Path, label: str) -> str:
         raise ValueError(f"cannot safely read {label}: {exc}") from exc
 
 
+
+def _read_manifest(manifest_path: Path) -> object:
+    """Read and parse one stable manifest snapshot through a no-follow descriptor."""
+    if manifest_path.is_symlink():
+        raise ValueError("dataset manifest must not be a symlink")
+    flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0)
+    try:
+        descriptor = os.open(manifest_path, flags)
+        with os.fdopen(descriptor, "rb") as handle:
+            before = os.fstat(handle.fileno())
+            if not stat.S_ISREG(before.st_mode):
+                raise ValueError("dataset manifest must be a regular file")
+            raw = handle.read()
+            after = os.fstat(handle.fileno())
+            identity = lambda item: (
+                item.st_dev, item.st_ino, item.st_size,
+                item.st_mtime_ns, item.st_ctime_ns,
+            )
+            if identity(before) != identity(after) or len(raw) != after.st_size:
+                raise ValueError("dataset manifest changed while it was being read")
+    except OSError as exc:
+        raise ValueError(f"cannot safely read dataset manifest: {exc}") from exc
+    try:
+        return json.loads(raw.decode("utf-8"))
+    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+        raise ValueError(f"cannot parse dataset manifest: {exc}") from exc
+
+
 def verify_training_corpus(manifest_path: Path, dataset_id: str, corpus_path: Path) -> dict:
     """Require an approved training record and hash the artifact in bounded chunks."""
-    try:
-        data = json.loads(manifest_path.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError) as exc:
-        raise ValueError(f"cannot read dataset manifest: {exc}") from exc
+    data = _read_manifest(manifest_path)
     errors = validate_manifest(data)
     if errors:
         raise ValueError("dataset manifest is invalid: " + "; ".join(errors))
@@ -183,8 +208,8 @@ def verify_training_corpus(manifest_path: Path, dataset_id: str, corpus_path: Pa
 
 def main() -> int:
     try:
-        data = json.loads(MANIFEST.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError) as exc:
+        data = _read_manifest(MANIFEST)
+    except ValueError as exc:
         print(f"Manifest read error: {exc}", file=sys.stderr)
         return 2
 
@@ -203,10 +228,7 @@ if __name__ == "__main__":
 
 def verify_evaluation_corpus(manifest_path: Path, dataset_id: str, corpus_path: Path) -> dict:
     """Require an approved held-out evaluation record and exact artifact hash."""
-    try:
-        data = json.loads(manifest_path.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError) as exc:
-        raise ValueError(f"cannot read dataset manifest: {exc}") from exc
+    data = _read_manifest(manifest_path)
     errors = validate_manifest(data)
     if errors:
         raise ValueError("dataset manifest is invalid: " + "; ".join(errors))
