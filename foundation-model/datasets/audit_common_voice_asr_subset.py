@@ -45,32 +45,56 @@ def _safe_clip_path(root: Path, split: str, relative: str) -> Path:
     return candidate
 
 
-def _read_metadata(path: Path) -> list[dict[str, str]]:
-    # Hugging Face card documents TSV data even where a filename ends in .csv.
-    with path.open("r", encoding="utf-8-sig", newline="") as handle:
-        reader = csv.DictReader(handle, delimiter="\t")
+def _file_identity(info) -> tuple[int, int, int, int, int]:
+    return (info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns)
+
+
+def _read_metadata(path: Path) -> tuple[list[dict[str, str]], bool]:
+    """Read TSV through one no-follow descriptor and reject concurrent mutation."""
+    import os
+    import stat
+
+    descriptor = os.open(path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
+    with os.fdopen(descriptor, "r", encoding="utf-8-sig", newline="") as handle:
+        before = os.fstat(handle.fileno())
+        if not stat.S_ISREG(before.st_mode):
+            raise ValueError(f"metadata must be a regular file: {path.name}")
+        reader = csv.DictReader(handle, delimiter="\\t")
         if not reader.fieldnames:
             raise ValueError(f"{path}: missing TSV header")
         fields = set(reader.fieldnames)
         filename_field = "file_name" if "file_name" in fields else "path" if "path" in fields else None
         if filename_field is None or "text" not in fields:
             raise ValueError(f"{path}: expected file_name/path and text columns")
-        return [
-            {
-                "path": (row.get(filename_field) or "").strip(),
-                "text": row.get("text") or "",
-                "client_id": (row.get("client_id") or "").strip(),
-            }
+        rows = [
+            {"path": (row.get(filename_field) or "").strip(),
+             "text": row.get("text") or "",
+             "client_id": (row.get("client_id") or "").strip()}
             for row in reader
         ]
+        after = os.fstat(handle.fileno())
+        if _file_identity(before) != _file_identity(after):
+            raise ValueError(f"metadata changed while being audited: {path.name}")
+        return rows, "client_id" in fields
 
 
-def _sha256(path: Path) -> str:
-    digest = hashlib.sha256()
-    with path.open("rb") as handle:
+def _sha256(path: Path) -> tuple[int, str]:
+    """Hash one no-follow regular-file descriptor and reject concurrent mutation."""
+    import os
+    import stat
+
+    descriptor = os.open(path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
+    with os.fdopen(descriptor, "rb") as handle:
+        before = os.fstat(handle.fileno())
+        if not stat.S_ISREG(before.st_mode):
+            raise ValueError("audio clip must be a regular file")
+        digest = hashlib.sha256()
         for chunk in iter(lambda: handle.read(1024 * 1024), b""):
             digest.update(chunk)
-    return digest.hexdigest()
+        after = os.fstat(handle.fileno())
+        if _file_identity(before) != _file_identity(after):
+            raise ValueError("audio clip changed while it was being audited")
+        return after.st_size, digest.hexdigest()
 
 
 def audit_split(root: Path, split: str, metadata_name: str) -> dict:
@@ -92,7 +116,7 @@ def audit_split(root: Path, split: str, metadata_name: str) -> dict:
         raise ValueError(f"metadata file must not be a symlink: {metadata_path}")
     if not metadata_path.is_file():
         raise ValueError(f"missing metadata file: {metadata_path}")
-    rows = _read_metadata(metadata_path)
+    rows, has_client_id_column = _read_metadata(metadata_path)
     seen: set[str] = set()
     referenced: set[str] = set()
     matched = []
@@ -101,12 +125,6 @@ def audit_split(root: Path, split: str, metadata_name: str) -> dict:
     empty_audio = []
     empty_text = 0
     client_ids: set[str] = set()
-    has_client_id_column = False
-
-    # Determine whether the source TSV retained speaker identifiers.
-    with metadata_path.open("r", encoding="utf-8-sig", newline="") as handle:
-        header = next(csv.reader(handle, delimiter="\t"), [])
-        has_client_id_column = "client_id" in header
 
     for index, row in enumerate(rows, 2):
         rel = row["path"]
@@ -119,17 +137,19 @@ def audit_split(root: Path, split: str, metadata_name: str) -> dict:
         if row["client_id"]:
             client_ids.add(row["client_id"])
         clip = _safe_clip_path(root, split, rel)
-        if not clip.is_file():
+        try:
+            clip_size, clip_hash = _sha256(clip)
+        except FileNotFoundError:
             unmatched_metadata_paths.append(rel)
             continue
-        if clip.stat().st_size == 0:
+        if clip_size == 0:
             empty_audio.append(rel)
             continue
         referenced.add(clip.relative_to(split_root).as_posix())
         matched.append({
             "path": clip.relative_to(root).as_posix(),
-            "size_bytes": clip.stat().st_size,
-            "sha256": _sha256(clip),
+            "size_bytes": clip_size,
+            "sha256": clip_hash,
         })
 
     actual = {
@@ -165,6 +185,7 @@ def audit_split(root: Path, split: str, metadata_name: str) -> dict:
         "matched_audio_total_bytes": sum(item["size_bytes"] for item in matched),
         "matched_audio_manifest_sha256": aggregate.hexdigest(),
         "file_hashes": matched,
+        "_client_ids": client_ids,
     }
 
 
@@ -177,17 +198,9 @@ def audit(root: Path, revision: str, train_metadata: str, test_metadata: str) ->
     train = audit_split(root, "train", train_metadata)
     test = audit_split(root, "test", test_metadata)
 
-    train_ids = set()
-    test_ids = set()
+    train_ids = train.pop("_client_ids")
+    test_ids = test.pop("_client_ids")
     if train["client_id_column_present"] and test["client_id_column_present"]:
-        train_ids = {
-            row["client_id"] for row in _read_metadata(root / "train" / train_metadata)
-            if row["client_id"]
-        }
-        test_ids = {
-            row["client_id"] for row in _read_metadata(root / "test" / test_metadata)
-            if row["client_id"]
-        }
         overlap = sorted(train_ids & test_ids)
         if not train_ids or not test_ids:
             speaker_check = "not_assessable_client_ids_empty_in_one_or_both_splits"
