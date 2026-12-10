@@ -14,6 +14,9 @@ export function createSupabaseMemory({ url, serviceRoleKey, fetchImpl = fetch } 
     let parsed;
     try { parsed = new URL(baseUrl); } catch { throw new Error("SUPABASE_URL must be a valid HTTPS URL."); }
     if (parsed.protocol !== "https:") throw new Error("SUPABASE_URL must use HTTPS.");
+    if (parsed.username || parsed.password || parsed.search || parsed.hash || parsed.pathname !== "/") {
+      throw new Error("SUPABASE_URL must be an origin-only HTTPS URL without credentials, path, query or fragment.");
+    }
   }
   async function request(path, { method = "GET", body, prefer } = {}) {
     if (!configured) fail("Cloud memory database is not configured.", 503);
