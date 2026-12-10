@@ -195,9 +195,9 @@ class AlignmentPipelineTests(unittest.TestCase):
                 "steps": 1, "batch_size": 1, "learning_rate": 1e-4,
                 "eval_interval": 1, "max_pairs": 20, "seed": 1, "cpu": True,
             }
-            with self.assertRaisesRegex(ValueError, "must be distinct from the training dataset"):
+            with self.assertRaisesRegex(ValueError, "sha256 is duplicated"):
                 train_reward_model(Namespace(**common))
-            with self.assertRaisesRegex(ValueError, "must be distinct from the training dataset"):
+            with self.assertRaisesRegex(ValueError, "sha256 is duplicated"):
                 train_dpo(Namespace(**common, beta=0.1))
 
 
