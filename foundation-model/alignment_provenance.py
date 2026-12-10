@@ -34,4 +34,4 @@ def validate_alignment_provenance_separation(
             for index, child in enumerate(value):
                 walk(child, f"{path}[{index}]")
 
-    walk(alignment, "alignment")
+    walk(alignment, "")
