@@ -12,7 +12,7 @@ from torch.nn import functional as F
 
 from alignment import dpo_loss
 from core import load_checkpoint, load_tokenizer
-from reward_model import parse_preferences
+from reward_model import parse_preferences, validate_preference_splits_disjoint
 from datasets.validate_manifest import verify_evaluation_corpus, verify_training_corpus
 from train import _read_verified_corpus_snapshot
 
@@ -60,6 +60,7 @@ def train_dpo(args) -> Path:
     validation_digest = hashlib.sha256(validation_raw).hexdigest()
     rows = parse_preferences(raw, args.max_pairs)
     validation_rows = parse_preferences(validation_raw, args.max_pairs)
+    validate_preference_splits_disjoint(rows, validation_rows)
     if args.steps < 1 or args.batch_size < 1 or args.eval_interval < 1 or args.max_pairs < 2 or not math.isfinite(args.learning_rate) or args.learning_rate <= 0 or not math.isfinite(args.beta) or not 0 < args.beta < 10:
         raise ValueError("steps, batch_size, eval_interval, max_pairs, learning_rate or beta are outside safe bounds")
     if args.seed < 0:
