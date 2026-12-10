@@ -191,6 +191,27 @@ class MdcCommonVoiceAuditTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "must contain clips"):
                 audit(archive, root, "dataset-id-123", "27.0")
 
+    def test_empty_clip_hash_rejects_mutation_during_read(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            (root / "clips").mkdir()
+            clip = root / "clips" / "empty.mp3"
+            clip.write_bytes(b"")
+            real_fstat = auditor.os.fstat
+            mutated = False
+
+            def fstat_with_mutation(descriptor):
+                nonlocal mutated
+                result = real_fstat(descriptor)
+                if not mutated:
+                    mutated = True
+                    clip.write_bytes(b"changed after initial stat")
+                return result
+
+            with patch.object(auditor.os, "fstat", side_effect=fstat_with_mutation):
+                with self.assertRaisesRegex(ValueError, "changed while it was being audited"):
+                    auditor._hash_clip(root, "empty.mp3")
+
     def test_clip_hash_rejects_mutation_during_read(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
