@@ -83,6 +83,23 @@ class EvaluationTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "requires split=test"):
                 evaluate_checkpoint(checkpoint, corpus, "heldout-hi-en", manifest, torch.device("cpu"), generation_tokens=0)
 
+    def test_evaluation_requires_checkpoint_validation_provenance(self):
+        with tempfile.TemporaryDirectory() as directory:
+            checkpoint, corpus, manifest = self._fixtures(Path(directory))
+            payload = torch.load(checkpoint, map_location="cpu", weights_only=True)
+            payload.pop("evaluation_dataset")
+            torch.save(payload, checkpoint)
+            with self.assertRaisesRegex(ValueError, "missing valid checkpoint-selection validation corpus provenance"):
+                evaluate_checkpoint(checkpoint, corpus, "heldout-hi-en", manifest, torch.device("cpu"), generation_tokens=0)
+
+    def test_evaluation_rejects_symlinked_test_corpus(self):
+        with tempfile.TemporaryDirectory() as directory:
+            checkpoint, corpus, manifest = self._fixtures(Path(directory))
+            alias = corpus.with_name("heldout-alias.txt")
+            alias.symlink_to(corpus)
+            with self.assertRaisesRegex(ValueError, "symlink|safely read"):
+                evaluate_checkpoint(checkpoint, alias, "heldout-hi-en", manifest, torch.device("cpu"), generation_tokens=0)
+
     def test_evaluation_rejects_training_corpus_reuse(self):
         with tempfile.TemporaryDirectory() as directory:
             checkpoint, corpus, manifest = self._fixtures(Path(directory))
