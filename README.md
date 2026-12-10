@@ -64,4 +64,4 @@ The Node.js backend is in `backend/`. It uses the Groq API and expects `GROQ_API
 - Never commit API keys, passwords, signing keys, or production secrets.
 - Keep provider credentials in server-side environment variables.
 - The Android app communicates with the backend over HTTPS.
-- The current backend includes a basic per-IP rate limit; public production deployment still needs stronger abuse controls, monitoring and operational review.
+- The backend includes route-aware per-IP quotas and a second per-account quota for authenticated Supabase sessions. Configure both `RATE_LIMIT_REDIS_REST_URL` and `RATE_LIMIT_REDIS_REST_TOKEN` to enable atomic shared Redis enforcement; without them the bounded process-local fallback is not distributed. Production multi-instance abuse protection remains unverified until the shared store and trusted Render/Cloudflare proxy chain are configured and tested.

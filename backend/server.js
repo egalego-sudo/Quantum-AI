@@ -3,7 +3,8 @@ import { readJsonBody } from "./read-json-body.js";
 import { createGroqModelRouterFromEnv } from "./model-routing.js";
 import { createAgentPreview, confirmAgentPreview } from "./agents/agent-preview.js";
 import { buildStructuredAgentPlan } from "./agents/agent-plan-generator.js";
-import { timingSafeEqual } from "node:crypto";
+import { timingSafeEqual, randomUUID } from "node:crypto";
+import { createRateLimiter, rateLimitProfile } from "./rate-limit.js";
 import { isWebsiteGenerateAuthorized } from "./website-api-auth.js";
 import { clientAddress } from "./client-address.js";
 import { searchKnowledge, validateKnowledgeCitations } from "./knowledge.js";
@@ -44,18 +45,23 @@ const supabaseMemory = createSupabaseMemory({
   url: process.env.SUPABASE_URL,
   serviceRoleKey: process.env.SUPABASE_SERVICE_ROLE_KEY
 });
-const WINDOW_MS = 60_000;
 const configuredMaxRequests = Number(process.env.API_MAX_REQUESTS_PER_MINUTE ?? 20);
 const MAX_REQUESTS = Number.isFinite(configuredMaxRequests)
   ? Math.min(1_000, Math.max(1, Math.floor(configuredMaxRequests)))
   : 20;
-const MAX_TRACKED_CLIENTS = 10_000;
+const configuredUserLimit = Number(process.env.API_MAX_USER_REQUESTS_PER_MINUTE ?? 60);
+const RATE_LIMIT_USER_PER_MINUTE = Number.isFinite(configuredUserLimit)
+  ? Math.min(1_000, Math.max(1, Math.floor(configuredUserLimit)))
+  : 60;
+const rateLimiter = createRateLimiter({
+  redisUrl: process.env.RATE_LIMIT_REDIS_REST_URL,
+  redisToken: process.env.RATE_LIMIT_REDIS_REST_TOKEN
+});
 // Bound UTF-8 request bytes independently from provider token quotas.
 // Byte counts are not model tokens; the provider remains authoritative for TPM limits.
 const GROQ_TPM_LIMIT = Math.max(2_000, Number(process.env.GROQ_TPM_LIMIT || 8_000));
 const GROQ_MAX_INPUT_BYTES = Math.min(7_000, Math.max(3_000, Number(process.env.GROQ_MAX_INPUT_BYTES || 7_000)));
 const GROQ_OUTPUT_RESERVE = 900;
-const hits = new Map();
 const RESEARCH_ALLOWED_HOSTS = new Set([
   "en.wikipedia.org",
   "api.crossref.org",
@@ -69,24 +75,6 @@ const RESEARCH_ALLOWED_HOSTS = new Set([
   "www.europepmc.org"
 ]);
 
-
-function isRateLimited(clientKey, now = Date.now()) {
-  const recent = (hits.get(clientKey) || []).filter(timestamp => now - timestamp < WINDOW_MS);
-  if (recent.length >= MAX_REQUESTS) {
-    hits.set(clientKey, recent);
-    return true;
-  }
-  recent.push(now);
-  hits.set(clientKey, recent);
-  if (hits.size > MAX_TRACKED_CLIENTS) {
-    for (const [key, timestamps] of hits) {
-      if (!timestamps.length || now - timestamps[timestamps.length - 1] >= WINDOW_MS) hits.delete(key);
-      if (hits.size <= MAX_TRACKED_CLIENTS) break;
-    }
-    while (hits.size > MAX_TRACKED_CLIENTS) hits.delete(hits.keys().next().value);
-  }
-  return false;
-}
 
 const ASTRA_INSTRUCTIONS = `You are QUANTUM AI, a helpful and careful AI assistant.
 Reply in the user's language. Answer the latest question directly when understandable; do not ask for a rewrite because it is long, short, abstract, philosophical, or in Hindi/Hinglish. Ask one focused clarification only when essential information is genuinely missing. For follow-up messages such as “continue”, “which part”, “that answer”, or “the cut-off section”, resolve the reference from the supplied conversation context before asking anything; never ask the user to repeat context that is present. If the previous answer is visibly incomplete, continue from its last available point and answer all remaining numbered parts.
@@ -758,6 +746,8 @@ async function research(input) {
 }
 
 const server = http.createServer(async (req, res) => {
+  const requestId = randomUUID();
+  res.setHeader("x-request-id", requestId);
   const requestOrigin = String(req.headers.origin || "");
   if (req.method === "OPTIONS") return send(res, 204, {}, requestOrigin);
   const pathname = new URL(req.url || "/", "http://localhost").pathname.replace(/\/+$/, "") || "/";
@@ -795,7 +785,14 @@ const server = http.createServer(async (req, res) => {
     (req.method === "POST" && pathname === "/v1/quantum/demo")
   )) return send(res, 405, { error: "Method not allowed" }, requestOrigin);
   const ip = clientAddress(req);
-  if (isRateLimited(ip)) return send(res, 429, { error: "Rate limit reached. Try again in a minute." }, requestOrigin);
+  const routeBudget = rateLimitProfile(pathname, MAX_REQUESTS);
+  try {
+    const ipBudget = await rateLimiter.consume({ key: `ip:${ip}:${routeBudget.name}`, limit: routeBudget.ipLimit });
+    if (!ipBudget.allowed) return send(res, 429, { error: "Rate limit reached for this endpoint. Try again in a minute." }, requestOrigin);
+  } catch (error) {
+    console.error("QUANTUM AI rate-limit store unavailable:", { requestId, message: error?.message || "unknown error" });
+    return send(res, 503, { error: "Request protection is temporarily unavailable. Try again shortly.", requestId }, requestOrigin);
+  }
   const authorization = String(req.headers.authorization || "");
   const suppliedToken = authorization.startsWith("Bearer ") ? authorization.slice(7).trim() : "";
   if (isAuthRoute) {
@@ -861,6 +858,18 @@ const server = http.createServer(async (req, res) => {
       }
     }
   }
+  if (accountIdentity?.id) {
+    try {
+      const userBudget = await rateLimiter.consume({
+        key: `user:${accountIdentity.id}:${routeBudget.name}`,
+        limit: Math.min(routeBudget.userLimit, RATE_LIMIT_USER_PER_MINUTE)
+      });
+      if (!userBudget.allowed) return send(res, 429, { error: "Account request budget reached for this endpoint. Try again in a minute." }, requestOrigin);
+    } catch (error) {
+      console.error("QUANTUM AI user rate-limit store unavailable:", { requestId, message: error?.message || "unknown error" });
+      return send(res, 503, { error: "Request protection is temporarily unavailable. Try again shortly.", requestId }, requestOrigin);
+    }
+  }
   if (isAdminRoleRoute) {
     if (!accountIdentity) return send(res, 403, { error: "Administrator account sign-in is required." }, requestOrigin);
     try {
@@ -908,6 +917,19 @@ const server = http.createServer(async (req, res) => {
       return send(res, 200, await quantumJob(jobId), requestOrigin);
     }
     const input = await readJsonBody(req, { maxBytes: isAgentRoute ? 32 * 1024 : 12 * 1024 * 1024 });
+    if (input.base64 && input.mimeType) {
+      try {
+        const fileBudget = await rateLimiter.consume({ key: `ip:${ip}:file-analysis`, limit: 6 });
+        if (!fileBudget.allowed) return send(res, 429, { error: "File-analysis request budget reached. Try again in a minute." }, requestOrigin);
+        if (accountIdentity?.id) {
+          const userFileBudget = await rateLimiter.consume({ key: `user:${accountIdentity.id}:file-analysis`, limit: 10 });
+          if (!userFileBudget.allowed) return send(res, 429, { error: "Account file-analysis budget reached. Try again in a minute." }, requestOrigin);
+        }
+      } catch (error) {
+        console.error("QUANTUM AI file rate-limit store unavailable:", { requestId, message: error?.message || "unknown error" });
+        return send(res, 503, { error: "Request protection is temporarily unavailable. Try again shortly.", requestId }, requestOrigin);
+      }
+    }
     if (pathname === "/v1/agent/generate-plan") {
       return send(res, 200, await buildStructuredAgentPlan({ request: input.request, apiKey: API_KEY, model: MODEL }), requestOrigin);
     }
