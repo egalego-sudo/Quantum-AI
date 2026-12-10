@@ -308,8 +308,8 @@ class MdcCommonVoiceAuditTests(unittest.TestCase):
             root.mkdir()
             archive = self._fixture(root)
             (root / "train.tsv").write_text(
-                "client_id\\tpath\\tsentence\\n"
-                "speaker\\tclips\\\\..\\\\outside.mp3\\tनमस्ते\\n",
+                "client_id\tpath\tsentence\n"
+                "speaker\tclips\\\\..\\\\outside.mp3\tनमस्ते\n",
                 encoding="utf-8",
             )
             self._repack(root, archive)
