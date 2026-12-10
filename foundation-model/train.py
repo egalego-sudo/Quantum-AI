@@ -175,6 +175,8 @@ def train(args: argparse.Namespace) -> Path:
     validation_record = verify_evaluation_corpus(
         manifest_path, args.validation_dataset_id, validation_path
     )
+    if validation_record["split"] != "validation":
+        raise ValueError("training checkpoint selection requires split=validation; test data is reserved for final evaluation")
     # Read each approved artifact through one no-follow descriptor. The exact
     # bytes tokenized below must match the independent manifest approvals.
     corpus_bytes = _read_verified_corpus_snapshot(
