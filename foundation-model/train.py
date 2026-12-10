@@ -394,12 +394,15 @@ def train(args: argparse.Namespace) -> Path:
         "dataset": {
             "id": args.dataset_id,
             "sha256": approved_record["sha256"],
+            "usage": approved_record["usage"],
+            "split": approved_record["split"],
             "license_id": approved_record["license_id"],
             "source_url": approved_record["source_url"],
         },
         "evaluation_dataset": {
             "id": args.validation_dataset_id,
             "sha256": validation_record["sha256"],
+            "usage": validation_record["usage"],
             "license_id": validation_record["license_id"],
             "source_url": validation_record["source_url"],
             "split": validation_record["split"],
