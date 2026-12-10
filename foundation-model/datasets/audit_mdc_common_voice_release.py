@@ -11,7 +11,10 @@ from __future__ import annotations
 import argparse
 import csv
 import hashlib
+import io
 import json
+import os
+import stat
 import re
 import sys
 import tarfile
@@ -45,23 +48,43 @@ def sha256_file(path: Path) -> str:
         return digest.hexdigest()
 
 
-def _read_regular_metadata(path: Path) -> list[dict[str, str]]:
-    """Read split TSV through a no-follow regular-file descriptor."""
-    import os
-    import stat
+def _read_regular_metadata(path: Path) -> tuple[list[dict[str, str]], tuple[int, str]]:
+    """Parse and hash one stable no-follow metadata snapshot.
 
+    The returned identity is the exact byte sequence parsed. Archive binding
+    must compare against this snapshot rather than reopening the path later.
+    """
     flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0)
     descriptor = os.open(path, flags)
-    with os.fdopen(descriptor, "r", encoding="utf-8-sig", newline="") as handle:
-        if not stat.S_ISREG(os.fstat(handle.fileno()).st_mode):
+    with os.fdopen(descriptor, "rb") as handle:
+        before = os.fstat(handle.fileno())
+        if not stat.S_ISREG(before.st_mode):
             raise ValueError(f"split metadata must be a regular file: {path.name}")
-        reader = csv.DictReader(handle, delimiter="\t")
-        fields = set(reader.fieldnames or [])
-        required = {"path", "sentence", "client_id"}
-        if not required.issubset(fields):
-            raise ValueError(f"{path.name}: required columns missing: {sorted(required - fields)}")
-        return list(reader)
-
+        chunks = []
+        digest = hashlib.sha256()
+        while True:
+            chunk = handle.read(1024 * 1024)
+            if not chunk:
+                break
+            chunks.append(chunk)
+            digest.update(chunk)
+        after = os.fstat(handle.fileno())
+        identity = lambda item: (
+            item.st_dev, item.st_ino, item.st_size,
+            item.st_mtime_ns, item.st_ctime_ns,
+        )
+        if identity(before) != identity(after):
+            raise ValueError(f"split metadata changed while being audited: {path.name}")
+    try:
+        content = b"".join(chunks).decode("utf-8-sig")
+    except UnicodeDecodeError as exc:
+        raise ValueError(f"split metadata is not valid UTF-8: {path.name}") from exc
+    reader = csv.DictReader(io.StringIO(content, newline=""), delimiter="\t")
+    fields = set(reader.fieldnames or [])
+    required = {"path", "sentence", "client_id"}
+    if not required.issubset(fields):
+        raise ValueError(f"{path.name}: required columns missing: {sorted(required - fields)}")
+    return list(reader), (after.st_size, digest.hexdigest())
 
 def _hash_clip(root: Path, name: str) -> tuple[int, str]:
     """Open a clip without following a final symlink and hash the opened file."""
@@ -119,7 +142,7 @@ def audit_split(root: Path, split: str) -> dict:
         raise ValueError(f"split metadata must not be a symlink: {metadata.name}")
     if not metadata.is_file():
         raise ValueError(f"missing split metadata: {metadata.name}")
-    rows = _read_regular_metadata(metadata)
+    rows, metadata_identity = _read_regular_metadata(metadata)
 
     seen: set[str] = set()
     speakers: set[str] = set()
@@ -168,6 +191,7 @@ def audit_split(root: Path, split: str) -> dict:
         aggregate.update(b"\n")
     return {
         "split": split,
+        "_metadata_identity": metadata_identity,
         "metadata_rows": len(rows),
         "unique_clip_paths": len(seen),
         "matched_nonempty_audio": len(matched),
@@ -196,10 +220,8 @@ def _verify_archive_binding(archive: Path, root: Path, reports: list[dict]) -> d
     error in the normal report.
     """
     expected: dict[str, tuple[int, str]] = {}
-    for split in SPLITS:
-        metadata = root / f"{split}.tsv"
-        expected[f"{split}.tsv"] = (metadata.stat().st_size, sha256_file(metadata))
     for report in reports:
+        expected[report["split"] + ".tsv"] = report["_metadata_identity"]
         for item in report["file_hashes"]:
             expected[item["path"]] = (item["size_bytes"], item["sha256"])
 
@@ -291,6 +313,10 @@ def audit(archive: Path, root: Path, dataset_id: str, version: str,
 
     reports = [audit_split(root, split) for split in SPLITS]
     archive_binding = _verify_archive_binding(archive, root, reports)
+    # Internal snapshot identities are used only for archive binding and are
+    # deliberately excluded from the public audit report.
+    for report in reports:
+        report.pop("_metadata_identity", None)
     # Re-hash after the archive stream to detect replacement or mutation during binding.
     if sha256_file(archive) != archive_hash:
         raise ValueError("source archive changed while extracted-file correspondence was being verified")
