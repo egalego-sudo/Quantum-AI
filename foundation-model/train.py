@@ -260,6 +260,13 @@ def train(args: argparse.Namespace) -> Path:
         dataset_metadata = metadata.get("dataset")
         if not isinstance(dataset_metadata, dict) or dataset_metadata.get("id") != args.dataset_id or dataset_metadata.get("sha256") != approved_record["sha256"]:
             raise ValueError("resume checkpoint dataset provenance does not match the approved corpus")
+        evaluation_metadata = metadata.get("evaluation_dataset")
+        if (
+            not isinstance(evaluation_metadata, dict)
+            or evaluation_metadata.get("id") != args.validation_dataset_id
+            or evaluation_metadata.get("sha256") != validation_record["sha256"]
+        ):
+            raise ValueError("resume checkpoint evaluation dataset provenance does not match the approved held-out corpus")
         saved_training = metadata.get("training")
         if not isinstance(saved_training, dict):
             raise ValueError("resume checkpoint lacks training configuration metadata")
