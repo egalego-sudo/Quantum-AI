@@ -633,3 +633,22 @@ implicated. The missing test import was added in
 - The new mutation-during-hashing regression test passed, as did the ASR metadata confinement and symlink tests.
 
 The subsequent worklog-only commit will receive its own exact-head CI check.
+
+
+### Explicit archive-to-extraction provenance limitation (2026-12-10)
+
+A source review identified that the MDC Common Voice auditor hashes the supplied
+archive and independently audits the supplied extracted locale tree, but does
+not yet prove that the audited extracted files are members of that exact archive.
+The report now includes
+`archive_to_extracted_tree_binding: NOT_VERIFIED_BY_THIS_TOOL`, and a regression
+test asserts that this limitation remains visible. This is a transparency and
+anti-overclaim safeguard, not a claim that archive extraction provenance has
+been solved. Until member-level archive binding is implemented and tested, an
+operator must not treat the archive digest and extracted-tree audit as proof
+that the extracted files came from that archive. The manifest remains empty;
+no corpus is approved and no real training has started.
+
+Commits: `3be196e90bbde743c031ce588333efc51b97d40d` (auditor report field) and
+`b0dd43223af14861aa70eae2aac22a7c8737b6d9` (regression assertion). Exact-head
+CI verification is required before these changes are called tested.
