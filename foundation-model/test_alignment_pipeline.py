@@ -52,6 +52,38 @@ def write_approved(path: Path, manifest: Path, dataset_id: str):
     return validation
 
 
+def write_approved_pair_manifest(training: Path, validation: Path, manifest: Path, dataset_id: str):
+    validation.write_text(
+        json.dumps({"id": "v1", "prompt": "Explain the sky", "chosen": "It appears blue", "rejected": "It is made of metal"}) + "\\n" +
+        json.dumps({"id": "v2", "prompt": "Name a fruit", "chosen": "Mango is a fruit", "rejected": "A chair is a fruit"}) + "\\n",
+        encoding="utf-8",
+    )
+    train_record = {
+        "id": dataset_id, "name": "Synthetic approved preference training fixture",
+        "source_url": "https://example.org/preferences-train", "license_id": "CC0-1.0",
+        "license_url": "https://creativecommons.org/publicdomain/zero/1.0/", "languages": ["en"],
+        "sha256": hashlib.sha256(training.read_bytes()).hexdigest(), "usage": "train", "split": "train",
+        "attribution": "Synthetic test fixture", "review_status": "approved",
+        "source_revision": "0123456789abcdef0123456789abcdef01234567",
+        "source_files": ["synthetic-preferences-train.jsonl"], "reviewed_by": "automated-test-fixture",
+        "reviewed_at": "2026-12-10", "review_evidence": "synthetic fixture only",
+        "privacy_review": True, "commercial_use_approved": True,
+    }
+    validation_record = {
+        "id": f"{dataset_id}-validation", "name": "Synthetic independent preference validation fixture",
+        "source_url": "https://example.org/preferences-validation", "license_id": "CC0-1.0",
+        "license_url": "https://creativecommons.org/publicdomain/zero/1.0/", "languages": ["en"],
+        "sha256": hashlib.sha256(validation.read_bytes()).hexdigest(), "usage": "evaluate", "split": "validation",
+        "attribution": "Synthetic validation fixture", "review_status": "approved",
+        "source_revision": "abcdefabcdefabcdefabcdefabcdefabcdefabcd",
+        "source_files": ["synthetic-preferences-validation.jsonl"], "reviewed_by": "automated-test-fixture",
+        "reviewed_at": "2026-12-10", "review_evidence": "synthetic fixture only",
+        "privacy_review": True,
+    }
+    manifest.write_text(json.dumps({"manifest_version": 1, "datasets": [train_record, validation_record]}), encoding="utf-8")
+    return validation_record["id"]
+
+
 class AlignmentPipelineTests(unittest.TestCase):
     def test_reward_dpo_and_ppo_training_artifacts_round_trip(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -77,12 +109,16 @@ class AlignmentPipelineTests(unittest.TestCase):
                 json.dumps({"id":"p2","prompt":"Name a color","chosen":"Blue","rejected":"No answer"}) + "\n",
                 encoding="utf-8")
             preference_manifest = root / "preferences-manifest.json"
-            write_approved(preferences, preference_manifest, "approved-preference-fixture")
+            validation_preferences = root / "preferences-validation.jsonl"
+            validation_preference_id = write_approved_pair_manifest(
+                preferences, validation_preferences, preference_manifest, "approved-preference-fixture"
+            )
 
             reward = root / "reward.pt"
             train_reward_model(Namespace(
                 checkpoint=str(base), preference_file=str(preferences),
-                dataset_id="approved-preference-fixture", manifest=str(preference_manifest),
+                dataset_id="approved-preference-fixture", validation_file=str(validation_preferences),
+                validation_dataset_id=validation_preference_id, manifest=str(preference_manifest),
                 output=str(reward), steps=2, batch_size=1, learning_rate=1e-3,
                 eval_interval=1, max_pairs=20, seed=12, cpu=True,
             ))
@@ -93,7 +129,8 @@ class AlignmentPipelineTests(unittest.TestCase):
             dpo = root / "dpo.pt"
             train_dpo(Namespace(
                 checkpoint=str(base), preference_file=str(preferences),
-                dataset_id="approved-preference-fixture", manifest=str(preference_manifest),
+                dataset_id="approved-preference-fixture", validation_file=str(validation_preferences),
+                validation_dataset_id=validation_preference_id, manifest=str(preference_manifest),
                 output=str(dpo), steps=2, batch_size=1, learning_rate=1e-4,
                 beta=0.1, eval_interval=1, max_pairs=20, seed=13, cpu=True,
             ))
