@@ -46,8 +46,8 @@ class EvaluationTests(unittest.TestCase):
             "tokenizer": "utf8-byte-v1",
             "config": model.config_dict(),
             "state_dict": model.state_dict(),
-            "dataset": {"id": "training-fixture", "sha256": "a" * 64, "license_id": "CC0", "source_url": "https://example.org/train"},
-            "evaluation_dataset": {"id": "selection-validation-fixture", "sha256": "b" * 64},
+            "dataset": {"id": "training-fixture", "sha256": "a" * 64, "usage": "train", "split": "train", "license_id": "CC0", "source_url": "https://example.org/train"},
+            "evaluation_dataset": {"id": "selection-validation-fixture", "sha256": "b" * 64, "usage": "evaluate", "split": "validation"},
             "training": {"steps": 3},
             "seed": 1,
         }, checkpoint)
