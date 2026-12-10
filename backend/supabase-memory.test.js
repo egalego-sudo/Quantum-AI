@@ -36,6 +36,11 @@ test("cloud memory bounds content and result count and rejects malformed delete 
  await assert.rejects(memory.remove(USER,"not-an-id"),{statusCode:400});
 });
 
+test("rejects malformed and non-HTTPS Supabase endpoints before sending the service-role key", () => {
+ assert.throws(() => createSupabaseMemory({ url: "not-a-url", serviceRoleKey: SERVICE }), /valid HTTPS URL/);
+ assert.throws(() => createSupabaseMemory({ url: "http://localhost:54321", serviceRoleKey: SERVICE }), /HTTPS/);
+});
+
 test("cloud memory is unavailable without database credentials",async()=>{
  const memory=createSupabaseMemory();
  assert.equal(memory.configured,false);
