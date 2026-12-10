@@ -707,3 +707,35 @@ Exact-head verification for code commit `2a26e53a7c07e10047eb774309f4232a833417d
 - Agent Engine Tests run [#48458398280](https://github.com/egalego-sudo/Quantum-AI/actions/runs/48458398280): success.
 
 The workflow also runs synthetic training smoke tests only. This is not real corpus training and does not approve any dataset. Production manifest remains empty. PR #87 remains Draft and Unmerged.
+
+## 2026-12-10 follow-up — train/evaluation isolation and stable alignment inputs
+
+This follow-up changes the implementation gates, not the dataset approval status.
+
+### Code changes
+
+- Training now requires a distinct approved training artifact (`usage=train`, `split=train`) and checkpoint-selection artifact (`usage=evaluate`, `split=validation`). The training corpus is no longer split internally for checkpoint selection.
+- Training and validation are read through no-follow regular-file descriptors. Device/inode/size/timestamp identity is checked before and after reading, and the exact bytes are bound to the manifest SHA-256.
+- Checkpoints record both dataset IDs, SHA-256 values, usage roles, split labels, license IDs and source URLs. Resume requires the same training and validation dataset identities/hashes.
+- Final language-model and reasoning evaluation require a separately approved `usage=evaluate`, `split=test` artifact. The test corpus must differ by both ID and SHA-256 from the checkpoint's training and validation artifacts.
+- Evaluation tools now read the final test file from a stable no-follow snapshot and reject checkpoints missing valid training/validation provenance or carrying inconsistent split roles.
+- Reward-model, DPO and PPO prompt inputs now use the same stable no-follow snapshot reader before parsing. The default alignment-input limit is 64 MiB (`--max-dataset-mb` overrides it). Their output artifacts retain dataset usage/split provenance.
+- The reward/DPO internal random 90/10 row split is only an internal diagnostic, not an independent benchmark; near-duplicate examples may still cross it. PPO's rollout reward is not a safety or generalization score.
+
+### Regression and CI evidence
+
+- Added tests for separate train/validation corpora, rejection of missing or incorrect checkpoint provenance, final-test reuse, symlinked test inputs, stable snapshot hash mismatch and concurrent mutation.
+- Updated BPE, alignment, reward-model, DPO and PPO synthetic fixtures to follow the governed input requirements.
+- Foundation Model Lab CI on commit `dedf333fda35190445f77b592c38ad0116f6cd63`: **167 tests passed**, production manifest validation passed, workflow success. Run: https://github.com/egalego-sudo/Quantum-AI/actions/runs/48463191753
+- This CI result covers the exact tested commit; any later code change requires a new verification run.
+
+### Dataset status remains unchanged
+
+- Approved training datasets: **0**
+- Approved validation datasets: **0**
+- Approved final-test datasets: **0**
+- Production `manifest.json`: empty
+- Actual corpus archive bytes audited in this follow-up: none
+- Real model training: not started
+
+No legal, consent, privacy, or source-rights approval is implied by synthetic fixtures or passing tests. The PR remains Draft and Unmerged.
