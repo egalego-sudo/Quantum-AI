@@ -13,6 +13,7 @@ import torch
 
 from core import load_checkpoint, load_tokenizer
 from datasets.validate_manifest import verify_evaluation_corpus
+from train import _read_verified_corpus_snapshot
 
 
 def normalize_answer(value: str) -> str:
@@ -69,14 +70,12 @@ def evaluate_reasoning_tasks(
     if max_corpus_mb < 1 or max_tasks < 1 or max_new_tokens < 1 or seed < 0:
         raise ValueError("limits must be positive and seed must be non-negative")
     max_bytes = max_corpus_mb * 1024 * 1024
-    if task_file.stat().st_size > max_bytes:
-        raise ValueError(f"task file exceeds configured {max_corpus_mb} MiB safety limit")
     record = verify_evaluation_corpus(manifest_path, dataset_id, task_file)
     if record["split"] != "test":
         raise ValueError("final reasoning benchmark requires split=test; validation data is reserved for checkpoint selection")
-    raw = task_file.read_bytes()
-    if len(raw) > max_bytes or hashlib.sha256(raw).hexdigest() != record["sha256"]:
-        raise ValueError("task file changed after manifest verification or exceeds size limit")
+    raw = _read_verified_corpus_snapshot(
+        task_file, record["sha256"], max_bytes, "reasoning test corpus"
+    )
     tasks = load_tasks(raw, max_tasks=max_tasks)
 
     model, checkpoint_metadata = load_checkpoint(checkpoint_path, map_location=device)
