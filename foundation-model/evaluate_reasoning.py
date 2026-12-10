@@ -79,15 +79,20 @@ def evaluate_reasoning_tasks(
     tasks = load_tasks(raw, max_tasks=max_tasks)
 
     model, checkpoint_metadata = load_checkpoint(checkpoint_path, map_location=device)
-    training_meta = checkpoint_metadata.get("dataset", {})
-    if isinstance(training_meta, dict) and (
-        training_meta.get("id") == record["id"] or training_meta.get("sha256") == record["sha256"]
-    ):
+    training_meta = checkpoint_metadata.get("dataset")
+    selection_meta = checkpoint_metadata.get("evaluation_dataset")
+    for label, metadata in (("training", training_meta), ("checkpoint-selection validation", selection_meta)):
+        if (
+            not isinstance(metadata, dict)
+            or not isinstance(metadata.get("id"), str) or not metadata["id"]
+            or not isinstance(metadata.get("sha256"), str)
+            or len(metadata["sha256"]) != 64
+            or any(char not in "0123456789abcdef" for char in metadata["sha256"])
+        ):
+            raise ValueError(f"checkpoint is missing valid {label} corpus provenance; reasoning evaluation is refused")
+    if training_meta["id"] == record["id"] or training_meta["sha256"] == record["sha256"]:
         raise ValueError("reasoning test corpus must be distinct from the checkpoint training corpus")
-    selection_meta = checkpoint_metadata.get("evaluation_dataset", {})
-    if isinstance(selection_meta, dict) and (
-        selection_meta.get("id") == record["id"] or selection_meta.get("sha256") == record["sha256"]
-    ):
+    if selection_meta["id"] == record["id"] or selection_meta["sha256"] == record["sha256"]:
         raise ValueError("reasoning test corpus must be distinct from checkpoint-selection validation data")
     model.to(device)
     model.eval()
