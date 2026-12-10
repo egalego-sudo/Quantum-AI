@@ -39,6 +39,27 @@ def evaluate_checkpoint(
     digest = hashlib.sha256(raw).hexdigest()
     text = raw.decode("utf-8")
     model, checkpoint_metadata = load_checkpoint(checkpoint_path, map_location=device)
+    dataset_meta = checkpoint_metadata.get("dataset")
+    selection_meta = checkpoint_metadata.get("evaluation_dataset")
+    for label, metadata in (("training", dataset_meta), ("checkpoint-selection validation", selection_meta)):
+        if (
+            not isinstance(metadata, dict)
+            or not isinstance(metadata.get("id"), str) or not metadata["id"]
+            or not isinstance(metadata.get("sha256"), str)
+            or len(metadata["sha256"]) != 64
+            or any(char not in "0123456789abcdef" for char in metadata["sha256"])
+        ):
+            raise ValueError(f"checkpoint is missing valid {label} corpus provenance; final evaluation is refused")
+    if dataset_meta.get("usage") != "train" or dataset_meta.get("split") != "train":
+        raise ValueError("checkpoint training provenance must identify usage=train, split=train")
+    if selection_meta.get("usage") != "evaluate" or selection_meta.get("split") != "validation":
+        raise ValueError("checkpoint selection provenance must identify usage=evaluate, split=validation")
+    checkpoint_dataset_id = dataset_meta["id"]
+    checkpoint_dataset_sha = dataset_meta["sha256"]
+    if checkpoint_dataset_id == record["id"] or checkpoint_dataset_sha == digest:
+        raise ValueError("final test corpus must be distinct from the checkpoint training corpus")
+    if selection_meta["id"] == record["id"] or selection_meta["sha256"] == digest:
+        raise ValueError("final test corpus must be distinct from the checkpoint-selection validation corpus")
     tokenizer = load_tokenizer({"tokenizer": checkpoint_metadata.get("tokenizer", "utf8-byte-v1"),
                                 "tokenizer_config": checkpoint_metadata.get("tokenizer_config")})
     tokens = torch.tensor(tokenizer.encode(text), dtype=torch.long)
@@ -78,27 +99,6 @@ def evaluate_checkpoint(
         generation_seconds = time.perf_counter() - before
         generated_count = int(generated.shape[1] - prompt.shape[1])
 
-    dataset_meta = checkpoint_metadata.get("dataset")
-    selection_meta = checkpoint_metadata.get("evaluation_dataset")
-    for label, metadata in (("training", dataset_meta), ("checkpoint-selection validation", selection_meta)):
-        if (
-            not isinstance(metadata, dict)
-            or not isinstance(metadata.get("id"), str) or not metadata["id"]
-            or not isinstance(metadata.get("sha256"), str)
-            or len(metadata["sha256"]) != 64
-            or any(char not in "0123456789abcdef" for char in metadata["sha256"])
-        ):
-            raise ValueError(f"checkpoint is missing valid {label} corpus provenance; final evaluation is refused")
-    if dataset_meta.get("usage") != "train" or dataset_meta.get("split") != "train":
-        raise ValueError("checkpoint training provenance must identify usage=train, split=train")
-    if selection_meta.get("usage") != "evaluate" or selection_meta.get("split") != "validation":
-        raise ValueError("checkpoint selection provenance must identify usage=evaluate, split=validation")
-    checkpoint_dataset_id = dataset_meta["id"]
-    checkpoint_dataset_sha = dataset_meta["sha256"]
-    if checkpoint_dataset_id == record["id"] or checkpoint_dataset_sha == digest:
-        raise ValueError("final test corpus must be distinct from the checkpoint training corpus")
-    if selection_meta["id"] == record["id"] or selection_meta["sha256"] == digest:
-        raise ValueError("final test corpus must be distinct from the checkpoint-selection validation corpus")
     return {
         "benchmark": "quantum-heldout-tokenizer-aware-lm-v2",
         "model": {
