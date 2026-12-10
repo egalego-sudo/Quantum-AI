@@ -165,8 +165,8 @@ class AlignmentPipelineTests(unittest.TestCase):
             root = Path(directory)
             training = root / "preferences-train.jsonl"
             training.write_text(
-                json.dumps({"id": "p1", "prompt": "Question one", "chosen": "Good one", "rejected": "Bad one"}) + "\\n" +
-                json.dumps({"id": "p2", "prompt": "Question two", "chosen": "Good two", "rejected": "Bad two"}) + "\\n",
+                json.dumps({"id": "p1", "prompt": "Question one", "chosen": "Good one", "rejected": "Bad one"}) + "\n" +
+                json.dumps({"id": "p2", "prompt": "Question two", "chosen": "Good two", "rejected": "Bad two"}) + "\n",
                 encoding="utf-8",
             )
             validation = root / "preferences-validation.jsonl"
