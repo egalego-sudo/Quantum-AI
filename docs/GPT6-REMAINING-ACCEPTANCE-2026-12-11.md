@@ -22,6 +22,8 @@ Run **Actions → QUANTUM AI Full Source Recovery Archive → Run workflow** on 
 
 At the 2026-12-11 inventory, the public repository exposed 64 releases, 514 assets and 7,647,727,329 bytes of release assets. The workflow completed successfully on `main` commit `b0466ffef286fdf533723fa57171b9d7abd8f649` (run `48651210436`); all nine job steps passed, including Git bundle verification, Git LFS integrity, release-asset inventory/size checks, checksum generation and artifact upload. GitHub reports artifact `QUANTUM-AI-FULL-SOURCE-RECOVERY` (ID `16459076753`, 5,005,949,632 bytes). The remaining gate is to download the artifact and independently verify `SHA256SUMS` and its internal inventories; successful upload alone does not prove a usable restore.
 
+The checked-in source manifest had been pinned to the earlier `67b9a9ad19a0f3462b808af13a209f2e1d825eb6` commit and therefore did not describe the recovery run's source. This change regenerates it against the exact `main` recovery baseline `b0466ffef286fdf533723fa57171b9d7abd8f649`: 259 files, 50 directories, 309 tree entries, no truncated tree and no non-file entries. It intentionally describes the immutable recovery baseline, not this follow-up PR's added changes.
+
 ## 2. Scanned-PDF OCR on Android
 
 ### Instrumented test added
