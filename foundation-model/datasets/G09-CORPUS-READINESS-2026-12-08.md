@@ -695,3 +695,15 @@ The run logs include non-fatal dependency/runtime warnings (PyTorch reports NumP
 A follow-up source review rechecked the Tatoeba importer, NVIDIA Indic shard auditor, production manifest validator, and their regression tests. These remain audit/preparation-only: no dataset artifact has been supplied or approved, and the production manifest remains empty. No real corpus training has started.
 
 **PR #87 remains Draft and Unmerged.** No rebase, merge, main-branch edit, license acceptance, or gated data access was performed.
+
+## Follow-up hardening — stable MDC metadata snapshots (2026-12-10)
+
+A source review found a time-of-check/time-of-use gap in the official Mozilla Data Collective auditor: split metadata was parsed through a no-follow descriptor, but archive binding later reopened the path to compute its size and hash. A file changed between those operations could make the archive-binding evidence refer to bytes other than the metadata snapshot actually parsed.
+
+The auditor now reads each split TSV as bytes from one no-follow regular-file descriptor, computes SHA-256 over those exact bytes, verifies descriptor identity/size/mtime/ctime before and after reading, and parses the captured UTF-8 snapshot. The exact (size, SHA-256) snapshot identity is passed internally to archive binding; the path is not reopened for metadata hashing. Internal identity data is removed before the public report is serialized. A regression test mutates the metadata file during the read and asserts that the auditor refuses the snapshot.
+
+Exact-head verification for code commit `2a26e53a7c07e10047eb774309f4232a833417d6`:
+- Foundation Model Lab CI run [#48458398340](https://github.com/egalego-sudo/Quantum-AI/actions/runs/48458398340): success; **145 Python tests passed**.
+- Agent Engine Tests run [#48458398280](https://github.com/egalego-sudo/Quantum-AI/actions/runs/48458398280): success.
+
+The workflow also runs synthetic training smoke tests only. This is not real corpus training and does not approve any dataset. Production manifest remains empty. PR #87 remains Draft and Unmerged.
