@@ -301,6 +301,21 @@ class MdcCommonVoiceAuditTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "restricted to locale hi"):
                 audit(archive, root, "dataset-id-123", "27.0", locale="en")
 
+    def test_rejects_windows_style_backslash_traversal(self):
+        with tempfile.TemporaryDirectory() as temp:
+            base = Path(temp)
+            root = base / "hi"
+            root.mkdir()
+            archive = self._fixture(root)
+            (root / "train.tsv").write_text(
+                "client_id\\tpath\\tsentence\\n"
+                "speaker\\tclips\\\\..\\\\outside.mp3\\tनमस्ते\\n",
+                encoding="utf-8",
+            )
+            self._repack(root, archive)
+            with self.assertRaisesRegex(ValueError, "unsafe clip path"):
+                audit(archive, root, "dataset-id-123", "27.0")
+
 
 if __name__ == "__main__":
     unittest.main()
