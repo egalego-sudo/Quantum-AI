@@ -104,3 +104,33 @@ This is a source-level triage only. No candidate archive or Parquet shard was do
 - CodeSearchNet original repository: https://github.com/github/CodeSearchNet
 
 **Decision:** Sangraha `verified/hin` + `verified/eng` is the best next *candidate to inspect*, not an approved corpus. HPLT is deferred due scale and underlying-source terms; BPCC needs component-level rights review; IITB CC-BY-NC is excluded for commercial training; code datasets remain blocked pending per-repository license reconstruction. Production manifest remains empty.
+
+
+### 2026-12-10 follow-up — pinned Sangraha metadata and size inspection
+
+The public Hugging Face pages were inspected directly for the current `main` revision and the exact Hindi/English `verified` directories. This remains metadata inspection only; no Parquet bytes were downloaded.
+
+**Revision evidence**
+- Dataset repository HEAD represented by the latest README update: `8b813c3f62d37b2fa174d68c31e8b35ae2fe85e8` (2025-03-05).
+- The latest commit shown for both `verified/hin` and `verified/eng` directory contents is `654c02de6fa4cff1e3ade4e5c9242bedc7ad7629` ("Removed dask index from parquets", 2024-04-07).
+- For reproducibility, any future local acquisition must pin the repository HEAD revision above (not the moving `main` name), and record each selected file's own Hub/Xet metadata and SHA-256. The directory commit is evidence of the last change shown for those directories, not a substitute for pinning the repository revision used by the loader.
+
+**Observed directory and schema metadata**
+- `verified/hin`: Hugging Face directory page reports 37.3 GB and Parquet shards named `data-0.parquet`, `data-1.parquet`, etc. The rendered page is paginated ("Load more files"), so this review does not claim a complete shard count.
+- `verified/eng`: directory page reports 29.9 GB and similarly named Parquet shards. Its rendered listing is also paginated; no complete file inventory is claimed.
+- The current dataset card describes the `verified` schema as three string fields: `doc_id`, `type`, and `text`; its split list includes `eng` and `hin`.
+- Dataset card declares CC-BY-4.0. The project documentation describes Verified as text from human-verified websites, OCR-extracted PDFs (Internet Archive is identified as a prominent source), and transcribed videos, podcasts, movies, and courses. This confirms a mixed-origin corpus; it does not provide a row-level rights/consent clearance record in the inspected card.
+
+**Operational decision**
+- Do not download either full language directory for the first pass: the displayed sizes are approximately 37.3 GB Hindi plus 29.9 GB English.
+- Do not infer that a single Parquet shard is a representative or legally cleared sample. A shard-level sample would still require inspection of its row-level `doc_id`/`type` semantics, source traceability, attribution, privacy, and rights.
+- The public directory pages expose shard names and approximate sizes, but the web-rendered listing is paginated. A complete machine-readable inventory, per-shard immutable Xet hashes, and row-level provenance have not yet been verified in this review.
+- Therefore Sangraha remains **candidate-only**. No production manifest record, local artifact hash, approval, or training action is authorized by this metadata review.
+
+**Primary evidence**
+- Current dataset README and schema: https://huggingface.co/datasets/ai4bharat/sangraha/blob/main/README.md
+- Hindi verified directory: https://huggingface.co/datasets/ai4bharat/sangraha/tree/main/verified/hin
+- English verified directory: https://huggingface.co/datasets/ai4bharat/sangraha/tree/main/verified/eng
+- Repository README revision: https://huggingface.co/datasets/ai4bharat/sangraha/commit/8b813c3f62d37b2fa174d68c31e8b35ae2fe85e8
+- Verified directory-content revision: https://huggingface.co/datasets/ai4bharat/sangraha/commit/654c02de6fa4cff1e3ade4e5c9242bedc7ad7629
+- AI4Bharat source description and curation pipeline: https://github.com/AI4Bharat/IndicLLMSuite
