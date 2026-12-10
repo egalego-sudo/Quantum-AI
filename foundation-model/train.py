@@ -142,7 +142,7 @@ def _read_verified_corpus_snapshot(path: Path, expected_sha256: str, max_bytes: 
             if identity(before) != identity(after) or total != after.st_size:
                 raise ValueError(f"{label} changed while being read")
             if digest.hexdigest() != expected_sha256:
-                raise ValueError(f"{label} changed after approval verification; refusing to train")
+                raise ValueError(f"{label} changed after approval verification; refusing to use it")
             return b"".join(chunks)
     except OSError as exc:
         raise ValueError(f"cannot safely read {label}: {exc}") from exc
