@@ -108,7 +108,7 @@ def train_dpo(args) -> Path:
     payload["alignment"] = {
         "method": "DPO",
         "reference_checkpoint_sha256": hashlib.sha256(source.read_bytes()).hexdigest(),
-        "preference_dataset": {"id": record["id"], "sha256": digest, "license_id": record["license_id"], "source_url": record["source_url"]},
+        "preference_dataset": {"id": record["id"], "sha256": digest, "usage": record["usage"], "split": record["split"], "license_id": record["license_id"], "source_url": record["source_url"]},
         "beta": args.beta,
         "steps": args.steps,
         "best_validation_loss": best_validation,
