@@ -1026,7 +1026,6 @@ private fun AstraApp(
                                         val scannedPdf = mimeSnapshot == "application/pdf" &&
                                             (firstResult.contains("स्कैन की हुई PDF") || firstResult.contains("पढ़ने योग्य टेक्स्ट नहीं मिला"))
                                         if (scannedPdf) {
-                                            fileAnalysis = "PDF में selectable text नहीं मिला; फोन पर OCR चल रहा है…"
                                             val ocrText = PdfOcrExtractor.extract(context, uri)
                                             askBackend(
                                                 backendSnapshot,
