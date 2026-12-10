@@ -32,6 +32,8 @@ def evaluate_checkpoint(
     if corpus_path.stat().st_size > max_bytes:
         raise ValueError(f"evaluation corpus exceeds configured {max_corpus_mb} MiB safety limit")
     record = verify_evaluation_corpus(manifest_path, dataset_id, corpus_path)
+    if record["split"] != "test":
+        raise ValueError("final checkpoint evaluation requires split=test; validation data is reserved for checkpoint selection")
     with corpus_path.open("rb") as stream:
         raw = stream.read(max_bytes + 1)
     if len(raw) > max_bytes:
@@ -82,6 +84,14 @@ def evaluate_checkpoint(
 
     dataset_meta = checkpoint_metadata.get("dataset", {})
     checkpoint_dataset_id = dataset_meta.get("id") if isinstance(dataset_meta, dict) else None
+    checkpoint_dataset_sha = dataset_meta.get("sha256") if isinstance(dataset_meta, dict) else None
+    if checkpoint_dataset_id == record["id"] or checkpoint_dataset_sha == digest:
+        raise ValueError("final test corpus must be distinct from the checkpoint training corpus")
+    selection_meta = checkpoint_metadata.get("evaluation_dataset", {})
+    if isinstance(selection_meta, dict) and (
+        selection_meta.get("id") == record["id"] or selection_meta.get("sha256") == digest
+    ):
+        raise ValueError("final test corpus must be distinct from the checkpoint-selection validation corpus")
     return {
         "benchmark": "quantum-heldout-tokenizer-aware-lm-v2",
         "model": {
