@@ -14,12 +14,18 @@ from torch.nn import functional as F
 
 from core import QuantumGPT, load_checkpoint, load_tokenizer
 from datasets.validate_manifest import verify_training_corpus
+from train import _read_verified_corpus_snapshot
 
 
-def load_preferences(path: Path, max_pairs: int = 100_000) -> list[dict[str, str]]:
+def parse_preferences(raw: bytes, max_pairs: int = 100_000) -> list[dict[str, str]]:
+    """Parse preference rows from the exact byte snapshot approved by the manifest."""
+    try:
+        decoded = raw.decode("utf-8")
+    except UnicodeDecodeError as exc:
+        raise ValueError("preference dataset must be UTF-8") from exc
     rows = []
     seen = set()
-    for line_no, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+    for line_no, line in enumerate(decoded.splitlines(), 1):
         if not line.strip():
             continue
         if len(rows) >= max_pairs:
@@ -41,6 +47,11 @@ def load_preferences(path: Path, max_pairs: int = 100_000) -> list[dict[str, str
     if len(rows) < 2:
         raise ValueError("at least two reviewed preference pairs are required")
     return rows
+
+
+def load_preferences(path: Path, max_pairs: int = 100_000) -> list[dict[str, str]]:
+    """Compatibility wrapper; governed trainers should call parse_preferences on verified bytes."""
+    return parse_preferences(path.read_bytes(), max_pairs=max_pairs)
 
 
 class PreferenceRewardModel(nn.Module):
@@ -80,10 +91,14 @@ def train_reward_model(args) -> Path:
     source = Path(args.checkpoint)
     dataset = Path(args.preference_file)
     record = verify_training_corpus(Path(args.manifest), args.dataset_id, dataset)
-    raw = dataset.read_bytes()
-    if hashlib.sha256(raw).hexdigest() != record["sha256"]:
-        raise ValueError("preference dataset changed after manifest approval")
-    rows = load_preferences(dataset, args.max_pairs)
+    max_dataset_mb = getattr(args, "max_dataset_mb", 64)
+    if max_dataset_mb < 1:
+        raise ValueError("max_dataset_mb must be positive")
+    raw = _read_verified_corpus_snapshot(
+        dataset, record["sha256"], max_dataset_mb * 1024 * 1024, "preference dataset"
+    )
+    digest = hashlib.sha256(raw).hexdigest()
+    rows = parse_preferences(raw, args.max_pairs)
     if args.steps < 1 or args.batch_size < 1 or args.eval_interval < 1 or args.max_pairs < 2 or not math.isfinite(args.learning_rate) or args.learning_rate <= 0:
         raise ValueError("steps, batch_size, eval_interval, max_pairs or learning_rate are invalid")
     if args.seed < 0:
@@ -146,7 +161,7 @@ def train_reward_model(args) -> Path:
         "tokenizer": metadata.get("tokenizer", "utf8-byte-v1"),
         "tokenizer_config": metadata.get("tokenizer_config"),
         "reward_state_dict": best_state,
-        "dataset": {"id": record["id"], "sha256": record["sha256"], "license_id": record["license_id"], "source_url": record["source_url"]},
+        "dataset": {"id": record["id"], "sha256": digest, "license_id": record["license_id"], "source_url": record["source_url"]},
         "training": {"steps": args.steps, "seed": args.seed, "batch_size": args.batch_size, "best_validation_loss": best_loss, "pairs": len(rows), "device": str(device)},
     }
     temporary = output.with_suffix(output.suffix + ".tmp")
@@ -167,6 +182,7 @@ def main():
     parser.add_argument("--learning-rate", type=float, default=1e-5)
     parser.add_argument("--eval-interval", type=int, default=50)
     parser.add_argument("--max-pairs", type=int, default=100000)
+    parser.add_argument("--max-dataset-mb", type=int, default=64)
     parser.add_argument("--seed", type=int, default=2026)
     parser.add_argument("--cpu", action="store_true")
     args = parser.parse_args()
