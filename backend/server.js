@@ -3,9 +3,10 @@ import { readJsonBody } from "./read-json-body.js";
 import { createGroqModelRouterFromEnv } from "./model-routing.js";
 import { createAgentPreview, confirmAgentPreview } from "./agents/agent-preview.js";
 import { buildStructuredAgentPlan } from "./agents/agent-plan-generator.js";
-import { timingSafeEqual } from "node:crypto";
 import { isWebsiteGenerateAuthorized } from "./website-api-auth.js";
 import { clientAddress } from "./client-address.js";
+import { isAccessTokenValid, isStrongTokenFormat, readAccessTokens } from "./access-token.js";
+import { createRateLimiter, createRateLimitStoreFromEnv } from "./rate-limit.js";
 import { searchKnowledge, validateKnowledgeCitations } from "./knowledge.js";
 import { buildResearchQueries, rankResearchSources } from "./research-quality.js";
 import { buildReasoningInstructions, extractCurrentUserRequest } from "./reasoning-engine.js";
@@ -33,7 +34,9 @@ const MODEL = process.env.GROQ_MODEL || "openai/gpt-oss-20b";
 const VISION_MODEL = process.env.GROQ_VISION_MODEL || "qwen/qwen3.8-27b";
 const modelRouter = createGroqModelRouterFromEnv(process.env);
 const ALLOWED_ORIGINS = new Set(String(process.env.ALLOWED_ORIGINS || "").split(",").map(value => value.trim()).filter(Boolean));
-const APP_ACCESS_TOKEN = String(process.env.APP_ACCESS_TOKEN || "");
+// One or more private app tokens. Rotation works without a client outage:
+// add the new token to APP_ACCESS_TOKENS, ship the app, then drop the old one.
+const APP_ACCESS_TOKENS = readAccessTokens(process.env);
 const WEBSITE_API_TOKEN = String(process.env.WEBSITE_API_TOKEN || "");
 const supabaseAuth = createSupabaseAuth({
   url: process.env.SUPABASE_URL,
@@ -49,13 +52,17 @@ const configuredMaxRequests = Number(process.env.API_MAX_REQUESTS_PER_MINUTE ?? 
 const MAX_REQUESTS = Number.isFinite(configuredMaxRequests)
   ? Math.min(1_000, Math.max(1, Math.floor(configuredMaxRequests)))
   : 20;
-const MAX_TRACKED_CLIENTS = 10_000;
 // Bound UTF-8 request bytes independently from provider token quotas.
 // Byte counts are not model tokens; the provider remains authoritative for TPM limits.
 const GROQ_TPM_LIMIT = Math.max(2_000, Number(process.env.GROQ_TPM_LIMIT || 8_000));
 const GROQ_MAX_INPUT_BYTES = Math.min(7_000, Math.max(3_000, Number(process.env.GROQ_MAX_INPUT_BYTES || 7_000)));
 const GROQ_OUTPUT_RESERVE = 900;
-const hits = new Map();
+const rateLimitStore = createRateLimitStoreFromEnv(process.env, { windowMs: WINDOW_MS });
+const rateLimiter = createRateLimiter({
+  limit: MAX_REQUESTS,
+  windowMs: WINDOW_MS,
+  sharedStore: rateLimitStore.store
+});
 const RESEARCH_ALLOWED_HOSTS = new Set([
   "en.wikipedia.org",
   "api.crossref.org",
@@ -69,24 +76,6 @@ const RESEARCH_ALLOWED_HOSTS = new Set([
   "www.europepmc.org"
 ]);
 
-
-function isRateLimited(clientKey, now = Date.now()) {
-  const recent = (hits.get(clientKey) || []).filter(timestamp => now - timestamp < WINDOW_MS);
-  if (recent.length >= MAX_REQUESTS) {
-    hits.set(clientKey, recent);
-    return true;
-  }
-  recent.push(now);
-  hits.set(clientKey, recent);
-  if (hits.size > MAX_TRACKED_CLIENTS) {
-    for (const [key, timestamps] of hits) {
-      if (!timestamps.length || now - timestamps[timestamps.length - 1] >= WINDOW_MS) hits.delete(key);
-      if (hits.size <= MAX_TRACKED_CLIENTS) break;
-    }
-    while (hits.size > MAX_TRACKED_CLIENTS) hits.delete(hits.keys().next().value);
-  }
-  return false;
-}
 
 const ASTRA_INSTRUCTIONS = `You are QUANTUM AI, a helpful and careful AI assistant.
 Reply in the user's language. Answer the latest question directly when understandable; do not ask for a rewrite because it is long, short, abstract, philosophical, or in Hindi/Hinglish. Ask one focused clarification only when essential information is genuinely missing. For follow-up messages such as “continue”, “which part”, “that answer”, or “the cut-off section”, resolve the reference from the supplied conversation context before asking anything; never ask the user to repeat context that is present. If the previous answer is visibly incomplete, continue from its last available point and answer all remaining numbered parts.
@@ -795,7 +784,7 @@ const server = http.createServer(async (req, res) => {
     (req.method === "POST" && pathname === "/v1/quantum/demo")
   )) return send(res, 405, { error: "Method not allowed" }, requestOrigin);
   const ip = clientAddress(req);
-  if (isRateLimited(ip)) return send(res, 429, { error: "Rate limit reached. Try again in a minute." }, requestOrigin);
+  if (await rateLimiter.isLimited(ip)) return send(res, 429, { error: "Rate limit reached. Try again in a minute." }, requestOrigin);
   const authorization = String(req.headers.authorization || "");
   const suppliedToken = authorization.startsWith("Bearer ") ? authorization.slice(7).trim() : "";
   if (isAuthRoute) {
@@ -842,12 +831,10 @@ const server = http.createServer(async (req, res) => {
   const websiteTokenValid = isWebsiteGenerateAuthorized(pathname, suppliedToken, WEBSITE_API_TOKEN);
   let accountIdentity = null;
   if (!websiteTokenValid) {
-    if (!APP_ACCESS_TOKEN && !supabaseAuth.configured) {
+    if (APP_ACCESS_TOKENS.length === 0 && !supabaseAuth.configured) {
       return send(res, 503, { error: "Private API authentication is not configured." }, requestOrigin);
     }
-    const expected = Buffer.from(APP_ACCESS_TOKEN, "utf8");
-    const supplied = Buffer.from(suppliedToken, "utf8");
-    const legacyTokenValid = expected.length > 0 && expected.length === supplied.length && timingSafeEqual(expected, supplied);
+    const legacyTokenValid = isAccessTokenValid(suppliedToken, APP_ACCESS_TOKENS);
     if (!legacyTokenValid) {
       if (!supabaseAuth.configured) {
         return send(res, 401, { error: "Unauthorized. Sign in to QUANTUM AI or configure the private app access token." }, requestOrigin);
@@ -937,6 +924,17 @@ const server = http.createServer(async (req, res) => {
   }
 });
 
+const weakTokens = APP_ACCESS_TOKENS.filter(token => !isStrongTokenFormat(token));
+if (weakTokens.length > 0) {
+  console.warn(
+    `QUANTUM AI backend: ${weakTokens.length} private app token(s) do not use the recommended 64 lowercase hex characters. ` +
+    "Rotate them to a strong value and keep only the new token in APP_ACCESS_TOKENS."
+  );
+}
+
 server.listen(PORT, "0.0.0.0", () => {
-  console.log(`QUANTUM AI backend listening on port ${PORT}; provider=Groq; model=${MODEL}`);
+  console.log(
+    `QUANTUM AI backend listening on port ${PORT}; provider=Groq; model=${MODEL}; ` +
+    `rate-limit-store=${rateLimitStore.mode}; private-tokens=${APP_ACCESS_TOKENS.length}`
+  );
 });

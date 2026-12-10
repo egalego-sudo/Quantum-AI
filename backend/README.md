@@ -7,11 +7,13 @@ Node.js HTTP service that keeps the Groq API key on the server, never in the And
 - Node.js 20.16 or newer (required by the pinned pdf-parse 2.x package).
 - Set `GROQ_API_KEY` in the hosting provider's secret/environment settings.
 - Set `APP_ACCESS_TOKEN` as a separate private secret: exactly 64 lowercase hexadecimal characters (generate with `openssl rand -hex 32`). Enter the same value in QUANTUM AI Settings. It is not the Groq API key.
+- Token rotation: `APP_ACCESS_TOKENS` takes a comma-separated list. Add the new token next to the old one, ship the app with the new value, then remove the old token. The server accepts any listed token and logs a warning for values that are not 64 lowercase hex characters.
 - Optional:
   - `GROQ_MODEL` (default: `openai/gpt-oss-20b`)
   - `GROQ_VISION_MODEL` (default: `qwen/qwen3.8-27b`)
   - `PORT` (default: `8080`)
   - `API_MAX_REQUESTS_PER_MINUTE` (default: `20`)
+  - `RATE_LIMIT_STORE` (`memory` by default, or `supabase`). Supabase mode counts each client in PostgreSQL, so every backend instance shares one limit. Apply `migrations/002_api_rate_limits.sql` and set `SUPABASE_URL` plus `SUPABASE_SERVICE_ROLE_KEY`. If the shared store fails, the server falls back to its local counter.
   - `ALLOWED_ORIGINS` (comma-separated exact origin allowlist for browser CORS; unset means no browser origin is allowed. Native Android requests do not rely on browser CORS.)
 
 Do not commit Groq keys, app access tokens, IBM credentials, or a local `.env` file. Keep all secret values only in Render's private Environment settings.
@@ -29,7 +31,7 @@ Copy that generated `APP_ACCESS_TOKEN` into QUANTUM AI Settings. For Render, sto
 
 ## Health check
 
-- `GET /health` returns the provider and configured model identifiers. It does not expose the API key.
+- `GET /health` returns only `ok` and the service name. It does not expose the API key or model identifiers.
 
 ## Generate API
 
