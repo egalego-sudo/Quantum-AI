@@ -100,3 +100,20 @@ test("structured plan validation rejects tool injection and malformed dependency
     structuredPlan: { ...base, tasks: [{ ...base.tasks[0], command: "execute" }] }
   }), /unsupported field/);
 });
+
+test("simultaneous confirmations allow exactly one caller and reject the competing replay", async () => {
+  const preview = createAgentPreview(valid(), 1_000);
+  const args = { planId: preview.planId, planHash: preview.planHash, deviceId: valid().deviceId };
+
+  const outcomes = await Promise.allSettled([
+    confirmAgentPreview(args, 2_000),
+    confirmAgentPreview(args, 2_000)
+  ]);
+
+  const fulfilled = outcomes.filter(result => result.status === "fulfilled");
+  const rejected = outcomes.filter(result => result.status === "rejected");
+  assert.equal(fulfilled.length, 1, "only one concurrent confirmation may succeed");
+  assert.equal(rejected.length, 1, "the competing confirmation must be rejected");
+  assert.equal(rejected[0].reason.statusCode, 409);
+  assert.equal(fulfilled[0].value.status, "confirmed");
+});
