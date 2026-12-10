@@ -124,8 +124,6 @@ def train_reward_model(args) -> Path:
     reward_model = PreferenceRewardModel(base).to(device)
     optimizer = torch.optim.AdamW(reward_model.parameters(), lr=args.learning_rate)
     rng = random.Random(args.seed)
-    order = list(range(len(rows)))
-    rng.shuffle(order)
     training = rows
     validation = validation_rows
     cache = []
