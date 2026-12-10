@@ -12,8 +12,9 @@ from torch.nn import functional as F
 
 from alignment import dpo_loss
 from core import load_checkpoint, load_tokenizer
-from reward_model import load_preferences
+from reward_model import parse_preferences
 from datasets.validate_manifest import verify_training_corpus
+from train import _read_verified_corpus_snapshot
 
 
 def sequence_log_probability(model, tokenizer, prompt: str, answer: str, block_size: int, device):
@@ -37,10 +38,14 @@ def sequence_log_probability(model, tokenizer, prompt: str, answer: str, block_s
 def train_dpo(args) -> Path:
     preference_path = Path(args.preference_file)
     record = verify_training_corpus(Path(args.manifest), args.dataset_id, preference_path)
-    digest = hashlib.sha256(preference_path.read_bytes()).hexdigest()
-    if digest != record["sha256"]:
-        raise ValueError("preference dataset changed after manifest approval")
-    rows = load_preferences(preference_path, args.max_pairs)
+    max_dataset_mb = getattr(args, "max_dataset_mb", 64)
+    if max_dataset_mb < 1:
+        raise ValueError("max_dataset_mb must be positive")
+    raw = _read_verified_corpus_snapshot(
+        preference_path, record["sha256"], max_dataset_mb * 1024 * 1024, "DPO preference dataset"
+    )
+    digest = hashlib.sha256(raw).hexdigest()
+    rows = parse_preferences(raw, args.max_pairs)
     if args.steps < 1 or args.batch_size < 1 or args.eval_interval < 1 or args.max_pairs < 2 or not math.isfinite(args.learning_rate) or args.learning_rate <= 0 or not math.isfinite(args.beta) or not 0 < args.beta < 10:
         raise ValueError("steps, batch_size, eval_interval, max_pairs, learning_rate or beta are outside safe bounds")
     if args.seed < 0:
@@ -130,6 +135,7 @@ def main():
     parser.add_argument("--beta", type=float, default=0.1)
     parser.add_argument("--eval-interval", type=int, default=50)
     parser.add_argument("--max-pairs", type=int, default=100000)
+    parser.add_argument("--max-dataset-mb", type=int, default=64)
     parser.add_argument("--seed", type=int, default=2026)
     parser.add_argument("--cpu", action="store_true")
     args = parser.parse_args()
