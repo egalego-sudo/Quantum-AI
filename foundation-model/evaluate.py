@@ -89,6 +89,10 @@ def evaluate_checkpoint(
             or any(char not in "0123456789abcdef" for char in metadata["sha256"])
         ):
             raise ValueError(f"checkpoint is missing valid {label} corpus provenance; final evaluation is refused")
+    if dataset_meta.get("usage") != "train" or dataset_meta.get("split") != "train":
+        raise ValueError("checkpoint training provenance must identify usage=train, split=train")
+    if selection_meta.get("usage") != "evaluate" or selection_meta.get("split") != "validation":
+        raise ValueError("checkpoint selection provenance must identify usage=evaluate, split=validation")
     checkpoint_dataset_id = dataset_meta["id"]
     checkpoint_dataset_sha = dataset_meta["sha256"]
     if checkpoint_dataset_id == record["id"] or checkpoint_dataset_sha == digest:
