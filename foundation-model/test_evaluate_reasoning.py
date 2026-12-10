@@ -83,6 +83,24 @@ class ReasoningBenchmarkTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "requires split=test"):
                 evaluate_reasoning_tasks(checkpoint, task_file, "reasoning-fixture", manifest, torch.device("cpu"))
 
+    def test_reasoning_benchmark_rejects_checkpoint_validation_marked_as_test(self):
+        with tempfile.TemporaryDirectory() as directory:
+            checkpoint, task_file, manifest = self._fixtures(Path(directory))
+            payload = torch.load(checkpoint, map_location="cpu", weights_only=True)
+            payload["evaluation_dataset"]["split"] = "test"
+            torch.save(payload, checkpoint)
+            with self.assertRaisesRegex(ValueError, "checkpoint selection provenance must identify"):
+                evaluate_reasoning_tasks(checkpoint, task_file, "reasoning-fixture", manifest, torch.device("cpu"))
+
+    def test_reasoning_benchmark_rejects_non_training_checkpoint_source(self):
+        with tempfile.TemporaryDirectory() as directory:
+            checkpoint, task_file, manifest = self._fixtures(Path(directory))
+            payload = torch.load(checkpoint, map_location="cpu", weights_only=True)
+            payload["dataset"]["split"] = "validation"
+            torch.save(payload, checkpoint)
+            with self.assertRaisesRegex(ValueError, "checkpoint training provenance must identify"):
+                evaluate_reasoning_tasks(checkpoint, task_file, "reasoning-fixture", manifest, torch.device("cpu"))
+
     def test_reasoning_benchmark_requires_checkpoint_validation_provenance(self):
         with tempfile.TemporaryDirectory() as directory:
             checkpoint, task_file, manifest = self._fixtures(Path(directory))
