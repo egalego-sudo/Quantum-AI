@@ -999,43 +999,56 @@ private fun AstraApp(
                 Button(onClick = onPickFile, colors = ButtonDefaults.buttonColors(containerColor = white, contentColor = ink)) { Text("फोन से फ़ाइल चुनें") }
                 Text("चुनी गई फ़ाइल: $pickedFile", color = white)
                 Text("प्रकार: $pickedMime", color = muted, fontSize = 12.sp)
-                Button(enabled = pickedUri != null && !fileBusy, onClick = {
-                    val uri = pickedUri
-                    if (uri != null) {
-                        fileBusy = true
-                        fileAnalysis = "फ़ाइल का विश्लेषण हो रहा है…"
-                        activity.lifecycleScope.launch {
-                            val result = withContext(Dispatchers.IO) {
-                                runCatching {
-                                    val bytes = context.contentResolver.openInputStream(uri)?.use {
-                                        BoundedInputReader.read(it, 7 * 1024 * 1024, "फ़ाइल 7 MB से छोटी रखें।")
-                                    } ?: error("फ़ाइल पढ़ी नहीं जा सकी")
-                                    val encoded = Base64.encodeToString(bytes, Base64.NO_WRAP)
-                                    val pdfPrompt = "इस PDF दस्तावेज़ का गहराई से हिंदी में विश्लेषण करें: पहले संक्षिप्त सारांश, फिर विषयवार मुख्य बिंदु, महत्वपूर्ण तिथियाँ/नाम/आँकड़े, दस्तावेज़ में दिए गए निष्कर्ष और अंत में संभावित अस्पष्टताएँ बताएँ। केवल दस्तावेज़ में मौजूद जानकारी को तथ्य कहें।"
-                                    val firstResult = askBackend(
-                                        backend,
-                                        if (pickedMime == "application/pdf") pdfPrompt else "इस फ़ाइल का हिंदी में सारांश, मुख्य बिंदु और महत्वपूर्ण तथ्य बताइए।",
-                                        pickedMime,
-                                        encoded
-                                    )
-                                    val scannedPdf = pickedMime == "application/pdf" &&
-                                        (firstResult.contains("स्कैन की हुई PDF") || firstResult.contains("पढ़ने योग्य टेक्स्ट नहीं मिला"))
-                                    if (scannedPdf) {
-                                        val ocrText = PdfOcrExtractor.extract(context, uri)
-                                        askBackend(
-                                            backend,
-                                            pdfPrompt + "\n\nफोन पर OCR से निकाला गया PDF टेक्स्ट (पहले 80,000 अक्षर तक):\n" + ocrText
+                Button(
+                    enabled = pickedUri != null && !fileBusy,
+                    onClick = {
+                        val uri = pickedUri
+                        if (uri != null && !fileBusy) {
+                            // Snapshot the selected document and settings before starting background work.
+                            val mimeSnapshot = pickedMime
+                            val backendSnapshot = backend
+                            fileBusy = true
+                            fileAnalysis = "विश्लेषण शुरू हो रहा है…"
+                            activity.lifecycleScope.launch {
+                                try {
+                                    fileAnalysis = withContext(Dispatchers.IO) {
+                                        val bytes = context.contentResolver.openInputStream(uri)?.use {
+                                            BoundedInputReader.read(it, 7 * 1024 * 1024, "फ़ाइल 7 MB से छोटी रखें।")
+                                        } ?: error("फ़ाइल पढ़ी नहीं जा सकी। कृपया फ़ाइल दोबारा चुनें।")
+                                        val encoded = Base64.encodeToString(bytes, Base64.NO_WRAP)
+                                        val pdfPrompt = "इस PDF दस्तावेज़ का गहराई से हिंदी में विश्लेषण करें: पहले संक्षिप्त सारांश, फिर विषयवार मुख्य बिंदु, महत्वपूर्ण तिथियाँ/नाम/आँकड़े, दस्तावेज़ में दिए गए निष्कर्ष और अंत में संभावित अस्पष्टताएँ बताएँ। केवल दस्तावेज़ में मौजूद जानकारी को तथ्य कहें।"
+                                        val firstResult = askBackend(
+                                            backendSnapshot,
+                                            if (mimeSnapshot == "application/pdf") pdfPrompt else "इस फ़ाइल का हिंदी में सारांश, मुख्य बिंदु और महत्वपूर्ण तथ्य बताइए।",
+                                            mimeSnapshot,
+                                            encoded
                                         )
-                                    } else firstResult
-                                }.getOrElse { "फ़ाइल विश्लेषण विफल: ${it.message}" }
+                                        val scannedPdf = mimeSnapshot == "application/pdf" &&
+                                            (firstResult.contains("स्कैन की हुई PDF") || firstResult.contains("पढ़ने योग्य टेक्स्ट नहीं मिला"))
+                                        if (scannedPdf) {
+                                            val ocrText = PdfOcrExtractor.extract(context, uri)
+                                            askBackend(
+                                                backendSnapshot,
+                                                pdfPrompt + "\n\nफोन पर OCR से निकाला गया PDF टेक्स्ट (पहले 80,000 अक्षर तक):\n" + ocrText
+                                            )
+                                        } else firstResult
+                                    }
+                                } catch (error: Exception) {
+                                    fileAnalysis = "फ़ाइल विश्लेषण विफल: ${error.localizedMessage ?: error.javaClass.simpleName}"
+                                } finally {
+                                    fileBusy = false
+                                }
                             }
-                            fileAnalysis = result
-                            fileBusy = false
                         }
-                    }
-                }, colors = ButtonDefaults.buttonColors(containerColor = white, contentColor = ink)) { Text(if (fileBusy) "विश्लेषण…" else "AI से विश्लेषण") }
-                if (fileAnalysis.isNotBlank()) {
-                    SelectionContainer { Text(fileAnalysis, color = white) }
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = white, contentColor = ink)
+                ) { Text(if (fileBusy) "विश्लेषण…" else "AI से विश्लेषण") }
+                Text(
+                    text = fileAnalysis.ifBlank { "PDF चुनने के बाद ‘AI से विश्लेषण’ दबाएँ। परिणाम और त्रुटियाँ यहीं दिखाई देंगी।" },
+                    color = if (fileAnalysis.startsWith("फ़ाइल विश्लेषण विफल:") || fileAnalysis.startsWith("Groq सेवा में त्रुटि")) Color(0xFFFFB4AB) else white,
+                    modifier = Modifier.testTag("file_analysis_status")
+                )
+                if (fileAnalysis.isNotBlank() && !fileAnalysis.startsWith("विश्लेषण शुरू") && !fileAnalysis.startsWith("PDF में selectable")) {
                     TextButton(onClick = { copyText(fileAnalysis) }) { Text("कॉपी करें", color = white) }
                 }
             }
