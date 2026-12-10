@@ -11,6 +11,7 @@ from pathlib import Path
 import torch
 
 from core import load_checkpoint, load_tokenizer
+from alignment_provenance import validate_alignment_provenance_separation
 from datasets.validate_manifest import verify_evaluation_corpus
 from train import _read_verified_corpus_snapshot
 
@@ -97,23 +98,9 @@ def evaluate_reasoning_tasks(
         raise ValueError("reasoning test corpus must be distinct from the checkpoint training corpus")
     if selection_meta["id"] == record["id"] or selection_meta["sha256"] == record["sha256"]:
         raise ValueError("reasoning test corpus must be distinct from checkpoint-selection validation data")
-    alignment_meta = checkpoint_metadata.get("alignment")
-    if alignment_meta is not None:
-        if not isinstance(alignment_meta, dict):
-            raise ValueError("checkpoint alignment provenance is invalid; reasoning evaluation is refused")
-        for field in ("preference_dataset", "validation_preference_dataset", "prompt_dataset"):
-            artifact = alignment_meta.get(field)
-            if artifact is None:
-                continue
-            if (
-                not isinstance(artifact, dict)
-                or not isinstance(artifact.get("id"), str) or not artifact["id"]
-                or not isinstance(artifact.get("sha256"), str) or len(artifact["sha256"]) != 64
-                or any(char not in "0123456789abcdef" for char in artifact["sha256"])
-            ):
-                raise ValueError(f"checkpoint alignment {field} provenance is invalid")
-            if artifact["id"] == record["id"] or artifact["sha256"] == record["sha256"]:
-                raise ValueError(f"reasoning test corpus must be distinct from checkpoint alignment {field}")
+    validate_alignment_provenance_separation(
+        checkpoint_metadata.get("alignment"), record["id"], record["sha256"], "reasoning test"
+    )
     model.to(device)
     model.eval()
     tokenizer = load_tokenizer({"tokenizer": checkpoint_metadata.get("tokenizer", "utf8-byte-v1"),
