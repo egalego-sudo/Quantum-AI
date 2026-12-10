@@ -54,8 +54,8 @@ def write_approved(path: Path, manifest: Path, dataset_id: str):
 
 def write_approved_pair_manifest(training: Path, validation: Path, manifest: Path, dataset_id: str):
     validation.write_text(
-        json.dumps({"id": "v1", "prompt": "Explain the sky", "chosen": "It appears blue", "rejected": "It is made of metal"}) + "\\n" +
-        json.dumps({"id": "v2", "prompt": "Name a fruit", "chosen": "Mango is a fruit", "rejected": "A chair is a fruit"}) + "\\n",
+        json.dumps({"id": "v1", "prompt": "Explain the sky", "chosen": "It appears blue", "rejected": "It is made of metal"}) + "\n" +
+        json.dumps({"id": "v2", "prompt": "Name a fruit", "chosen": "Mango is a fruit", "rejected": "A chair is a fruit"}) + "\n",
         encoding="utf-8",
     )
     train_record = {
