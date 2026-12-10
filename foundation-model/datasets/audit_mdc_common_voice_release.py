@@ -54,7 +54,7 @@ def _read_regular_metadata(path: Path) -> list[dict[str, str]]:
     with os.fdopen(descriptor, "r", encoding="utf-8-sig", newline="") as handle:
         if not stat.S_ISREG(os.fstat(handle.fileno()).st_mode):
             raise ValueError(f"split metadata must be a regular file: {path.name}")
-        reader = csv.DictReader(handle, delimiter="\\t")
+        reader = csv.DictReader(handle, delimiter="\t")
         fields = set(reader.fieldnames or [])
         required = {"path", "sentence", "client_id"}
         if not required.issubset(fields):
