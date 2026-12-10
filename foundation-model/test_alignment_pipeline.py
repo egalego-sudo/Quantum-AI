@@ -17,25 +17,39 @@ from train_ppo import train_ppo
 
 
 def write_approved(path: Path, manifest: Path, dataset_id: str):
+    validation = path.with_name(f"{dataset_id}-validation.txt")
+    validation.write_text(("held-out evaluation fixture. " * 80), encoding="utf-8")
+    train_record = {
+        "id": dataset_id, "name": "Synthetic reviewed fixture",
+        "source_url": "https://example.org/reviewed-fixture",
+        "license_id": "CC0-1.0",
+        "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+        "languages": ["en"], "sha256": hashlib.sha256(path.read_bytes()).hexdigest(),
+        "usage": "train", "split": "train", "attribution": "Synthetic test fixture",
+        "review_status": "approved",
+        "source_revision": "0123456789abcdef0123456789abcdef01234567",
+        "source_files": ["synthetic-test-fixture.txt"],
+        "reviewed_by": "automated-test-fixture", "reviewed_at": "2026-12-06",
+        "review_evidence": "synthetic fixture; no external corpus rights implied",
+        "privacy_review": True, "commercial_use_approved": True,
+    }
+    evaluation_record = {
+        "id": f"{dataset_id}-validation", "name": "Synthetic held-out validation fixture",
+        "source_url": "https://example.org/validation-fixture",
+        "license_id": "CC0-1.0",
+        "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+        "languages": ["en"], "sha256": hashlib.sha256(validation.read_bytes()).hexdigest(),
+        "usage": "evaluate", "split": "validation", "attribution": "Synthetic validation fixture",
+        "review_status": "approved", "source_revision": "abcdefabcdefabcdefabcdefabcdefabcdefabcd",
+        "source_files": ["synthetic-validation-fixture.txt"],
+        "reviewed_by": "automated-test-fixture", "reviewed_at": "2026-12-06",
+        "review_evidence": "synthetic fixture; no external corpus rights implied",
+        "privacy_review": True,
+    }
     manifest.write_text(json.dumps({
-        "manifest_version": 1,
-        "datasets": [{
-            "id": dataset_id, "name": "Synthetic reviewed fixture",
-            "source_url": "https://example.org/reviewed-fixture",
-            "license_id": "CC0-1.0",
-            "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
-            "languages": ["en"], "sha256": hashlib.sha256(path.read_bytes()).hexdigest(),
-            "usage": "train", "split": "train", "attribution": "Synthetic test fixture",
-            "review_status": "approved",
-                    "source_revision": "0123456789abcdef0123456789abcdef01234567",
-                    "source_files": ["synthetic-test-fixture.txt"],
-                    "reviewed_by": "automated-test-fixture",
-                    "reviewed_at": "2026-12-06",
-                    "review_evidence": "synthetic fixture; no external corpus rights implied",
-                    "privacy_review": True,
-                    "commercial_use_approved": True,
-        }]
+        "manifest_version": 1, "datasets": [train_record, evaluation_record]
     }), encoding="utf-8")
+    return validation
 
 
 class AlignmentPipelineTests(unittest.TestCase):
@@ -45,10 +59,11 @@ class AlignmentPipelineTests(unittest.TestCase):
             corpus = root / "pretrain.txt"
             corpus.write_text(("small model training text repeated for a stable fixture.\n" * 250), encoding="utf-8")
             corpus_manifest = root / "pretrain-manifest.json"
-            write_approved(corpus, corpus_manifest, "approved-pretrain-fixture")
+            validation = write_approved(corpus, corpus_manifest, "approved-pretrain-fixture")
             base = root / "base.pt"
             train(Namespace(
                 text_file=str(corpus), dataset_id="approved-pretrain-fixture",
+                validation_file=str(validation), validation_dataset_id="approved-pretrain-fixture-validation",
                 manifest=str(corpus_manifest), output=str(base), steps=2,
                 batch_size=2, block_size=16, width=16, heads=4, layers=1,
                 dropout=0.0, learning_rate=1e-3, eval_interval=1, seed=11,
