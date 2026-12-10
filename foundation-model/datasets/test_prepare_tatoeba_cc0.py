@@ -151,8 +151,8 @@ class TatoebaCc0PreparationTests(unittest.TestCase):
             base = Path(tmp)
             sentences = base / "sentences.tsv"
             links = base / "links.tsv"
-            sentences.write_text("10\\teng\\tHello\\td\\n", encoding="utf-8")
-            links.write_text("10\\t11\\n", encoding="utf-8")
+            sentences.write_text("10\teng\tHello\td\n", encoding="utf-8")
+            links.write_text("10\t11\n", encoding="utf-8")
             sentence_alias = base / "sentences-link.tsv"
             links_alias = base / "links-link.tsv"
             sentence_alias.symlink_to(sentences)
