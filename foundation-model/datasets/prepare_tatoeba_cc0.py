@@ -97,7 +97,9 @@ def _parse_sentences(text: str) -> dict[str, dict[str, str]]:
 
 
 def read_sentences(path: Path) -> dict[str, dict[str, str]]:
-    return _parse_sentences(path.read_text(encoding="utf-8"))
+    """Read sentences through the same no-follow, mutation-checked snapshot reader."""
+    text, _ = _read_source_artifact(path, "CC0 sentences")
+    return _parse_sentences(text)
 
 
 def _parse_components(text: str, sentence_ids: set[str]) -> list[list[str]]:
@@ -131,7 +133,9 @@ def _parse_components(text: str, sentence_ids: set[str]) -> list[list[str]]:
 
 
 def read_components(path: Path, sentence_ids: set[str]) -> list[list[str]]:
-    return _parse_components(path.read_text(encoding="utf-8"), sentence_ids)
+    """Read links through the same no-follow, mutation-checked snapshot reader."""
+    text, _ = _read_source_artifact(path, "links")
+    return _parse_components(text, sentence_ids)
 
 
 def split_for_group(ids: list[str]) -> str:
