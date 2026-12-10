@@ -263,6 +263,9 @@ def audit(archive: Path, root: Path, dataset_id: str, version: str,
             "official_checksum_supplied": expected_sha256 is not None,
             "official_checksum_verified": expected_sha256 is not None and archive_hash == expected_sha256,
         },
+        # The current auditor inspects the supplied extracted tree independently.
+        # It does not yet prove that those files are members of this exact archive.
+        "archive_to_extracted_tree_binding": "NOT_VERIFIED_BY_THIS_TOOL",
         "speaker_leakage_check": speaker_check,
         "speaker_overlap_count": len(overlap_pairs),
         "speaker_overlap_examples": [
