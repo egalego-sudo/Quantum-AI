@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import tempfile
 import unittest
+from unittest.mock import patch
 from pathlib import Path
 
 from datasets.audit_common_voice_asr_subset import audit, write_report
@@ -93,6 +94,29 @@ class CommonVoiceAsrAuditTests(unittest.TestCase):
             with self.assertRaises(FileExistsError):
                 write_report(output, {"status": "AUDIT_ONLY_NOT_APPROVED"})
             self.assertEqual(output.read_bytes(), sentinel)
+
+    def test_metadata_snapshot_rejects_mutation_during_read(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = self._fixture(Path(temp))
+            path = root / "train" / "metadata.tsv"
+            real_reader = auditor.csv.DictReader
+
+            class MutatingReader:
+                def __init__(self, handle, *args, **kwargs):
+                    self.reader = real_reader(handle, *args, **kwargs)
+                    self.fieldnames = self.reader.fieldnames
+
+                def __iter__(self):
+                    for row in self.reader:
+                        yield row
+                        path.write_text(
+                            "file_name\\ttext\\ntrain.mp3\\tchanged\\n",
+                            encoding="utf-8",
+                        )
+
+            with patch.object(auditor.csv, "DictReader", MutatingReader):
+                with self.assertRaisesRegex(ValueError, "metadata changed while being audited"):
+                    auditor._read_metadata(path)
 
     def test_rejects_non_immutable_revision(self):
         with tempfile.TemporaryDirectory() as temp:
