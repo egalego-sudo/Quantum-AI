@@ -110,7 +110,7 @@ class CommonVoiceAsrAuditTests(unittest.TestCase):
                     for row in self.reader:
                         yield row
                         path.write_text(
-                            "file_name\\ttext\\ntrain.mp3\\tchanged\\n",
+                            "file_name\ttext\ntrain.mp3\tchanged\n",
                             encoding="utf-8",
                         )
 
@@ -179,7 +179,7 @@ class CommonVoiceAsrAuditTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temp:
             root = self._fixture(Path(temp))
             outside = Path(temp) / "outside.tsv"
-            outside.write_text("file_name\\ttext\\nclip.mp3\\tनमस्ते\\n", encoding="utf-8")
+            outside.write_text("file_name\ttext\nclip.mp3\tनमस्ते\n", encoding="utf-8")
             for metadata_name in ("../outside.tsv", str(outside), "nested\\\\metadata.tsv"):
                 with self.subTest(metadata_name=metadata_name):
                     with self.assertRaisesRegex(ValueError, "single filename"):
@@ -190,7 +190,7 @@ class CommonVoiceAsrAuditTests(unittest.TestCase):
             base = Path(temp)
             root = self._fixture(base / "snapshot")
             (root / "train" / "metadata.tsv").write_text(
-                "file_name\\ttext\\n", encoding="utf-8"
+                "file_name\ttext\n", encoding="utf-8"
             )
             clips = root / "train" / "clips"
             moved = root / "train" / "clips-real"
@@ -213,7 +213,7 @@ class CommonVoiceAsrAuditTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temp:
             root = self._fixture(Path(temp))
             (root / "train" / "metadata.tsv").write_text(
-                "file_name\\ttext\\nclips\\\\..\\\\secret.mp3\\tनमस्ते\\n",
+                "file_name\ttext\nclips\\\\..\\\\secret.mp3\tनमस्ते\n",
                 encoding="utf-8",
             )
             with self.assertRaisesRegex(ValueError, "unsafe clip path"):
