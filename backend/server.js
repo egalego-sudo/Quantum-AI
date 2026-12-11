@@ -5,8 +5,18 @@ import { createAgentPreview, confirmAgentPreview } from "./agents/agent-preview.
 import { buildStructuredAgentPlan } from "./agents/agent-plan-generator.js";
 import { isWebsiteGenerateAuthorized } from "./website-api-auth.js";
 import { clientAddress } from "./client-address.js";
-import { isAccessTokenValid, isStrongTokenFormat, readAccessTokens } from "./access-token.js";
-import { createRateLimiter, createRateLimitStoreFromEnv } from "./rate-limit.js";
+import {
+  expectedTokensForRequest,
+  isAccessTokenValid,
+  isLegacyAppTokenActive,
+  isStrongTokenFormat,
+  readAccessTokens
+} from "./access-token.js";
+import {
+  classifyRequest,
+  createRateLimitStoreFromEnv,
+  createRouteRateLimiter
+} from "./rate-limit.js";
 import { searchKnowledge, validateKnowledgeCitations } from "./knowledge.js";
 import { buildResearchQueries, rankResearchSources } from "./research-quality.js";
 import { buildReasoningInstructions, extractCurrentUserRequest } from "./reasoning-engine.js";
@@ -58,8 +68,19 @@ const GROQ_TPM_LIMIT = Math.max(2_000, Number(process.env.GROQ_TPM_LIMIT || 8_00
 const GROQ_MAX_INPUT_BYTES = Math.min(7_000, Math.max(3_000, Number(process.env.GROQ_MAX_INPUT_BYTES || 7_000)));
 const GROQ_OUTPUT_RESERVE = 900;
 const rateLimitStore = createRateLimitStoreFromEnv(process.env, { windowMs: WINDOW_MS });
-const rateLimiter = createRateLimiter({
-  limit: MAX_REQUESTS,
+const perMinute = (name, fallback) => {
+  const value = Number(process.env[name] ?? fallback);
+  return Number.isFinite(value) ? Math.min(1_000, Math.max(1, Math.floor(value))) : fallback;
+};
+const rateLimiter = createRouteRateLimiter({
+  limits: {
+    // Password guessing and account spam are the cheapest attacks to stop.
+    auth: perMinute("API_MAX_AUTH_REQUESTS_PER_MINUTE", 10),
+    // Model and research calls cost provider quota.
+    expensive: perMinute("API_MAX_EXPENSIVE_REQUESTS_PER_MINUTE", 12),
+    task: perMinute("API_MAX_TASK_REQUESTS_PER_MINUTE", 30),
+    default: MAX_REQUESTS
+  },
   windowMs: WINDOW_MS,
   sharedStore: rateLimitStore.store
 });
@@ -784,7 +805,10 @@ const server = http.createServer(async (req, res) => {
     (req.method === "POST" && pathname === "/v1/quantum/demo")
   )) return send(res, 405, { error: "Method not allowed" }, requestOrigin);
   const ip = clientAddress(req);
-  if (await rateLimiter.isLimited(ip)) return send(res, 429, { error: "Rate limit reached. Try again in a minute." }, requestOrigin);
+  const routeClass = classifyRequest(pathname);
+  if (await rateLimiter.isLimited(routeClass, ip)) {
+    return send(res, 429, { error: "Rate limit reached. Try again in a minute." }, requestOrigin);
+  }
   const authorization = String(req.headers.authorization || "");
   const suppliedToken = authorization.startsWith("Bearer ") ? authorization.slice(7).trim() : "";
   if (isAuthRoute) {
@@ -831,10 +855,11 @@ const server = http.createServer(async (req, res) => {
   const websiteTokenValid = isWebsiteGenerateAuthorized(pathname, suppliedToken, WEBSITE_API_TOKEN);
   let accountIdentity = null;
   if (!websiteTokenValid) {
-    if (APP_ACCESS_TOKENS.length === 0 && !supabaseAuth.configured) {
+    const expectedTokens = expectedTokensForRequest(process.env);
+    if (expectedTokens.length === 0 && !supabaseAuth.configured) {
       return send(res, 503, { error: "Private API authentication is not configured." }, requestOrigin);
     }
-    const legacyTokenValid = isAccessTokenValid(suppliedToken, APP_ACCESS_TOKENS);
+    const legacyTokenValid = isAccessTokenValid(suppliedToken, expectedTokens);
     if (!legacyTokenValid) {
       if (!supabaseAuth.configured) {
         return send(res, 401, { error: "Unauthorized. Sign in to QUANTUM AI or configure the private app access token." }, requestOrigin);
@@ -931,10 +956,17 @@ if (weakTokens.length > 0) {
     "Rotate them to a strong value and keep only the new token in APP_ACCESS_TOKENS."
   );
 }
+const legacyTokenConfigured = String(process.env.APP_ACCESS_TOKEN || "").trim().length > 0;
+if (legacyTokenConfigured && !isLegacyAppTokenActive(process.env)) {
+  console.warn(
+    "QUANTUM AI backend: the legacy APP_ACCESS_TOKEN is configured but disabled or expired. " +
+    "Only APP_ACCESS_TOKENS values are accepted now."
+  );
+}
 
 server.listen(PORT, "0.0.0.0", () => {
   console.log(
     `QUANTUM AI backend listening on port ${PORT}; provider=Groq; model=${MODEL}; ` +
-    `rate-limit-store=${rateLimitStore.mode}; private-tokens=${APP_ACCESS_TOKENS.length}`
+    `rate-limit-store=${rateLimitStore.mode}; private-tokens=${expectedTokensForRequest(process.env).length}`
   );
 });

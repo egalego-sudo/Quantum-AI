@@ -3,7 +3,15 @@
 // The per-process counter is always present. When a shared store is configured
 // (RATE_LIMIT_STORE=supabase), every hit is counted through PostgreSQL so
 // several backend instances enforce one limit. A store error falls back to the
-// local counter instead of blocking traffic.
+// local counter instead of disabling protection or blocking traffic.
+
+export function classifyRequest(pathname) {
+  const path = String(pathname || "");
+  if (path.startsWith("/v1/auth/")) return "auth";
+  if (path === "/v1/generate" || path === "/v1/analyze" || path === "/v1/research") return "expensive";
+  if (path.startsWith("/v1/agent/") || path.startsWith("/v1/quantum/") || path.startsWith("/v1/memory")) return "task";
+  return "default";
+}
 
 export function createRateLimiter({
   limit,
@@ -14,6 +22,7 @@ export function createRateLimiter({
 } = {}) {
   const safeLimit = Math.min(1_000, Math.max(1, Math.floor(Number(limit) || 20)));
   const local = new Map();
+  let sharedFailures = 0;
 
   function prune(currentTime) {
     for (const [key, timestamps] of local) {
@@ -36,8 +45,10 @@ export function createRateLimiter({
       try {
         const shared = await sharedStore.hit(key, currentTime);
         if (Number.isFinite(shared)) return shared;
+        sharedFailures += 1;
       } catch {
-        // A shared-store outage must not take the API down.
+        // A shared-store outage must not take the API down or remove the limit.
+        sharedFailures += 1;
       }
     }
     return countLocal(key, currentTime);
@@ -47,9 +58,42 @@ export function createRateLimiter({
     limit: safeLimit,
     windowMs,
     trackedClients: () => local.size,
+    sharedFailures: () => sharedFailures,
     async isLimited(key) {
       const currentTime = now();
       return (await hitsFor(key, currentTime)) > safeLimit;
+    }
+  };
+}
+
+// One limiter per request class. The shared-store key carries the class name, so
+// auth, model and task traffic never consume each other's quota.
+export function createRouteRateLimiter({
+  limits = {},
+  windowMs = 60_000,
+  maxClients = 10_000,
+  sharedStore = null,
+  now = Date.now
+} = {}) {
+  const limiters = new Map();
+  for (const [name, limit] of Object.entries(limits)) {
+    limiters.set(name, createRateLimiter({
+      limit,
+      windowMs,
+      maxClients,
+      now,
+      sharedStore: sharedStore ? { hit: (key, at) => sharedStore.hit(name + ":" + key, at) } : null
+    }));
+  }
+  const fallback = limiters.get("default") || [...limiters.values()][0] || null;
+  return {
+    limits: { ...limits },
+    classes: () => [...limiters.keys()],
+    sharedFailures: () => [...limiters.values()].reduce((total, limiter) => total + limiter.sharedFailures(), 0),
+    async isLimited(routeClass, clientKey) {
+      const limiter = limiters.get(routeClass) || fallback;
+      if (!limiter) return false;
+      return limiter.isLimited(clientKey);
     }
   };
 }

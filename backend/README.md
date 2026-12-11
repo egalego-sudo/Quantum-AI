@@ -18,6 +18,42 @@ Node.js HTTP service that keeps the Groq API key on the server, never in the And
 
 Do not commit Groq keys, app access tokens, IBM credentials, or a local `.env` file. Keep all secret values only in Render's private Environment settings.
 
+## Private token migration runbook
+
+The legacy `APP_ACCESS_TOKEN` is one shared value for every installation. New deployments should not depend on it.
+
+1. Generate a new token: `openssl rand -hex 32`.
+2. Put it in `APP_ACCESS_TOKENS`. Keep the old value in `APP_ACCESS_TOKEN` for one release so installed apps keep working.
+3. Enter the new token in the app, then ship that app version.
+4. Give users a migration window. Watch `401` responses and backend logs during it. Token values are never logged.
+5. End the legacy token: set `APP_ACCESS_TOKEN_EXPIRES_AT` to a time in the migration window, or set `ALLOW_LEGACY_APP_TOKEN=false` to stop it immediately.
+6. After the window, remove `APP_ACCESS_TOKEN` from the environment. `APP_ACCESS_TOKENS` remains the supported path.
+
+Rollback: remove `APP_ACCESS_TOKEN_EXPIRES_AT` and set `ALLOW_LEGACY_APP_TOKEN=true`. The old token works again until the next restart.
+
+New installations should use a Supabase account session. The shared token is only a transition mechanism for the existing Android app.
+
+## Rate limiting
+
+- Every request is counted per client address and per route class: `auth` (`/v1/auth/*`), `expensive` (`/v1/generate`, `/v1/analyze`, `/v1/research`), `task` (`/v1/agent/*`, `/v1/quantum/*`, `/v1/memory*`) and `default`.
+- Defaults per minute: auth 10, expensive 12, task 30, default 20. Override with `API_MAX_AUTH_REQUESTS_PER_MINUTE`, `API_MAX_EXPENSIVE_REQUESTS_PER_MINUTE`, `API_MAX_TASK_REQUESTS_PER_MINUTE` and `API_MAX_REQUESTS_PER_MINUTE`.
+- `RATE_LIMIT_STORE=memory` (default) counts inside one process. `RATE_LIMIT_STORE=supabase` counts in PostgreSQL so every instance shares one limit.
+
+Supabase setup:
+
+1. Apply `migrations/002_api_rate_limits.sql` in the Supabase SQL editor.
+2. Set `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` on the backend only.
+3. Set `RATE_LIMIT_STORE=supabase` and restart.
+4. Confirm the startup log shows `rate-limit-store=supabase`. Send more than the limit and check for HTTP 429.
+
+The counter function is `security definer`, revoked from `public`/`anon`/`authenticated`, and granted only to `service_role`. It increments in one `insert ... on conflict do update` statement, so concurrent instances cannot both read the same count. Old windows are deleted inside the same call.
+
+Failure behaviour: if the shared store errors or times out, that request is counted in the per-process map instead. Protection is reduced to per-instance scope, but it is never silently removed. The limiter exposes a shared-failure counter for monitoring.
+
+Rollback: set `RATE_LIMIT_STORE=memory`, restart, then optionally `drop table public.api_rate_limit_counters;` and `drop function public.quantum_rate_limit_hit(text, timestamptz, integer);`.
+
+Shared-store mode is covered by unit tests with a fake store. It is not verified against a live Supabase project in this repository, so production verification stays with the operator.
+
 ## Run locally
 
 ```sh

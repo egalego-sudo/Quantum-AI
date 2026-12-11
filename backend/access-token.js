@@ -5,6 +5,37 @@ import { timingSafeEqual } from "node:crypto";
 // list; APP_ACCESS_TOKEN stays supported for existing installations.
 const TOKEN_PATTERN = /^[a-f0-9]{64}$/;
 
+// Modern, rotatable tokens only. The legacy single token is handled by
+// expectedTokensForRequest so it can be expired or switched off.
+export function readModernTokens(env = process.env) {
+  const tokens = [];
+  for (const part of String(env.APP_ACCESS_TOKENS || "").split(",")) {
+    const token = part.trim();
+    if (token && !tokens.includes(token)) tokens.push(token);
+  }
+  return tokens;
+}
+
+// True while the legacy shared token may still authenticate. An administrator
+// ends the migration by setting APP_ACCESS_TOKEN_EXPIRES_AT to a past instant
+// or ALLOW_LEGACY_APP_TOKEN=false, then removing APP_ACCESS_TOKEN.
+export function isLegacyAppTokenActive(env = process.env, nowMs = Date.now()) {
+  if (String(env.ALLOW_LEGACY_APP_TOKEN || "").trim().toLowerCase() === "false") return false;
+  const raw = String(env.APP_ACCESS_TOKEN_EXPIRES_AT || "").trim();
+  if (!raw) return true;
+  const expiresAt = Date.parse(raw);
+  if (!Number.isFinite(expiresAt)) return true;
+  return nowMs < expiresAt;
+}
+
+// The token list a request is checked against right now.
+export function expectedTokensForRequest(env = process.env, nowMs = Date.now()) {
+  const tokens = readModernTokens(env);
+  const legacy = String(env.APP_ACCESS_TOKEN || "").trim();
+  if (legacy && !tokens.includes(legacy) && isLegacyAppTokenActive(env, nowMs)) tokens.push(legacy);
+  return tokens;
+}
+
 export function readAccessTokens(env = process.env) {
   const tokens = [];
   for (const raw of [env.APP_ACCESS_TOKENS, env.APP_ACCESS_TOKEN]) {

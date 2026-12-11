@@ -1,8 +1,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
+  classifyRequest,
   createRateLimiter,
   createRateLimitStoreFromEnv,
+  createRouteRateLimiter,
   createSupabaseRateLimitStore
 } from "./rate-limit.js";
 
@@ -77,6 +79,47 @@ test("Supabase store rejects an invalid count", async () => {
     fetchImpl: async () => ({ ok: true, status: 200, json: async () => ({ unexpected: "value" }) })
   });
   await assert.rejects(() => store.hit("client", 1), /invalid count/);
+});
+
+test("a route limiter keeps separate quotas for auth and default traffic", async () => {
+  const limiter = createRouteRateLimiter({ limits: { auth: 1, default: 3 }, now: () => 1_000 });
+  assert.equal(await limiter.isLimited("auth", "ip"), false);
+  assert.equal(await limiter.isLimited("auth", "ip"), true);
+  assert.equal(await limiter.isLimited("default", "ip"), false);
+  assert.equal(await limiter.isLimited("unknown-class", "ip"), false);
+});
+
+test("shared-store keys carry the route class", async () => {
+  const keys = [];
+  const sharedStore = { async hit(key) { keys.push(key); return 1; } };
+  const limiter = createRouteRateLimiter({ limits: { auth: 5, default: 5 }, sharedStore });
+  await limiter.isLimited("auth", "1.2.3.4");
+  await limiter.isLimited("default", "1.2.3.4");
+  assert.deepEqual(keys, ["auth:1.2.3.4", "default:1.2.3.4"]);
+});
+
+test("concurrent requests cannot exceed the limit", async () => {
+  const limiter = createRateLimiter({ limit: 5, now: () => 42 });
+  const results = await Promise.all(Array.from({ length: 50 }, () => limiter.isLimited("client")));
+  assert.equal(results.filter(limited => limited === false).length, 5);
+  assert.equal(results.filter(Boolean).length, 45);
+});
+
+test("shared failures are counted while the local limit still applies", async () => {
+  const sharedStore = { async hit() { throw new Error("offline"); } };
+  const limiter = createRouteRateLimiter({ limits: { default: 1 }, sharedStore });
+  assert.equal(await limiter.isLimited("default", "a"), false);
+  assert.equal(await limiter.isLimited("default", "a"), true);
+  assert.ok(limiter.sharedFailures() >= 2);
+});
+
+test("request classes match the documented routes", () => {
+  assert.equal(classifyRequest("/v1/auth/login"), "auth");
+  assert.equal(classifyRequest("/v1/generate"), "expensive");
+  assert.equal(classifyRequest("/v1/research"), "expensive");
+  assert.equal(classifyRequest("/v1/agent/plan"), "task");
+  assert.equal(classifyRequest("/v1/memory"), "task");
+  assert.equal(classifyRequest("/health"), "default");
 });
 
 test("the store from env is opt-in and fails back to memory", () => {
