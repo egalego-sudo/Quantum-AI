@@ -151,6 +151,7 @@ test("request classes match the documented routes", () => {
   assert.equal(classifyRequest("/v1/generate"), "expensive");
   assert.equal(classifyRequest("/v1/research"), "expensive");
   assert.equal(classifyRequest("/v1/agent/plan"), "task");
+  assert.equal(classifyRequest("/v1/coding/review"), "task");
   assert.equal(classifyRequest("/v1/memory"), "task");
   assert.equal(classifyRequest("/health"), "default");
 });
