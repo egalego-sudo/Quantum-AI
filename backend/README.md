@@ -52,7 +52,13 @@ Failure behaviour: if the shared store errors or times out, that request is coun
 
 Rollback: set `RATE_LIMIT_STORE=memory`, restart, then optionally `drop table public.api_rate_limit_counters;` and `drop function public.quantum_rate_limit_hit(text, timestamptz, integer);`.
 
-Shared-store mode is covered by unit tests with a fake store. It is not verified against a live Supabase project in this repository, so production verification stays with the operator.
+Shared-store mode is covered by unit tests with a fake store. A live check starts two backend instances and needs real credentials:
+
+```sh
+RUN_SUPABASE_INTEGRATION=1 SUPABASE_URL="https://<project>.supabase.co" SUPABASE_SERVICE_ROLE_KEY="<service role key>" npm test --prefix backend
+```
+
+The live test is skipped unless `RUN_SUPABASE_INTEGRATION=1` is set. It sends requests through both instances and expects HTTP 429 on the third request for the same client key. Production verification stays with the operator.
 
 ## Run locally
 
