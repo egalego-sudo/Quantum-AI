@@ -253,6 +253,17 @@ jobs:
           cmake: 3.31.6
           script: bash .github/scripts/run-emulator-tests.sh
 
+      - name: Upload instrumentation XML and HTML reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: QUANTUM-AI-PR-instrumentation-reports
+          path: |
+            app/build/reports/androidTests/connected/**
+            app/build/outputs/androidTest-results/connected/**
+          if-no-files-found: warn
+          retention-days: 14
+
       - name: Upload emulator crash diagnostics
         if: always()
         uses: actions/upload-artifact@v4
