@@ -2,6 +2,26 @@
 
 All notable changes to QUANTUM AI. **Creator by Bittu Pandit.**
 
+## Unreleased — System Knowledge module
+
+### Added
+- Read-only System Registry for app identity, current chat model, backend state,
+  offline AI, memory, storage, modules and tools.
+- Six-state runtime classification (`ACTIVE`, `INACTIVE`, `NOT_CONFIGURED`,
+  `ERROR`, `NOT_TESTED`, `CODE_ONLY`). Code presence alone is never reported as
+  active.
+- Hindi and English self-knowledge answers from the registry, with verified,
+  unverified, unavailable and limit sections kept separate.
+- Separate current-chat and complete-app scopes.
+- Secret-free registry block for model requests and an authenticated
+  `GET /v1/system` server report.
+- Read-only **System** screen with manual refresh.
+- Focused Android unit tests and backend report/route tests.
+
+### Unchanged
+- Package ID, ASTRA branding rules, Groq integration, secure preferences and
+  app-lock behaviour.
+
 ## Unreleased — release-readiness repairs
 
 ### Fixed

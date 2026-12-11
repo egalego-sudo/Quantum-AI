@@ -25,6 +25,10 @@ class OfflineAiEngine(context: Context) {
     val isModelInstalled: Boolean
         get() = modelFile.isFile && modelFile.length() in MIN_MODEL_BYTES..MAX_MODEL_BYTES
 
+    /** True only after the on-device engine loaded a conversation in this process. */
+    val isReady: Boolean
+        get() = conversation != null
+
     suspend fun downloadModel(onProgress: (Int) -> Unit) = withContext(Dispatchers.IO) {
         if (isModelInstalled) {
             withContext(Dispatchers.Main) { onProgress(100) }

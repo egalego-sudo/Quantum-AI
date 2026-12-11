@@ -51,6 +51,19 @@ The app's Cores dashboard describes these boundaries instead of presenting plann
 
 The current Quantum Lab uses a dense pure-state state-vector simulator for 1–10 Qubits (up to 1,024 complex amplitudes). It supports single-qubit H/X/Y/Z/S/T/RX/RY/RZ gates and two-qubit CNOT/CZ operations, plus Bell-state and two-qubit Grover demonstrations, QFT/inverse-QFT, and an educational Shor order-finding demonstration for N=15. These are classical calculations, not execution on quantum hardware. The Shor demonstration applies its modular-function oracle mathematically and is not a full reversible gate-by-gate Shor circuit. A separate IBM Quantum REST connector is present but requires server-side credentials, explicit submission enablement, and a verified IBM job before a real QPU connection can be claimed.
 
+## System Knowledge module
+
+The app has a read-only System Registry (`SystemRegistry.kt`) that answers identity and capability questions from real app and runtime data, not from prompt wording alone:
+
+- **Sources:** installed package name, versionName and versionCode, the saved private-token flag, the last backend health result, the authenticated `GET /v1/system` server report, the on-device offline model file and engine state, saved memory/project counts, the account sign-in flag and the app-lock setting.
+- **States:** `ACTIVE`, `INACTIVE`, `NOT_CONFIGURED`, `ERROR`, `NOT_TESTED`, `CODE_ONLY`. A module is never `ACTIVE` only because its code exists.
+- **Two scopes:** the current chat mode and the complete Android app are listed separately. A chat limit is never reported as the whole-app limit.
+- **Answers:** identity, creator, model, backend, module, capability, feature-count and limit questions are answered by `SystemAwareness.kt` directly from the registry in Hindi or English. Other questions send a compact, secret-free registry block with the model request, and the backend prompt treats that block as the authoritative runtime source.
+- **Safety:** the registry is read-only, cannot change any module or setting, holds no API key, token or private data, and shows only whether a token is configured.
+- **Screen:** the new **System** page shows the same snapshot and a manual refresh. It adds no control over any module.
+
+The server report (`backend/system-knowledge.js`) exposes provider and model identifiers, configuration states and limits only. A configured credential is reported as `NOT_TESTED` or `CODE_ONLY`, never as `ACTIVE`, because configuration is not proof of a successful provider call.
+
 ## Build
 
 The repository includes the Gradle wrapper: Gradle 8.9 with a pinned distribution SHA-256. Java 17 and Android SDK 35 are required.
