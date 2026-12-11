@@ -69,6 +69,13 @@ unsigned APK, wrong package, continuity match, continuity change, unsigned
 baseline skip. This proves the verification code. It is **not** production
 signing evidence.
 
+## Unsigned release package
+
+`release-package/QUANTUM-AI-2.5.6-unsigned.apk` is the current unsigned
+release build. It fails `apksigner verify` by design and must not be
+installed or published. Sign it with the persistent upload key, then run the
+verification steps above before any install or update test.
+
 ## Current status
 
 No production keystore is available to this working copy. Production signing
