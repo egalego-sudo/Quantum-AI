@@ -111,6 +111,39 @@ test("shared failures are counted while the local limit still applies", async ()
   assert.equal(await limiter.isLimited("default", "a"), false);
   assert.equal(await limiter.isLimited("default", "a"), true);
   assert.ok(limiter.sharedFailures() >= 2);
+  assert.equal(limiter.degraded(), true, "a failed shared store must report degraded protection");
+});
+
+test("a shared-store outage is reported once per limiter, not silently", async () => {
+  let reports = 0;
+  const sharedStore = { async hit() { throw new Error("offline"); } };
+  const limiter = createRouteRateLimiter({
+    limits: { auth: 5, default: 5 },
+    sharedStore,
+    onSharedFailure: () => { reports += 1; }
+  });
+  await limiter.isLimited("auth", "a");
+  await limiter.isLimited("default", "a");
+  await limiter.isLimited("auth", "a");
+  assert.equal(reports, 1, "the outage must be logged once, not for every request");
+  assert.equal(limiter.degraded(), true);
+});
+
+test("a shared store that returns a non-number is treated as a failure", async () => {
+  let reports = 0;
+  const sharedStore = { async hit() { return "unexpected"; } };
+  const limiter = createRateLimiter({ limit: 1, sharedStore, onSharedFailure: () => { reports += 1; } });
+  assert.equal(await limiter.isLimited("client"), false);
+  assert.equal(await limiter.isLimited("client"), true, "the local counter must still apply");
+  assert.equal(reports, 1);
+  assert.equal(limiter.degraded(), true);
+});
+
+test("a healthy limiter is not degraded", async () => {
+  const sharedStore = { async hit() { return 1; } };
+  const limiter = createRateLimiter({ limit: 5, sharedStore });
+  await limiter.isLimited("client");
+  assert.equal(limiter.degraded(), false);
 });
 
 test("request classes match the documented routes", () => {

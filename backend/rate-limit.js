@@ -18,11 +18,21 @@ export function createRateLimiter({
   windowMs = 60_000,
   maxClients = 10_000,
   sharedStore = null,
+  onSharedFailure = null,
   now = Date.now
 } = {}) {
   const safeLimit = Math.min(1_000, Math.max(1, Math.floor(Number(limit) || 20)));
   const local = new Map();
   let sharedFailures = 0;
+
+  function recordSharedFailure() {
+    sharedFailures += 1;
+    // Report the first failure only, so an outage does not flood the log. The
+    // local counter still enforces this process's limit during the outage.
+    if (sharedFailures === 1 && typeof onSharedFailure === "function") {
+      onSharedFailure();
+    }
+  }
 
   function prune(currentTime) {
     for (const [key, timestamps] of local) {
@@ -45,10 +55,10 @@ export function createRateLimiter({
       try {
         const shared = await sharedStore.hit(key, currentTime);
         if (Number.isFinite(shared)) return shared;
-        sharedFailures += 1;
+        recordSharedFailure();
       } catch {
         // A shared-store outage must not take the API down or remove the limit.
-        sharedFailures += 1;
+        recordSharedFailure();
       }
     }
     return countLocal(key, currentTime);
@@ -59,6 +69,7 @@ export function createRateLimiter({
     windowMs,
     trackedClients: () => local.size,
     sharedFailures: () => sharedFailures,
+    degraded: () => sharedFailures > 0,
     async isLimited(key) {
       const currentTime = now();
       return (await hitsFor(key, currentTime)) > safeLimit;
@@ -73,15 +84,25 @@ export function createRouteRateLimiter({
   windowMs = 60_000,
   maxClients = 10_000,
   sharedStore = null,
+  onSharedFailure = null,
   now = Date.now
 } = {}) {
   const limiters = new Map();
+  let failureReported = false;
+  const reportFailure = typeof onSharedFailure === "function"
+    ? () => {
+        if (failureReported) return;
+        failureReported = true;
+        onSharedFailure();
+      }
+    : null;
   for (const [name, limit] of Object.entries(limits)) {
     limiters.set(name, createRateLimiter({
       limit,
       windowMs,
       maxClients,
       now,
+      onSharedFailure: reportFailure,
       sharedStore: sharedStore ? { hit: (key, at) => sharedStore.hit(name + ":" + key, at) } : null
     }));
   }
@@ -90,6 +111,7 @@ export function createRouteRateLimiter({
     limits: { ...limits },
     classes: () => [...limiters.keys()],
     sharedFailures: () => [...limiters.values()].reduce((total, limiter) => total + limiter.sharedFailures(), 0),
+    degraded: () => [...limiters.values()].some(limiter => limiter.degraded()),
     async isLimited(routeClass, clientKey) {
       const limiter = limiters.get(routeClass) || fallback;
       if (!limiter) return false;

@@ -19,12 +19,14 @@ export function readModernTokens(env = process.env) {
 // True while the legacy shared token may still authenticate. An administrator
 // ends the migration by setting APP_ACCESS_TOKEN_EXPIRES_AT to a past instant
 // or ALLOW_LEGACY_APP_TOKEN=false, then removing APP_ACCESS_TOKEN.
+// A malformed expiry fails closed: a typo must never keep the legacy token
+// active forever. Use ALLOW_LEGACY_APP_TOKEN=false to switch the token off.
 export function isLegacyAppTokenActive(env = process.env, nowMs = Date.now()) {
   if (String(env.ALLOW_LEGACY_APP_TOKEN || "").trim().toLowerCase() === "false") return false;
   const raw = String(env.APP_ACCESS_TOKEN_EXPIRES_AT || "").trim();
   if (!raw) return true;
   const expiresAt = Date.parse(raw);
-  if (!Number.isFinite(expiresAt)) return true;
+  if (!Number.isFinite(expiresAt)) return false;
   return nowMs < expiresAt;
 }
 

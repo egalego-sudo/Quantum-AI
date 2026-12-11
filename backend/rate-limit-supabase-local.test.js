@@ -46,6 +46,9 @@ test("two backend instances share one Supabase limit with no live project", asyn
     RATE_LIMIT_STORE: "supabase",
     SUPABASE_URL: fake.url,
     SUPABASE_SERVICE_ROLE_KEY: "local-service-role-key",
+    // The test backend sits behind a local proxy; trust the header only from it.
+    TRUST_PROXY_HEADERS: "true",
+    TRUSTED_PROXY_IPS: "127.0.0.1",
     API_MAX_REQUESTS_PER_MINUTE: "2",
     API_MAX_EXPENSIVE_REQUESTS_PER_MINUTE: "2"
   };
@@ -80,6 +83,8 @@ test("a dead shared store falls back to the local limiter", async t => {
     RATE_LIMIT_STORE: "supabase",
     SUPABASE_URL: "http://127.0.0.1:" + port,
     SUPABASE_SERVICE_ROLE_KEY: "unused",
+    TRUST_PROXY_HEADERS: "true",
+    TRUSTED_PROXY_IPS: "127.0.0.1",
     API_MAX_REQUESTS_PER_MINUTE: "2",
     API_MAX_EXPENSIVE_REQUESTS_PER_MINUTE: "2"
   });

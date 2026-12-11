@@ -76,10 +76,21 @@ test("the legacy token can be switched off explicitly", () => {
   assert.deepEqual(expectedTokensForRequest({ APP_ACCESS_TOKEN: CURRENT, ALLOW_LEGACY_APP_TOKEN: "FALSE" }), []);
 });
 
-test("a malformed expiry date does not lock every user out", () => {
-  const env = { APP_ACCESS_TOKEN: CURRENT, APP_ACCESS_TOKEN_EXPIRES_AT: "not-a-date" };
-  assert.equal(isLegacyAppTokenActive(env), true);
-  assert.deepEqual(expectedTokensForRequest(env), [CURRENT]);
+test("a malformed expiry date fails closed and disables the legacy token", () => {
+  const env = { APP_ACCESS_TOKEN: CURRENT, APP_ACCESS_TOKENS: NEXT, APP_ACCESS_TOKEN_EXPIRES_AT: "not-a-date" };
+  assert.equal(isLegacyAppTokenActive(env), false);
+  assert.deepEqual(expectedTokensForRequest(env), [NEXT]);
+  const legacyOnly = { APP_ACCESS_TOKEN: CURRENT, APP_ACCESS_TOKEN_EXPIRES_AT: "not-a-date" };
+  assert.deepEqual(expectedTokensForRequest(legacyOnly), []);
+  assert.equal(isAccessTokenValid(CURRENT, expectedTokensForRequest(legacyOnly)), false);
+});
+
+test("invalid and empty expiry values never keep the legacy token active", () => {
+  for (const value of ["not-a-date", "2026-13-45T99:99:99Z", "tomorrow"]) {
+    assert.equal(isLegacyAppTokenActive({ APP_ACCESS_TOKEN_EXPIRES_AT: value }), false, value);
+  }
+  assert.equal(isLegacyAppTokenActive({ APP_ACCESS_TOKEN_EXPIRES_AT: "   " }), true,
+    "an unset expiry keeps the migration default");
 });
 
 test("a token listed in both variables is accepted once", () => {

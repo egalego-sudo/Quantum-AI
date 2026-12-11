@@ -2,7 +2,40 @@
 
 All notable changes to QUANTUM AI. **Creator by Bittu Pandit.**
 
-## Unreleased — audit hardening (versionCode 256, versionName 2.5.6)
+## Unreleased — release-readiness repairs
+
+### Fixed
+- The Android release workflow separates a signed APK build from release
+  publication. A build-only run no longer fails on missing delta metadata.
+  Publishing requires `build_signed_apk=true`, all signing secrets and a
+  verified signed artifact.
+- Signing continuity now fails closed. A missing GitHub CLI, an unreadable
+  release list, a failed download, a missing or unsigned previous APK and a
+  package-ID change all stop the release. A genuine first release takes an
+  explicit, documented path.
+- A malformed `APP_ACCESS_TOKEN_EXPIRES_AT` value disables the legacy token
+  instead of keeping it active forever.
+- Forwarded client IPs are trusted only from configured trusted proxies. A
+  spoofed `cf-connecting-ip` or `x-forwarded-for` header cannot bypass a
+  per-IP rate limit.
+- A failed shared rate-limit store logs one warning and reports degraded
+  protection; it does not claim a shared limit while the local fallback runs.
+
+### Changed
+- Backend tests cover invalid expiry, spoofed headers, proxy configuration,
+  storage failure and unchanged legitimate clients.
+- Signing tests cover missing `gh`, failed download, missing APK, invalid APK
+  and certificate mismatch (14 cases).
+- Documentation records PR #96, 30 pushed commits, three successful workflows
+  and 8 passing emulator instrumentation tests.
+
+### Compatibility
+- Internal identifiers stay for update safety: package ID
+  `com.bittupandit.astraquantumai`, `ASTRA_*` secret names, `astra-build-*`
+  tags and the `ASTRA-QUANTUM-AI.apk` asset name. They are documented in
+  `docs/PRODUCTION-SIGNING-RUNBOOK.md`.
+
+## Audit hardening (versionCode 256, versionName 2.5.6)
 
 ### Changed
 - Split the 1,859-line `MainActivity.kt` into four focused files:

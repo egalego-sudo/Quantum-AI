@@ -18,6 +18,9 @@ test("two backend instances share one Supabase rate limit", { skip: !enabled && 
     RATE_LIMIT_STORE: "supabase",
     SUPABASE_URL: process.env.SUPABASE_URL,
     SUPABASE_SERVICE_ROLE_KEY: process.env.SUPABASE_SERVICE_ROLE_KEY,
+    // The backend in this test runs behind the local test client only.
+    TRUST_PROXY_HEADERS: "true",
+    TRUSTED_PROXY_IPS: "127.0.0.1",
     API_MAX_REQUESTS_PER_MINUTE: "2",
     API_MAX_EXPENSIVE_REQUESTS_PER_MINUTE: "2"
   };

@@ -58,6 +58,17 @@ test("ALLOW_LEGACY_APP_TOKEN=false disables the legacy token immediately", async
   assert.equal((await postGenerate(base, CURRENT)).status, 400);
 });
 
+test("a malformed legacy expiry disables the legacy token instead of keeping it active", async t => {
+  const { base } = await startBackend(t, {
+    GROQ_API_KEY: PLACEHOLDER_KEY,
+    APP_ACCESS_TOKEN: LEGACY,
+    APP_ACCESS_TOKENS: CURRENT,
+    APP_ACCESS_TOKEN_EXPIRES_AT: "not-a-date"
+  });
+  assert.equal((await postGenerate(base, LEGACY)).status, 401, "an invalid expiry must fail closed");
+  assert.equal((await postGenerate(base, CURRENT)).status, 400, "modern tokens must keep working");
+});
+
 test("a rotated-away token is rejected and the replacement still works", async t => {
   const { base } = await startBackend(t, {
     GROQ_API_KEY: PLACEHOLDER_KEY,

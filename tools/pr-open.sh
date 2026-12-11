@@ -15,7 +15,7 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 REPO="${GITHUB_REPOSITORY:-egalego-sudo/Quantum-AI}"
 BASE="${BASE:-main}"
 BRANCH="$(git -C "$ROOT" rev-parse --abbrev-ref HEAD)"
-TITLE="Harden release signing, provider handling and rate limits"
+TITLE="QUANTUM AI: Complete Repository Audit and Critical Repairs"
 BODY_FILE="$ROOT/docs/PR-READY.md"
 EXECUTE=0
 

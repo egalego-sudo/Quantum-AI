@@ -4,7 +4,8 @@
 
 This record covers the unsigned release package built from commit
 `5c3ed1381ade587313d51c1eb81c4629ae4f0191` on branch
-`fix/audit-critical-repairs`.
+`fix/audit-critical-repairs`, plus the verified GitHub results for PR #96
+(commit `a08b0c7a5105f19a4b307780f97657355340281e`).
 
 ## Artifact facts
 
@@ -54,21 +55,35 @@ and follow `docs/DEVICE-QA-CHECKLIST.md` section 13.
 
 | Suite | Result |
 |---|---|
-| Backend `npm test` | 317 tests: 316 pass, 1 skip (live Supabase), 0 fail |
-| Android unit tests | 113 pass |
+| Backend `npm test` | 326 tests: 325 pass, 1 skip (live Supabase), 0 fail |
+| Android unit tests | 113 pass (CI task success; the CI log does not print the count) |
 | Foundation Model | 176 pass |
 | Website | 22 pass |
 | Android lint | 0 error |
-| Signing pipeline self-test | 7/7 pass (throwaway keys) |
+| Signing pipeline self-test | 14/14 pass (throwaway keys, fail-closed cases included) |
 | Device QA fake-adb test | 8 checks pass |
 | Readiness script tests | 12/12 pass |
 | Navigation / inventory / release gate / modularity / emulator CI | pass |
 | YAML workflows | 8 valid |
 | Dependency audit (backend, website) | 0 vulnerabilities |
 
+## GitHub Actions evidence for PR #96
+
+| Workflow | Run | Result |
+|---|---|---|
+| Knowledge Base Tests | 48714766414 | success — 317 tests: 316 pass, 1 skip, 0 fail |
+| Agent Engine Tests | 48714766303 | success — 14/14 pass |
+| Capability CI | 48714766319 | success — Node 20 and 22 backend, Android unit + lint + debug APK, emulator |
+
+Emulator instrumentation passed 8 tests with 0 failures and 0 skips on the
+GitHub-hosted runner. Debug APK SHA-256:
+`22f2f7a3fd5ecbef804b19a3594dee54c6136068a1984662afcb34b507043c7e`.
+Six check runs passed. The local working copy has no `/dev/kvm`, so a local
+emulator run is still blocked.
+
 ## What this record does not claim
 
-- It does not claim a signed release.
+- It does not claim a signed production release.
 - It does not claim a device install or update.
 - It does not claim a live Supabase, Groq or IBM result.
-- It does not claim the emulator instrumentation ran.
+- It does not claim the local emulator instrumentation ran.

@@ -1,4 +1,4 @@
-# Quantum AI
+# QUANTUM AI
 
 Android-first personal AI assistant.
 
@@ -64,7 +64,7 @@ The GitHub Actions workflow runs the same `./gradlew` commands, so a fresh clone
 ## Release
 
 - A push to `main` only builds and stores artifacts. It never publishes a release.
-- A maintainer must run the `QUANTUM AI Android Build` workflow manually and set `publish_release=true`. Only that run creates a GitHub release.
+- A maintainer must run the `QUANTUM AI Android Build` workflow manually. Set `build_signed_apk=true` with `publish_release=false` to build and keep a signed APK artifact. Set `publish_release=true` as well to create a GitHub release; that path also requires `build_signed_apk=true` and all signing secrets.
 - The release job alone gets repository write permission and verifies the published assets.
 - `UPDATE-METADATA.json` copies `versionCode` and `versionName` from the built APK, so the updater and the installed app always agree.
 - The package ID stays `com.bittupandit.astraquantumai` on purpose: changing it would stop updates from installing over the existing app.
@@ -79,5 +79,7 @@ The Node.js backend is in `backend/`. It uses the Groq API and expects `GROQ_API
 - Keep provider credentials in server-side environment variables.
 - The Android app communicates with the backend over HTTPS.
 - `APP_ACCESS_TOKENS` accepts a comma-separated list of private app tokens. Use it to rotate a token without breaking installed apps. `APP_ACCESS_TOKEN` still works for existing installs.
-- `RATE_LIMIT_STORE=supabase` shares the per-IP request limit between all backend instances. Apply `backend/migrations/002_api_rate_limits.sql` first. The default `memory` mode limits each process separately.
+- The legacy token expires at `APP_ACCESS_TOKEN_EXPIRES_AT`. A missing value keeps the migration default (active). A malformed value fails closed and disables the legacy token. `ALLOW_LEGACY_APP_TOKEN=false` disables it at once.
+- `RATE_LIMIT_STORE=supabase` shares the per-IP request limit between all backend instances. Apply `backend/migrations/002_api_rate_limits.sql` first. The default `memory` mode limits each process separately. If the shared store fails, the process logs a warning and uses its local counter; it does not claim shared protection while degraded.
+- Forwarded client IPs are trusted only with `TRUST_PROXY_HEADERS=true` and a non-empty `TRUSTED_PROXY_IPS` list (IPs or CIDRs). Put the proxy addresses there, for example the Cloudflare egress ranges. Without both settings the limiter uses the socket address, so a spoofed `cf-connecting-ip` or `x-forwarded-for` header cannot change the limit key.
 - Public deployment still needs monitoring and an operational review of the selected limits.

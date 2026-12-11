@@ -4,7 +4,7 @@ import { createGroqModelRouterFromEnv } from "./model-routing.js";
 import { createAgentPreview, confirmAgentPreview } from "./agents/agent-preview.js";
 import { buildStructuredAgentPlan } from "./agents/agent-plan-generator.js";
 import { isWebsiteGenerateAuthorized } from "./website-api-auth.js";
-import { clientAddress } from "./client-address.js";
+import { clientAddress, trustedProxyConfig } from "./client-address.js";
 import {
   expectedTokensForRequest,
   isAccessTokenValid,
@@ -69,6 +69,10 @@ const GROQ_TPM_LIMIT = Math.max(2_000, Number(process.env.GROQ_TPM_LIMIT || 8_00
 const GROQ_MAX_INPUT_BYTES = Math.min(7_000, Math.max(3_000, Number(process.env.GROQ_MAX_INPUT_BYTES || 7_000)));
 const GROQ_OUTPUT_RESERVE = 900;
 const rateLimitStore = createRateLimitStoreFromEnv(process.env, { windowMs: WINDOW_MS });
+const proxyConfig = trustedProxyConfig(process.env);
+if (proxyConfig.misconfigured) {
+  console.warn("TRUST_PROXY_HEADERS=true needs TRUSTED_PROXY_IPS; forwarded client headers are ignored and rate limits use the socket address.");
+}
 const perMinute = (name, fallback) => {
   const value = Number(process.env[name] ?? fallback);
   return Number.isFinite(value) ? Math.min(1_000, Math.max(1, Math.floor(value))) : fallback;
@@ -83,7 +87,10 @@ const rateLimiter = createRouteRateLimiter({
     default: MAX_REQUESTS
   },
   windowMs: WINDOW_MS,
-  sharedStore: rateLimitStore.store
+  sharedStore: rateLimitStore.store,
+  onSharedFailure: () => console.warn(
+    "Shared rate-limit store failed; this process is using its local counter. Limits are not shared across instances until the store recovers."
+  )
 });
 const RESEARCH_ALLOWED_HOSTS = new Set([
   "en.wikipedia.org",
@@ -716,7 +723,7 @@ const server = http.createServer(async (req, res) => {
     (req.method === "GET" && (pathname === "/v1/quantum/backends" || pathname.startsWith("/v1/quantum/jobs/"))) ||
     (req.method === "POST" && pathname === "/v1/quantum/demo")
   )) return send(res, 405, { error: "Method not allowed" }, requestOrigin);
-  const ip = clientAddress(req);
+  const ip = clientAddress(req, proxyConfig);
   const routeClass = classifyRequest(pathname);
   if (await rateLimiter.isLimited(routeClass, ip)) {
     return send(res, 429, { error: "Rate limit reached. Try again in a minute." }, requestOrigin);

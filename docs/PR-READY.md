@@ -1,10 +1,15 @@
 # Pull request — ready to open
 
-**Base:** `main`  **Head:** `fix/audit-critical-repairs`  **Commits:** 28
+**Base:** `main`  **Head:** `fix/audit-critical-repairs`  **Commits:** 30
+**Pull request:** #96 (Draft) — https://github.com/egalego-sudo/Quantum-AI/pull/96
+
+The branch is pushed and the three GitHub workflows pass for commit
+`a08b0c7`. The pull request stays Draft until every release-critical check is
+verified.
 
 ## Title
 
-Harden release signing, provider handling and rate limits
+QUANTUM AI: Complete Repository Audit and Critical Repairs
 
 ## Description
 
@@ -14,7 +19,7 @@ application ID.
 
 ### What changed
 
-- **Android structure:** `MainActivity.kt` is 229 lines. Security helpers,
+- **Android structure:** `MainActivity.kt` is 230 lines. Security helpers,
   screens, the backend client and the science lab are separate files. Moved
   code is unchanged apart from visibility.
 - **Rate limits:** per-route classes; optional Supabase shared store; a local
@@ -33,27 +38,39 @@ application ID.
 
 | Suite | Result |
 |---|---|
-| Backend | 317 tests: 316 pass, 1 skip (live Supabase), 0 fail |
+| Backend | 326 tests: 325 pass, 1 skip (live Supabase), 0 fail |
 | Android unit | 113 pass |
 | Foundation Model | 176 pass |
 | Website | 22 pass |
 | Lint | 0 error |
 | Debug / release / androidTest builds | success |
-| Signing self-test | 7/7 with throwaway keys |
+| Signing self-test | 14/14 with throwaway keys |
 | Device QA harness | 8 checks with fake adb |
 | Readiness scripts | 12/12 |
 | Navigation, inventory, release gate, modularity, emulator CI | pass |
 | YAML | 8 valid |
 | Audits | 0 vulnerabilities |
 
-### Blocked in the branch
+### Verified on GitHub Actions (commit `a08b0c7`)
 
-- Live Supabase test: needs `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`,
-  `RATE_LIMIT_STORE=supabase`.
-- Emulator instrumentation: needs a KVM runner.
+| Workflow | Result |
+|---|---|
+| Knowledge Base Tests | success — 317 tests: 316 pass, 1 skip, 0 fail |
+| Agent Engine Tests | success — 14/14 pass |
+| Capability CI | success — Node 20 and Node 22 backend, Android unit + lint + debug APK, emulator |
+| Android emulator instrumentation | 8 tests pass, 0 fail, 0 skip |
+| Check runs | 6/6 success |
+
+### Blocked or skipped
+
+- Live Supabase test: skipped; needs `SUPABASE_URL`,
+  `SUPABASE_SERVICE_ROLE_KEY`, `RATE_LIMIT_STORE=supabase`.
 - Phone QA: needs a real device.
-- Production signing continuity: needs the three signing secrets.
-- GitHub push: needs a write token; this branch has not been pushed.
+- Production signing and certificate continuity: need the three signing
+  secrets on `main`.
+
+The local emulator run stays blocked because the working copy has no `/dev/kvm`.
+The GitHub-hosted emulator job passed as listed above.
 
 No secret, keystore or private key is committed. No paid service is enabled.
 Product name is QUANTUM AI and the credit is "Creator by Bittu Pandit".
@@ -61,6 +78,10 @@ Product name is QUANTUM AI and the credit is "Creator by Bittu Pandit".
 ### Review notes
 
 - `app/build.gradle.kts` keeps `applicationId com.bittupandit.astraquantumai`.
-- Release publishing still needs a manual `workflow_dispatch` with
-  `publish_release=true`.
-- The release APK in this branch is unsigned; do not publish it.
+- Release publishing still needs a manual `workflow_dispatch` with both
+  `build_signed_apk=true` and `publish_release=true`.
+- A build-only run (`build_signed_apk=true`, `publish_release=false`) produces
+  and uploads the signed APK without delta or release steps.
+- The package ID stays `com.bittupandit.astraquantumai` for update
+  compatibility. `astra-build-*` tags, `ASTRA_*` secret names and the
+  `ASTRA-QUANTUM-AI.apk` asset name are legacy identifiers kept on purpose.

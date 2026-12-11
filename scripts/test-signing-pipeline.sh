@@ -17,9 +17,11 @@ PASS="android"
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
 FAILED=0
+TOTAL=0
 
 check() {
   local name="$1" expected="$2" actual="$3"
+  TOTAL=$((TOTAL + 1))
   if [[ "$expected" == "$actual" ]]; then echo "PASS  $name"; else echo "FAIL  $name (expected $expected, got $actual)"; FAILED=$((FAILED + 1)); fi
 }
 
@@ -43,6 +45,44 @@ make_key() {
 make_key alpha
 make_key beta
 
+# A PATH without gh, but with the tools the script needs.
+mkdir -p "$TMP/bin-no-gh"
+for tool in bash env find sort tail sed head tr mkdir rm java keytool dirname basename uname grep cut; do
+  src="$(command -v "$tool" 2>/dev/null || true)"
+  [[ -n "$src" ]] && ln -s "$src" "$TMP/bin-no-gh/$tool"
+done
+
+# A fake GitHub CLI that covers the release-list and download paths.
+mkdir -p "$TMP/bin-gh"
+cat > "$TMP/bin-gh/gh" <<'FAKE'
+#!/usr/bin/env bash
+set -Eeuo pipefail
+if [[ "$1" == "release" && "$2" == "list" ]]; then
+  if [[ "${FAKE_GH_MODE:-}" == "empty" ]]; then
+    echo ""
+  else
+    echo "astra-build-999"
+  fi
+  exit 0
+fi
+if [[ "$1" == "release" && "$2" == "download" ]]; then
+  if [[ "${FAKE_GH_MODE:-}" == "download-fail" ]]; then
+    echo "download failed" >&2
+    exit 1
+  fi
+  dir=""
+  previous=""
+  for arg in "$@"; do
+    [[ "$previous" == "--dir" ]] && dir="$arg"
+    previous="$arg"
+  done
+  [[ -n "$dir" ]] && mkdir -p "$dir"
+  exit 0
+fi
+exit 0
+FAKE
+chmod +x "$TMP/bin-gh/gh"
+
 check "correct certificate and package pass" 0 \
   "$(status_of "$ROOT/scripts/verify-apk-signature.sh" "$TMP/alpha.apk" "$TMP/alpha.pem" com.bittupandit.astraquantumai)"
 check "a different signer is rejected" 1 \
@@ -51,13 +91,30 @@ check "an unsigned APK is rejected" 1 \
   "$(status_of "$ROOT/scripts/verify-apk-signature.sh" "$APK" "$TMP/alpha.pem" com.bittupandit.astraquantumai)"
 check "a wrong package ID is rejected" 1 \
   "$(status_of "$ROOT/scripts/verify-apk-signature.sh" "$TMP/alpha.apk" "$TMP/alpha.pem" com.example.otherapp)"
-check "the same certificate keeps continuity" 0 \
+
+check "the same certificate and package keep continuity" 0 \
   "$(status_of "$ROOT/scripts/verify-signing-continuity.sh" "$TMP/alpha.apk" "$TMP/alpha.apk")"
 check "a certificate change breaks continuity" 1 \
   "$(status_of "$ROOT/scripts/verify-signing-continuity.sh" "$TMP/alpha.apk" "$TMP/beta.apk")"
-check "an unsigned baseline is skipped" 0 \
+check "an unsigned baseline now fails closed" 1 \
   "$(status_of "$ROOT/scripts/verify-signing-continuity.sh" "$TMP/alpha.apk" "$APK")"
+check "a missing previous APK fails closed" 2 \
+  "$(status_of "$ROOT/scripts/verify-signing-continuity.sh" "$TMP/alpha.apk" "$TMP/missing.apk")"
+printf 'not an apk\n' > "$TMP/invalid.apk"
+check "an invalid previous APK fails closed" 1 \
+  "$(status_of "$ROOT/scripts/verify-signing-continuity.sh" "$TMP/alpha.apk" "$TMP/invalid.apk")"
+
+check "missing GitHub CLI fails closed" 2 \
+  "$(status_of env PATH="$TMP/bin-no-gh" "$ROOT/scripts/verify-signing-continuity.sh" "$TMP/alpha.apk")"
+check "a failed release download fails closed" 2 \
+  "$(status_of env PATH="$TMP/bin-gh:$PATH" FAKE_GH_MODE=download-fail "$ROOT/scripts/verify-signing-continuity.sh" "$TMP/alpha.apk")"
+check "a release with no APK asset fails closed" 1 \
+  "$(status_of env PATH="$TMP/bin-gh:$PATH" FAKE_GH_MODE=no-apk "$ROOT/scripts/verify-signing-continuity.sh" "$TMP/alpha.apk")"
+check "a readable empty release list is a first release" 0 \
+  "$(status_of env PATH="$TMP/bin-gh:$PATH" FAKE_GH_MODE=empty "$ROOT/scripts/verify-signing-continuity.sh" "$TMP/alpha.apk")"
+check "QUANTUM_FIRST_RELEASE=true passes without gh" 0 \
+  "$(status_of env PATH="$TMP/bin-no-gh" QUANTUM_FIRST_RELEASE=true "$ROOT/scripts/verify-signing-continuity.sh" "$TMP/alpha.apk")"
 
 echo "-----"
 if [[ "$FAILED" -ne 0 ]]; then echo "Signing pipeline test failed: $FAILED case(s)." >&2; exit 1; fi
-echo "PASS Signing pipeline: 7 cases verified with throwaway keys."
+echo "PASS Signing pipeline: $TOTAL cases verified with throwaway keys."

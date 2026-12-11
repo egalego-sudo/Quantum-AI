@@ -35,8 +35,10 @@ Record the fingerprint. It is the identity of the QUANTUM AI upload key.
 ## Build and verify
 
 1. Run **Actions → QUANTUM AI Android Build → Run workflow** on `main` with
-   `build_signed_apk=true`. Publishing stays off unless `publish_release=true`
-   is also set by the owner.
+   `build_signed_apk=true` and `publish_release=false` to build and keep the
+   signed APK artifact. Set `publish_release=true` only when the release should
+   be public. Publishing also requires `build_signed_apk=true` and all three
+   signing secrets; otherwise the run stops before any release step.
 2. The workflow signs with the persistent key, then runs:
    - `scripts/verify-apk-signature.sh` — signer certificate, package ID and
      launcher icon.
@@ -55,8 +57,17 @@ Record the fingerprint. It is the identity of the QUANTUM AI upload key.
   with `INSTALL_FAILED_UPDATE_INCOMPATIBLE` and users would need to uninstall,
   which deletes app data.
 - No previous signed release exists: the first signed release sets the
-  baseline. Record its fingerprint in the release notes and in this document's
-  run log; later builds must match it.
+  baseline. A readable, empty release list takes this path automatically.
+  Record its fingerprint in the release notes and in this document's run log;
+  later builds must match it.
+- The check fails closed. If `gh` is missing, the release list cannot be read,
+  the download fails, the release has no APK, or the previous APK is unsigned
+  or unreadable, the workflow stops. It never skips a continuity check.
+- To run the first-release path on a machine without `gh`, set
+  `QUANTUM_FIRST_RELEASE=true` on purpose. Do not use it when a public release
+  may already exist.
+- The check compares both the signer certificate and the package ID
+  (`com.bittupandit.astraquantumai`).
 
 ## Local proof that the checks work
 
@@ -64,9 +75,11 @@ Record the fingerprint. It is the identity of the QUANTUM AI upload key.
 ./scripts/test-signing-pipeline.sh app/build/outputs/apk/release/app-release-unsigned.apk
 ```
 
-Seven cases pass with throwaway keys in `/tmp`: correct signer, wrong signer,
+14 cases pass with throwaway keys in `/tmp`: correct signer, wrong signer,
 unsigned APK, wrong package, continuity match, continuity change, unsigned
-baseline skip. This proves the verification code. It is **not** production
+baseline rejection, missing APK, invalid APK, missing `gh`, failed download,
+release without an APK, empty release list (first release), and an explicit
+first-release run. This proves the verification code. It is **not** production
 signing evidence.
 
 ## Unsigned release package
@@ -75,6 +88,20 @@ signing evidence.
 release build. It fails `apksigner verify` by design and must not be
 installed or published. Sign it with the persistent upload key, then run the
 verification steps above before any install or update test.
+
+## Legacy identifiers kept for compatibility
+
+These names still contain `ASTRA` on purpose. Renaming them would break
+existing deployments, update URLs or signing-continuity baselines:
+
+- GitHub secrets `ASTRA_KEYSTORE_BASE64`, `ASTRA_KEYSTORE_PASSWORD`,
+  `ASTRA_KEY_PASSWORD`, `ASTRA_KEY_ALIAS`.
+- Release tags `astra-build-*` and the asset name `ASTRA-QUANTUM-AI.apk`.
+- The package ID `com.bittupandit.astraquantumai` and the internal Kotlin
+  package/namespace.
+
+All user-visible names are QUANTUM AI. The credit stays
+"Creator by Bittu Pandit".
 
 ## Current status
 

@@ -61,6 +61,9 @@ an emulator result.
 
 ## Current status
 
-This working copy has no `/dev/kvm`, no emulator package and no system image,
-so the real emulator run stays **BLOCKED**. The GitHub-hosted job is already
-configured and will run when the branch reaches a pull request.
+- GitHub-hosted run on PR #96 (commit `a08b0c7`): **PASS**. The emulator ran
+  8 instrumentation tests with 0 failures and 0 skips. Capability CI job
+  `android-emulator` succeeded.
+- This local working copy has no `/dev/kvm`, no emulator package and no system
+  image, so a local emulator run stays **BLOCKED** here. Do not read that local
+  limit as a GitHub result.
