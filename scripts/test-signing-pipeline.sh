@@ -114,6 +114,8 @@ check "a readable empty release list is a first release" 0 \
   "$(status_of env PATH="$TMP/bin-gh:$PATH" FAKE_GH_MODE=empty "$ROOT/scripts/verify-signing-continuity.sh" "$TMP/alpha.apk")"
 check "QUANTUM_FIRST_RELEASE=true passes without gh" 0 \
   "$(status_of env PATH="$TMP/bin-no-gh" QUANTUM_FIRST_RELEASE=true "$ROOT/scripts/verify-signing-continuity.sh" "$TMP/alpha.apk")"
+check "the first-release flag cannot skip an existing release" 1 \
+  "$(status_of env PATH="$TMP/bin-gh:$PATH" QUANTUM_FIRST_RELEASE=true "$ROOT/scripts/verify-signing-continuity.sh" "$TMP/alpha.apk")"
 
 echo "-----"
 if [[ "$FAILED" -ne 0 ]]; then echo "Signing pipeline test failed: $FAILED case(s)." >&2; exit 1; fi

@@ -64,8 +64,8 @@ Record the fingerprint. It is the identity of the QUANTUM AI upload key.
   the download fails, the release has no APK, or the previous APK is unsigned
   or unreadable, the workflow stops. It never skips a continuity check.
 - To run the first-release path on a machine without `gh`, set
-  `QUANTUM_FIRST_RELEASE=true` on purpose. Do not use it when a public release
-  may already exist.
+  `QUANTUM_FIRST_RELEASE=true` on purpose. If `gh` is available and finds a
+  published release, the flag is rejected; it cannot skip that comparison.
 - The check compares both the signer certificate and the package ID
   (`com.bittupandit.astraquantumai`).
 
@@ -75,12 +75,12 @@ Record the fingerprint. It is the identity of the QUANTUM AI upload key.
 ./scripts/test-signing-pipeline.sh app/build/outputs/apk/release/app-release-unsigned.apk
 ```
 
-14 cases pass with throwaway keys in `/tmp`: correct signer, wrong signer,
+15 cases pass with throwaway keys in `/tmp`: correct signer, wrong signer,
 unsigned APK, wrong package, continuity match, continuity change, unsigned
 baseline rejection, missing APK, invalid APK, missing `gh`, failed download,
-release without an APK, empty release list (first release), and an explicit
-first-release run. This proves the verification code. It is **not** production
-signing evidence.
+release without an APK, empty release list (first release), an explicit
+first-release run, and rejection of that flag when a release exists. This
+proves the verification code. It is **not** production signing evidence.
 
 ## Unsigned release package
 

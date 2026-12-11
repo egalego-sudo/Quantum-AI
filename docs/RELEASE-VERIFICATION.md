@@ -5,7 +5,7 @@
 This record covers the unsigned release package built from commit
 `5c3ed1381ade587313d51c1eb81c4629ae4f0191` on branch
 `fix/audit-critical-repairs`, plus the verified GitHub results for PR #96
-(commit `9c39234c0ed3c456a4e0f61b63e73ca289327d58`).
+(commit `3164bf27f7105e5fa84922ae11d7fcc131a276d9`).
 
 ## Artifact facts
 
@@ -57,10 +57,10 @@ and follow `docs/DEVICE-QA-CHECKLIST.md` section 13.
 |---|---|
 | Backend `npm test` | 326 tests: 325 pass, 1 skip (live Supabase), 0 fail |
 | Android unit tests | 113 pass (CI task success; the CI log does not print the count) |
-| Foundation Model | 176 pass |
+| Foundation Model (Python) | NOT RUN: pytest is not installed in this workspace |
 | Website | 22 pass |
 | Android lint | 0 error |
-| Signing pipeline self-test | 14/14 pass (throwaway keys, fail-closed cases included) |
+| Signing pipeline self-test | 15/15 pass (throwaway keys, fail-closed cases included) |
 | Device QA fake-adb test | 8 checks pass |
 | Readiness script tests | 12/12 pass |
 | Navigation / inventory / release gate / modularity / emulator CI | pass |
@@ -71,9 +71,9 @@ and follow `docs/DEVICE-QA-CHECKLIST.md` section 13.
 
 | Workflow | Run | Result |
 |---|---|---|
-| Knowledge Base Tests | 48720182008 | success |
-| Agent Engine Tests | 48720181945 | success — 14/14 pass |
-| Capability CI | 48720182030 | success — Node 20 and 22 backend, Android unit + lint + debug APK, emulator |
+| Knowledge Base Tests | 48721718266 | success |
+| Agent Engine Tests | 48721718262 | success — 14/14 pass |
+| Capability CI | 48721718313 | success — Node 20 and 22 backend, Android unit + lint + debug APK, emulator |
 
 Both backend jobs passed 326 tests: 325 pass, 1 skip (live Supabase), 0 fail.
 Emulator instrumentation passed 8/8 tests with 0 failures and 0 skips on the

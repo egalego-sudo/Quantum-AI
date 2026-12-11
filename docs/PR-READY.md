@@ -1,11 +1,12 @@
 # Pull request — ready to open
 
-**Base:** `main`  **Head:** `fix/audit-critical-repairs`  **Commits:** 32
+**Base:** `main`  **Head:** `fix/audit-critical-repairs`  **Commits:** 33
 **Pull request:** #96 (Draft) — https://github.com/egalego-sudo/Quantum-AI/pull/96
 
 The branch is pushed and the three GitHub workflows pass for commit
-`9c39234`. The pull request stays Draft until every release-critical check is
-verified.
+`3164bf2`. The final commit after it changes documentation and one signing
+continuity guard only. The pull request stays Draft until every
+release-critical check is verified.
 
 ## Title
 
@@ -40,24 +41,24 @@ application ID.
 |---|---|
 | Backend | 326 tests: 325 pass, 1 skip (live Supabase), 0 fail |
 | Android unit | 113 pass |
-| Foundation Model | 176 pass |
+| Foundation Model (Python) | NOT RUN: pytest is not installed in this workspace |
 | Website | 22 pass |
 | Lint | 0 error |
 | Debug / release / androidTest builds | success |
-| Signing self-test | 14/14 with throwaway keys |
+| Signing self-test | 15/15 with throwaway keys |
 | Device QA harness | 8 checks with fake adb |
 | Readiness scripts | 12/12 |
 | Navigation, inventory, release gate, modularity, emulator CI | pass |
 | YAML | 8 valid |
 | Audits | 0 vulnerabilities |
 
-### Verified on GitHub Actions (commit `9c39234`)
+### Verified on GitHub Actions (commit `3164bf2`)
 
 | Workflow | Result |
 |---|---|
-| Knowledge Base Tests | success (run 48720182008) |
-| Agent Engine Tests | success — 14/14 pass (run 48720181945) |
-| Capability CI | success — Node 20 and Node 22 backend, Android unit + lint + debug APK, emulator (run 48720182030) |
+| Knowledge Base Tests | success (run 48721718266) |
+| Agent Engine Tests | success — 14/14 pass (run 48721718262) |
+| Capability CI | success — Node 20 and Node 22 backend, Android unit + lint + debug APK, emulator (run 48721718313) |
 | Backend (both Node versions) | 326 tests: 325 pass, 1 skip, 0 fail |
 | Android emulator instrumentation | 8/8 pass, 0 fail, 0 skip |
 | Check runs | 6/6 success |
@@ -67,6 +68,7 @@ application ID.
 
 - Live Supabase test: skipped; needs `SUPABASE_URL`,
   `SUPABASE_SERVICE_ROLE_KEY`, `RATE_LIMIT_STORE=supabase`.
+- Foundation Model Python tests: NOT RUN here; `pytest` is not installed. An earlier branch note recorded 176 pass, but this audit did not reproduce it.
 - Phone QA: needs a real device.
 - Production signing and certificate continuity: need the three signing
   secrets on `main`.

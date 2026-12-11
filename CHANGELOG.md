@@ -24,9 +24,10 @@ All notable changes to QUANTUM AI. **Creator by Bittu Pandit.**
 ### Changed
 - Backend tests cover invalid expiry, spoofed headers, proxy configuration,
   storage failure and unchanged legitimate clients.
-- Signing tests cover missing `gh`, failed download, missing APK, invalid APK
-  and certificate mismatch (14 cases).
-- Documentation records PR #96, 32 pushed commits, three successful workflows
+- Signing tests cover missing `gh`, failed download, missing APK, invalid APK,
+  certificate mismatch and first-release-flag abuse (15 cases). The
+  first-release flag cannot skip a release that `gh` can see.
+- Documentation records PR #96, 33 pushed commits, three successful workflows
   and 8 passing emulator instrumentation tests.
 
 ### Compatibility

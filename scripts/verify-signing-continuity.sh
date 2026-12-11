@@ -52,12 +52,12 @@ NEW_PACKAGE="$(package_of "$NEW_APK" || true)"
 echo "New APK: package=$NEW_PACKAGE signer=$NEW_CERT"
 
 if [[ -z "$PREVIOUS_APK" ]]; then
-  if [[ "$FIRST_RELEASE" == "true" ]]; then
-    echo "PASS Signing continuity: QUANTUM_FIRST_RELEASE=true, this build is the first signed release."
-    echo "Record its certificate fingerprint and package ID as the continuity baseline."
-    exit 0
-  fi
   if ! command -v gh >/dev/null 2>&1; then
+    if [[ "$FIRST_RELEASE" == "true" ]]; then
+      echo "WARN Signing continuity: gh is unavailable; QUANTUM_FIRST_RELEASE=true asserts a first release."
+      echo "PASS Signing continuity: operator-declared first release; no prior APK was inspected."
+      exit 0
+    fi
     fail "GitHub CLI (gh) is unavailable and no previous APK was supplied; continuity cannot be verified." 2
   fi
   TAG="$(gh release list --repo "$REPOSITORY" --limit 50 --json tagName \
@@ -67,6 +67,9 @@ if [[ -z "$PREVIOUS_APK" ]]; then
     echo "PASS Signing continuity: the release list is readable and no previous astra-build release exists (first signed release)."
     echo "Record the new certificate fingerprint and package ID as the continuity baseline."
     exit 0
+  fi
+  if [[ "$FIRST_RELEASE" == "true" ]]; then
+    fail "QUANTUM_FIRST_RELEASE=true cannot skip an existing release ($TAG). Supply its APK or unset the flag."
   fi
   DOWNLOAD_DIR="${RUNNER_TEMP:-/tmp}/previous-release"
   rm -rf "$DOWNLOAD_DIR"
