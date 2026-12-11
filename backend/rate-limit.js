@@ -9,7 +9,7 @@ export function classifyRequest(pathname) {
   const path = String(pathname || "");
   if (path.startsWith("/v1/auth/")) return "auth";
   if (path === "/v1/generate" || path === "/v1/analyze" || path === "/v1/research") return "expensive";
-  if (path.startsWith("/v1/agent/") || path.startsWith("/v1/quantum/") || path.startsWith("/v1/memory")) return "task";
+  if (path.startsWith("/v1/agent/") || path.startsWith("/v1/coding/") || path.startsWith("/v1/quantum/") || path.startsWith("/v1/memory")) return "task";
   return "default";
 }
 
