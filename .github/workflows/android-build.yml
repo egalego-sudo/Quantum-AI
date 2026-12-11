@@ -445,7 +445,7 @@ jobs:
         run: |
           set -euo pipefail
           TAG="astra-build-${GITHUB_RUN_NUMBER}"
-          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json tagName,assets,isLatest > release-view.json
+          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json tagName,assets > release-view.json
           python3 - release-view.json <<'PY'
           import json, sys
           data = json.load(open(sys.argv[1]))
@@ -454,7 +454,16 @@ jobs:
           missing = required - names
           if missing:
               raise SystemExit("Published release is missing assets: " + ", ".join(sorted(missing)))
-          if not data.get("isLatest"):
-              raise SystemExit("Published release was not marked latest; the Android updater reads /releases/latest.")
+          # gh release view has no isLatest JSON field; query the REST latest-release endpoint.
+          import os, subprocess
+          latest_tag = subprocess.check_output(
+              ["gh", "api", f"repos/{os.environ['GITHUB_REPOSITORY']}/releases/latest", "--jq", ".tag_name"],
+              text=True,
+          ).strip()
+          if latest_tag != data.get("tagName"):
+              raise SystemExit(
+                  f"Published release {data.get('tagName')} is not the latest release ({latest_tag}); "
+                  "the Android updater reads /releases/latest."
+              )
           print("Published QUANTUM AI release verified with all required update assets.")
           PY
