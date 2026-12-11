@@ -1,4 +1,6 @@
 import http from "node:http";
+import { fileURLToPath } from "node:url";
+import { runRepositoryEngineeringReview } from "./coding-intelligence/engineering-orchestrator.js";
 import { readJsonBody } from "./read-json-body.js";
 import { createGroqModelRouterFromEnv } from "./model-routing.js";
 import { createAgentPreview, confirmAgentPreview } from "./agents/agent-preview.js";
@@ -41,6 +43,7 @@ import {
 } from "./intelligence-engines.js";
 
 const PORT = Number(process.env.PORT || 8080);
+const QUANTUM_REPOSITORY_ROOT = fileURLToPath(new URL("../", import.meta.url));
 const API_KEY = process.env.GROQ_API_KEY;
 const MODEL = process.env.GROQ_MODEL || "openai/gpt-oss-20b";
 const VISION_MODEL = process.env.GROQ_VISION_MODEL || "qwen/qwen3.8-27b";
@@ -702,14 +705,18 @@ const server = http.createServer(async (req, res) => {
   const isQuantumRoute = pathname === "/v1/quantum/backends" ||
     pathname === "/v1/quantum/demo" || pathname.startsWith("/v1/quantum/jobs/");
   const isAgentRoute = ["/v1/agent/plan", "/v1/agent/confirm", "/v1/agent/generate-plan"].includes(pathname);
+  const isCodingIntelligenceRoute = pathname === "/v1/coding/review";
   const isAuthRoute = [
     "/v1/auth/signup", "/v1/auth/login", "/v1/auth/logout",
     "/v1/auth/me", "/v1/auth/password", "/v1/auth/password-reset", "/v1/auth/delete-account", "/v1/auth/refresh"
   ].includes(pathname);
   const isMemoryRoute = pathname === "/v1/memory" || /^\/v1\/memory\/[0-9a-f-]{36}$/i.test(pathname);
   const isAdminRoleRoute = /^\/v1\/admin\/users\/[0-9a-f-]{36}\/role$/i.test(pathname);
-  if (!isSystemRoute && !isQuantumRoute && !isAgentRoute && !isAuthRoute && !isMemoryRoute && !isAdminRoleRoute && !(req.method === "POST" && ["/v1/generate", "/v1/analyze", "/v1/research"].includes(pathname))) {
+  if (!isSystemRoute && !isQuantumRoute && !isAgentRoute && !isCodingIntelligenceRoute && !isAuthRoute && !isMemoryRoute && !isAdminRoleRoute && !(req.method === "POST" && ["/v1/generate", "/v1/analyze", "/v1/research"].includes(pathname))) {
     return send(res, 404, { error: "Not found" }, requestOrigin);
+  }
+  if (isCodingIntelligenceRoute && req.method !== "POST") {
+    return send(res, 405, { error: "Method not allowed" }, requestOrigin);
   }
   if (isSystemRoute && req.method !== "GET") {
     return send(res, 405, { error: "Method not allowed" }, requestOrigin);
@@ -847,7 +854,51 @@ const server = http.createServer(async (req, res) => {
     if (req.method === "GET" && pathname === "/v1/system") {
       return send(res, 200, buildBackendSystemReport(process.env), requestOrigin);
     }
-    const input = await readJsonBody(req, { maxBytes: isAgentRoute ? 32 * 1024 : 12 * 1024 * 1024 });
+    const input = await readJsonBody(req, { maxBytes: isCodingIntelligenceRoute ? 4 * 1024 : isAgentRoute ? 32 * 1024 : 12 * 1024 * 1024 });
+    if (pathname === "/v1/coding/review") {
+      if (input.query !== undefined && (typeof input.query !== "string" || input.query.length > 500)) {
+        const error = new Error("Coding review query must be text of at most 500 characters.");
+        error.statusCode = 400;
+        throw error;
+      }
+      const review = await runRepositoryEngineeringReview({ root: QUANTUM_REPOSITORY_ROOT, query: input.query || "" });
+      const tasks = Object.fromEntries(review.tasks.map(task => [task.id, task]));
+      const architecture = tasks.architecture?.result || {};
+      const findings = tasks.security?.result || [];
+      const testPlan = tasks.tests?.result || {};
+      const health = tasks.verification?.result || {};
+      const visibleFiles = Array.isArray(architecture.files) ? architecture.files.slice(0, 100) : [];
+      const visibleComponents = Array.isArray(architecture.components) ? architecture.components.slice(0, 100) : [];
+      const visibleFindings = Array.isArray(findings) ? findings.slice(0, 100) : [];
+      const visibleTestFiles = Array.isArray(testPlan.existingTestFiles) ? testPlan.existingTestFiles.slice(0, 100) : [];
+      return send(res, 200, {
+        status: review.summary.completed === review.summary.total ? "completed" : "partial",
+        query: String(input.query || "").slice(0, 500),
+        summary: review.summary,
+        tasks: review.tasks.map(task => ({ id: task.id, status: task.status })),
+        architecture: {
+          fileCount: architecture.fileCount || 0, totalBytes: architecture.totalBytes || 0,
+          truncated: Boolean(architecture.truncated), languages: architecture.languages || {},
+          symbolCount: architecture.symbolCount || 0, localDependencyCount: architecture.localDependencyCount || 0,
+          components: visibleComponents, files: visibleFiles,
+          omittedComponents: Math.max(0, (architecture.components?.length || 0) - visibleComponents.length),
+          omittedFiles: Math.max(0, (architecture.files?.length || 0) - visibleFiles.length)
+        },
+        security: {
+          findingCount: findings.length, findings: visibleFindings,
+          omittedFindings: Math.max(0, findings.length - visibleFindings.length)
+        },
+        testPlan: {
+          executionStatus: "not-run", relevantFiles: (testPlan.relevantFiles || []).slice(0, 30),
+          existingTestFiles: visibleTestFiles,
+          omittedTestFiles: Math.max(0, (testPlan.existingTestFiles?.length || 0) - visibleTestFiles.length)
+        },
+        health,
+        evidenceOnly: true,
+        sourceContentsReturned: false,
+        note: "Read-only static inspection. No commands or tests were executed; no files or patches were changed."
+      }, requestOrigin);
+    }
     if (pathname === "/v1/agent/generate-plan") {
       return send(res, 200, await buildStructuredAgentPlan({ request: input.request, apiKey: API_KEY, model: MODEL }), requestOrigin);
     }
