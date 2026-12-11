@@ -5,7 +5,7 @@
 This record covers the unsigned release package built from commit
 `5c3ed1381ade587313d51c1eb81c4629ae4f0191` on branch
 `fix/audit-critical-repairs`, plus the verified GitHub results for PR #96
-(commit `a08b0c7a5105f19a4b307780f97657355340281e`).
+(commit `9c39234c0ed3c456a4e0f61b63e73ca289327d58`).
 
 ## Artifact facts
 
@@ -71,13 +71,14 @@ and follow `docs/DEVICE-QA-CHECKLIST.md` section 13.
 
 | Workflow | Run | Result |
 |---|---|---|
-| Knowledge Base Tests | 48714766414 | success — 317 tests: 316 pass, 1 skip, 0 fail |
-| Agent Engine Tests | 48714766303 | success — 14/14 pass |
-| Capability CI | 48714766319 | success — Node 20 and 22 backend, Android unit + lint + debug APK, emulator |
+| Knowledge Base Tests | 48720182008 | success |
+| Agent Engine Tests | 48720181945 | success — 14/14 pass |
+| Capability CI | 48720182030 | success — Node 20 and 22 backend, Android unit + lint + debug APK, emulator |
 
-Emulator instrumentation passed 8 tests with 0 failures and 0 skips on the
+Both backend jobs passed 326 tests: 325 pass, 1 skip (live Supabase), 0 fail.
+Emulator instrumentation passed 8/8 tests with 0 failures and 0 skips on the
 GitHub-hosted runner. Debug APK SHA-256:
-`22f2f7a3fd5ecbef804b19a3594dee54c6136068a1984662afcb34b507043c7e`.
+`146a55fe12fab53c4029fb71ea9f6ef4b82a5b86c3a44fb204653eb003b1ff3f`.
 Six check runs passed. The local working copy has no `/dev/kvm`, so a local
 emulator run is still blocked.
 

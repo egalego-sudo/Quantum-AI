@@ -1,10 +1,10 @@
 # Pull request — ready to open
 
-**Base:** `main`  **Head:** `fix/audit-critical-repairs`  **Commits:** 30
+**Base:** `main`  **Head:** `fix/audit-critical-repairs`  **Commits:** 32
 **Pull request:** #96 (Draft) — https://github.com/egalego-sudo/Quantum-AI/pull/96
 
 The branch is pushed and the three GitHub workflows pass for commit
-`a08b0c7`. The pull request stays Draft until every release-critical check is
+`9c39234`. The pull request stays Draft until every release-critical check is
 verified.
 
 ## Title
@@ -51,15 +51,17 @@ application ID.
 | YAML | 8 valid |
 | Audits | 0 vulnerabilities |
 
-### Verified on GitHub Actions (commit `a08b0c7`)
+### Verified on GitHub Actions (commit `9c39234`)
 
 | Workflow | Result |
 |---|---|
-| Knowledge Base Tests | success — 317 tests: 316 pass, 1 skip, 0 fail |
-| Agent Engine Tests | success — 14/14 pass |
-| Capability CI | success — Node 20 and Node 22 backend, Android unit + lint + debug APK, emulator |
-| Android emulator instrumentation | 8 tests pass, 0 fail, 0 skip |
+| Knowledge Base Tests | success (run 48720182008) |
+| Agent Engine Tests | success — 14/14 pass (run 48720181945) |
+| Capability CI | success — Node 20 and Node 22 backend, Android unit + lint + debug APK, emulator (run 48720182030) |
+| Backend (both Node versions) | 326 tests: 325 pass, 1 skip, 0 fail |
+| Android emulator instrumentation | 8/8 pass, 0 fail, 0 skip |
 | Check runs | 6/6 success |
+| Debug APK SHA-256 | `146a55fe12fab53c4029fb71ea9f6ef4b82a5b86c3a44fb204653eb003b1ff3f` |
 
 ### Blocked or skipped
 
