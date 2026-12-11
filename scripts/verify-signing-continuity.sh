@@ -33,14 +33,15 @@ AAPT="$(find "$ANDROID_SDK_ROOT/build-tools" -type f -name aapt 2>/dev/null | so
 [[ -x "$AAPT" ]] || fail "aapt not found under ${ANDROID_SDK_ROOT:-<ANDROID_HOME unset>}" 2
 
 cert_of() {
+  # Support both legacy and current apksigner certificate-output formats.
   "$APKSIGNER" verify --print-certs "$1" 2>/dev/null \
-    | sed -n 's/^Signer #1 certificate SHA-256 digest: //p' \
+    | sed -n -E 's/^(Signer #1 certificate SHA-256 digest:|V[0-9]+ Signer: certificate SHA-256 digest:) //p' \
     | head -n 1 | tr 'A-F' 'a-f'
 }
 
 package_of() {
   "$AAPT" dump badging "$1" 2>/dev/null \
-    | sed -n "s/^package: name='\([^']*\)'.*/\1/p" \
+    | sed -n "s/^package: name='\\([^']*\\)'.*/\\1/p" \
     | head -n 1
 }
 
@@ -69,7 +70,7 @@ if [[ -z "$PREVIOUS_APK" ]]; then
     exit 0
   fi
   if [[ "$FIRST_RELEASE" == "true" ]]; then
-    fail "QUANTUM_FIRST_RELEASE=true cannot skip an existing release ($TAG). Supply its APK or unset the flag."
+    fail "QUANTUM_FIRST_RELEASE=true cannot skip an existing release ($TAG)."
   fi
   DOWNLOAD_DIR="${RUNNER_TEMP:-/tmp}/previous-release"
   rm -rf "$DOWNLOAD_DIR"
