@@ -237,6 +237,19 @@ jobs:
           sha256sum "$apk" | tee "$apk.sha256"
           sha256sum --check "$apk.sha256"
 
+      - name: Verify signing continuity with the last published release
+        if: env.SIGNED_APK_BUILD_APPROVED == 'true' && env.ASTRA_KEYSTORE_BASE64 != '' && env.ASTRA_KEYSTORE_PASSWORD != '' && env.ASTRA_KEY_PASSWORD != ''
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          apk="$(find app/build/outputs/apk/release -maxdepth 1 -type f -name '*.apk' -print -quit)"
+          test -n "$apk"
+          # Compares against the last published APK. A changed certificate would
+          # block both installs and delta updates on existing devices.
+          bash scripts/verify-signing-continuity.sh "$apk"
+
       - name: Upload signed update APK
         if: env.SIGNED_APK_BUILD_APPROVED == 'true' && env.ASTRA_KEYSTORE_BASE64 != '' && env.ASTRA_KEYSTORE_PASSWORD != '' && env.ASTRA_KEY_PASSWORD != ''
         uses: actions/upload-artifact@v4
