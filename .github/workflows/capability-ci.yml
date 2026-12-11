@@ -6,6 +6,7 @@ on:
     paths:
       - "backend/**"
       - ".github/workflows/capability-ci.yml"
+  workflow_dispatch:
   pull_request:
     branches: [main]
     paths:
