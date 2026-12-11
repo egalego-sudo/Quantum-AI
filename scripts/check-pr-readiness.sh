@@ -32,9 +32,9 @@ else
 fi
 
 SECRET_PATTERN='gsk_[A-Za-z0-9]{10}|sk-[A-Za-z0-9]{20}|AKIA[0-9A-Z]{16}|BEGIN (RSA |EC )?PRIVATE KEY|-----BEGIN OPENSSH PRIVATE KEY-----'
-if git grep -nE "$SECRET_PATTERN" -- . ':!*.lock' >/dev/null 2>&1; then
+if git grep -nE "$SECRET_PATTERN" -- . ':!*.lock' ':!scripts/check-pr-readiness.sh' >/dev/null 2>&1; then
   note "possible secret found in tracked files"
-  git grep -nE "$SECRET_PATTERN" -- . ':!*.lock' | head -n 5
+  git grep -nE "$SECRET_PATTERN" -- . ':!*.lock' ':!scripts/check-pr-readiness.sh' | head -n 5
 else
   echo "PASS  no obvious secret in tracked files"
 fi
