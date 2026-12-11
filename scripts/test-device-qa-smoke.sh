@@ -45,7 +45,15 @@ QA_ARTIFACTS="$TMP/good-artifacts" ADB="$TMP/good/adb" "$ROOT/scripts/device-qa-
 check "a healthy device reports success" 0 "$good_status"
 check "the report file is written" exists "$( [[ -s "$TMP/good-artifacts/smoke-report.txt" ]] && echo exists || echo missing )"
 check "no failure lines on a healthy device" 0 "$(grep -c '^FAIL' "$TMP/good.out" || true)"
-check "install, launch, foreground and crash checks run" 7 "$(grep -c '^PASS' "$TMP/good.out" || true)"
+EXPECTED_PASS=6
+AAPT_TEST="$(find "${ANDROID_HOME:-/nonexistent}/build-tools" -type f -name aapt 2>/dev/null | sort -V | tail -n 1 || true)"
+if [[ -n "$AAPT_TEST" ]]; then EXPECTED_PASS=8; fi
+check "install, launch, foreground and crash checks run" "$EXPECTED_PASS" "$(grep -c '^PASS' "$TMP/good.out" || true)"
+if [[ -n "$AAPT_TEST" ]]; then
+  check "report records APK SHA-256 and version match" yes "$(grep -q 'APK SHA-256: [0-9a-f]\{64\}' "$TMP/good-artifacts/smoke-report.txt" && grep -q 'matches the APK' "$TMP/good.out" && echo yes || echo no)"
+else
+  check "report records the APK SHA-256" yes "$(grep -q 'APK SHA-256: [0-9a-f]\{64\}' "$TMP/good-artifacts/smoke-report.txt" && echo yes || echo no)"
+fi
 
 make_stub "$TMP/crash" 1
 crash_status=0

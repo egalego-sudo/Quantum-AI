@@ -27,9 +27,12 @@ command -v "$ADB" >/dev/null || { echo "$ADB is not installed. Install Android p
 [[ -s "$APK" ]] || { echo "APK not found: $APK" >&2; exit 2; }
 
 ANDROID_SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
-AAPT="$(find "$ANDROID_SDK_ROOT/build-tools" -type f -name aapt 2>/dev/null | sort -V | tail -n 1)"
+APK_VERSION_NAME=""
+AAPT="$(find "${ANDROID_SDK_ROOT:-/nonexistent}/build-tools" -type f -name aapt 2>/dev/null | sort -V | tail -n 1 || true)"
 if [[ -x "$AAPT" ]]; then
-  apk_package="$("$AAPT" dump badging "$APK" 2>/dev/null | sed -n "s/^package: name='\\([^']*\\)'.*/\\1/p" | head -n 1)"
+  apk_badging="$("$AAPT" dump badging "$APK" 2>/dev/null || true)"
+  apk_package="$(sed -n "s/^package: name='\\([^']*\\)'.*/\\1/p" <<< "$apk_badging" | head -n 1)"
+  APK_VERSION_NAME="$(sed -n "s/.* versionName='\\([^']*\\)'.*/\\1/p" <<< "$apk_badging" | head -n 1)"
   if [[ "$apk_package" == "$PACKAGE" ]]; then
     pass "APK package is $PACKAGE"
   else
@@ -70,6 +73,14 @@ fi
 installed_version="$("$ADB" -s "$SERIAL" shell dumpsys package "$PACKAGE" | sed -n 's/^ *versionName=//p' | head -n 1 | tr -d '\r')"
 if [[ -n "$installed_version" ]]; then pass "package $PACKAGE installed (versionName=$installed_version)"; else fail "package not found after install"; fi
 
+if [[ -n "$APK_VERSION_NAME" && -n "$installed_version" ]]; then
+  if [[ "$APK_VERSION_NAME" == "$installed_version" ]]; then
+    pass "installed versionName $installed_version matches the APK"
+  else
+    fail "installed versionName $installed_version does not match APK $APK_VERSION_NAME"
+  fi
+fi
+
 "$ADB" -s "$SERIAL" logcat -c || true
 "$ADB" -s "$SERIAL" shell am force-stop "$PACKAGE" || true
 if "$ADB" -s "$SERIAL" shell am start -W -n "$PACKAGE/.MainActivity" | grep -q "Status: ok"; then
@@ -93,12 +104,18 @@ crash_lines="$("$ADB" -s "$SERIAL" logcat -d -b crash | grep -c "$PACKAGE" || tr
 if [[ "$crash_lines" -eq 0 ]]; then pass "no crash entries for $PACKAGE"; else fail "crash buffer has $crash_lines entries (see $ARTIFACTS/logcat.txt)"; fi
 "$ADB" -s "$SERIAL" logcat -d -v threadtime > "$ARTIFACTS/logcat.txt" || true
 
+APK_SHA256="$(sha256sum "$APK" | awk '{print $1}')"
+DEVICE_API="$("$ADB" -s "$SERIAL" shell getprop ro.build.version.sdk | tr -d '\r')"
 {
   echo "QUANTUM AI device smoke report"
   date -u
   echo "Serial: $SERIAL"
+  echo "Device model: $("$ADB" -s "$SERIAL" shell getprop ro.product.model | tr -d '\r')"
+  echo "Android API: $DEVICE_API"
   echo "APK: $APK"
-  echo "versionName: $installed_version"
+  echo "APK SHA-256: $APK_SHA256"
+  echo "APK versionName: $APK_VERSION_NAME"
+  echo "Installed versionName: $installed_version"
   echo "Failures: $FAILURES"
 } | tee "$ARTIFACTS/smoke-report.txt"
 

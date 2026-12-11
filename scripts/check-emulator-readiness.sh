@@ -17,10 +17,14 @@ else
   blocked "ANDROID_HOME is not set to an existing Android SDK"
 fi
 
-if command -v adb >/dev/null 2>&1; then
-  pass "adb found: $(adb version | head -n 1)"
+ADB="$(command -v adb || true)"
+if [[ -z "$ADB" && -n "$SDK" && -x "$SDK/platform-tools/adb" ]]; then
+  ADB="$SDK/platform-tools/adb"
+fi
+if [[ -n "$ADB" ]]; then
+  pass "adb found: $("$ADB" version | head -n 1)"
 else
-  blocked "adb (Android platform-tools) is not on PATH"
+  blocked "adb (Android platform-tools) was not found on PATH or in \$ANDROID_HOME/platform-tools"
 fi
 
 if [[ -n "$SDK" && -x "$SDK/emulator/emulator" ]]; then
@@ -41,8 +45,8 @@ else
   blocked "no Android system image is installed"
 fi
 
-if command -v adb >/dev/null 2>&1; then
-  DEVICES="$(adb devices | awk 'NR>1 && $2=="device" {print $1}' | wc -l)"
+if [[ -n "$ADB" ]]; then
+  DEVICES="$("$ADB" devices | awk 'NR>1 && $2=="device" {print $1}' | wc -l)"
   if [[ "$DEVICES" -gt 0 ]]; then
     pass "$DEVICES emulator or device(s) already connected"
   else
