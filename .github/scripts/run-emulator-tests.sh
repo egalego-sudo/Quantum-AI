@@ -77,7 +77,7 @@ sleep 10
 
 test_status=0
 for attempt in 1 2 3; do
-  if gradle --no-daemon connectedDebugAndroidTest --stacktrace; then
+  if ./gradlew --no-daemon connectedDebugAndroidTest --stacktrace; then
     test_status=0
     break
   else

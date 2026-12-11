@@ -90,6 +90,7 @@ jobs:
         run: |
           node scripts/verify-build-inventory.mjs
           node scripts/verify-android-navigation.mjs
+          node scripts/verify-release-gates.mjs
 
       - name: Live QUANTUM AI backend health smoke test
         shell: bash
@@ -139,7 +140,7 @@ jobs:
         run: |
           set -euo pipefail
           for attempt in 1 2 3; do
-            if gradle --no-daemon --refresh-dependencies testDebugUnitTest; then
+            if ./gradlew --no-daemon --refresh-dependencies testDebugUnitTest; then
               exit 0
             fi
             if [ "$attempt" -lt 3 ]; then
@@ -151,10 +152,10 @@ jobs:
           exit 1
 
       - name: Android lint
-        run: gradle --no-daemon lintDebug
+        run: ./gradlew --no-daemon lintDebug
 
       - name: Build debug APK
-        run: gradle --no-daemon assembleDebug
+        run: ./gradlew --no-daemon assembleDebug
 
       - name: Generate APK SHA-256 checksum
         shell: bash

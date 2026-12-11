@@ -53,7 +53,13 @@ The current Quantum Lab uses a dense pure-state state-vector simulator for 1–1
 
 ## Build
 
-The GitHub Actions workflow builds a debug APK using Java 17 and Gradle 8.9. The workflow artifact is a test build, not a signed Play Store release. Device installation and runtime behavior still require a real Android-device test.
+The repository includes the Gradle wrapper: Gradle 8.9 with a pinned distribution SHA-256. Java 17 and Android SDK 35 are required.
+
+```sh
+./gradlew testDebugUnitTest lintDebug assembleDebug
+```
+
+The GitHub Actions workflow runs the same `./gradlew` commands, so a fresh clone builds without a preinstalled Gradle. The workflow artifact is a test build, not a signed Play Store release. Device installation and runtime behavior still require a real Android-device test.
 
 ## Release
 

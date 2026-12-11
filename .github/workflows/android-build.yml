@@ -153,10 +153,10 @@ jobs:
           echo "Embedded public update-verification certificate exported."
 
       - name: Run Android JVM unit tests
-        run: gradle --no-daemon testDebugUnitTest
+        run: ./gradlew --no-daemon testDebugUnitTest
 
       - name: Build debug APK
-        run: gradle --no-daemon assembleDebug
+        run: ./gradlew --no-daemon assembleDebug
 
       - name: Generate and verify debug APK SHA-256
         shell: bash
@@ -222,7 +222,7 @@ jobs:
         timeout-minutes: 20
         env:
           ASTRA_KEYSTORE_PATH: ${{ runner.temp }}/keystore/astra-upload.jks
-        run: gradle --no-daemon --no-parallel --max-workers=1 --console=plain --stacktrace assembleRelease
+        run: ./gradlew --no-daemon --no-parallel --max-workers=1 --console=plain --stacktrace assembleRelease
 
       - name: Verify signed APK and generate SHA-256
         if: env.SIGNED_APK_BUILD_APPROVED == 'true' && env.ASTRA_KEYSTORE_BASE64 != '' && env.ASTRA_KEYSTORE_PASSWORD != '' && env.ASTRA_KEY_PASSWORD != ''
