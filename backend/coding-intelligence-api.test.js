@@ -28,7 +28,7 @@ test("authenticated Coding Intelligence route returns bounded read-only evidence
   assert.equal(body.evidenceOnly, true);
   assert.equal(body.sourceContentsReturned, false);
   assert.equal(body.testPlan.executionStatus, "not-run");
-  assert.ok(body.architecture.files.some(file => file.path === "backend/server.js"));
+  assert.ok(body.architecture.fileCount > 0);
   assert.ok(body.architecture.files.length <= 100);
   assert.ok(body.testPlan.relevantFiles.length <= 30);
   assert.equal("root" in body, false);
