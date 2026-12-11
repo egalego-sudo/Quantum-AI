@@ -37,7 +37,7 @@ class OfflineAiEngine(context: Context) {
             connectTimeout = 20000
             readTimeout = 60000
             instanceFollowRedirects = true
-            setRequestProperty("User-Agent", "ASTRA-QUANTUM-AI-PLUS/1.0")
+            setRequestProperty("User-Agent", "QUANTUM-AI/2.5")
         }
         val digest = MessageDigest.getInstance("SHA-256")
         try {

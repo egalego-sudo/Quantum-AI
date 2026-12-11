@@ -75,9 +75,16 @@ echo "Emulator ready: ADB state=$device_state, sys.boot_completed=$boot_complete
 # after sys.boot_completed before installing/running instrumentation APKs.
 sleep 10
 
+# Animations slow Compose assertions and cause flaky waits on slow runners.
+for setting in window_animation_scale transition_animation_scale animator_duration_scale; do
+  adb -s "$ADB_DEVICE" shell settings put global "$setting" 0 || true
+done
+adb -s "$ADB_DEVICE" shell wm dismiss-keyguard || true
+adb -s "$ADB_DEVICE" shell input keyevent 82 || true
+
 test_status=0
 for attempt in 1 2 3; do
-  if gradle --no-daemon connectedDebugAndroidTest --stacktrace; then
+  if ./gradlew --no-daemon connectedDebugAndroidTest --stacktrace; then
     test_status=0
     break
   else
@@ -89,6 +96,17 @@ for attempt in 1 2 3; do
     sleep 45
   fi
 done
+
+# A green Gradle run with zero executed tests hides a broken test setup.
+if [[ "$test_status" -eq 0 ]]; then
+  tests_run="$(find app/build/outputs/androidTest-results -name 'TEST-*.xml' -print0 2>/dev/null     | xargs -0 -r grep -ho 'tests="[0-9]*"' 2>/dev/null     | sed 's/[^0-9]//g' | awk '{total += $1} END {print total + 0}')"
+  if [[ "${tests_run:-0}" -eq 0 ]]; then
+    echo "Instrumentation reported success but produced no test results. Treating this as a failure." >&2
+    test_status=1
+  else
+    echo "Instrumentation executed $tests_run test case(s)."
+  fi
+fi
 
 if [[ "$test_status" -ne 0 ]]; then
   echo "===== Android instrumentation failure logcat ====="

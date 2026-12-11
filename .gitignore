@@ -29,6 +29,12 @@ node_modules/
 **/node_modules/
 *.log
 
+# Native build state and Python caches
+**/.cxx/
+__pycache__/
+**/__pycache__/
+*.pyc
+
 # OS/editor noise
 .DS_Store
 Thumbs.db

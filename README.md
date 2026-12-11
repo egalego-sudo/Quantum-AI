@@ -1,4 +1,4 @@
-# Quantum AI
+# QUANTUM AI
 
 Android-first personal AI assistant.
 
@@ -53,7 +53,21 @@ The current Quantum Lab uses a dense pure-state state-vector simulator for 1–1
 
 ## Build
 
-The GitHub Actions workflow builds a debug APK using Java 17 and Gradle 8.9. The workflow artifact is a test build, not a signed Play Store release. Device installation and runtime behavior still require a real Android-device test.
+The repository includes the Gradle wrapper: Gradle 8.9 with a pinned distribution SHA-256. Java 17 and Android SDK 35 are required.
+
+```sh
+./gradlew testDebugUnitTest lintDebug assembleDebug
+```
+
+The GitHub Actions workflow runs the same `./gradlew` commands, so a fresh clone builds without a preinstalled Gradle. The workflow artifact is a test build, not a signed Play Store release. Device installation and runtime behavior still require a real Android-device test.
+
+## Release
+
+- A push to `main` only builds and stores artifacts. It never publishes a release.
+- A maintainer must run the `QUANTUM AI Android Build` workflow manually. Set `build_signed_apk=true` with `publish_release=false` to build and keep a signed APK artifact. Set `publish_release=true` as well to create a GitHub release; that path also requires `build_signed_apk=true` and all signing secrets.
+- The release job alone gets repository write permission and verifies the published assets.
+- `UPDATE-METADATA.json` copies `versionCode` and `versionName` from the built APK, so the updater and the installed app always agree.
+- The package ID stays `com.bittupandit.astraquantumai` on purpose: changing it would stop updates from installing over the existing app.
 
 ## Backend
 
@@ -64,4 +78,8 @@ The Node.js backend is in `backend/`. It uses the Groq API and expects `GROQ_API
 - Never commit API keys, passwords, signing keys, or production secrets.
 - Keep provider credentials in server-side environment variables.
 - The Android app communicates with the backend over HTTPS.
-- The current backend includes a basic per-IP rate limit; public production deployment still needs stronger abuse controls, monitoring and operational review.
+- `APP_ACCESS_TOKENS` accepts a comma-separated list of private app tokens. Use it to rotate a token without breaking installed apps. `APP_ACCESS_TOKEN` still works for existing installs.
+- The legacy token expires at `APP_ACCESS_TOKEN_EXPIRES_AT`. A missing value keeps the migration default (active). A malformed value fails closed and disables the legacy token. `ALLOW_LEGACY_APP_TOKEN=false` disables it at once.
+- `RATE_LIMIT_STORE=supabase` shares the per-IP request limit between all backend instances. Apply `backend/migrations/002_api_rate_limits.sql` first. The default `memory` mode limits each process separately. If the shared store fails, the process logs a warning and uses its local counter; it does not claim shared protection while degraded.
+- Forwarded client IPs are trusted only with `TRUST_PROXY_HEADERS=true` and a non-empty `TRUSTED_PROXY_IPS` list (IPs or CIDRs). Put the proxy addresses there, for example the Cloudflare egress ranges. Without both settings the limiter uses the socket address, so a spoofed `cf-connecting-ip` or `x-forwarded-for` header cannot change the limit key.
+- Public deployment still needs monitoring and an operational review of the selected limits.

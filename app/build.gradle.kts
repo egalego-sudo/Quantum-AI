@@ -14,8 +14,11 @@ android {
         targetSdk = 35
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         // Keep Android's monotonically increasing versionCode tied to the CI run.
+        // APP_VERSION_CODE lets a local signed build pick an explicit higher code.
         // The local fallback is 256; CI builds use their run number (currently > 418).
-        versionCode = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 256
+        versionCode = System.getenv("APP_VERSION_CODE")?.toIntOrNull()
+            ?: System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull()
+            ?: 256
         // Public app version requested for this QUANTUM AI release line.
         versionName = "2.5.6"
     }
@@ -38,7 +41,10 @@ android {
 
     buildTypes {
         getByName("release") {
-            signingConfig = signingConfigs.getByName("release")
+            // Attach signing only when a keystore is configured. Otherwise
+            // AGP fails packageRelease with "missing required property
+            // storeFile" even for an unsigned local verification build.
+            signingConfig = signingConfigs.getByName("release").takeIf { it.storeFile != null }
             isMinifyEnabled = false
         }
     }

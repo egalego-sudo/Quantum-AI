@@ -3,9 +3,20 @@ import { readJsonBody } from "./read-json-body.js";
 import { createGroqModelRouterFromEnv } from "./model-routing.js";
 import { createAgentPreview, confirmAgentPreview } from "./agents/agent-preview.js";
 import { buildStructuredAgentPlan } from "./agents/agent-plan-generator.js";
-import { timingSafeEqual } from "node:crypto";
 import { isWebsiteGenerateAuthorized } from "./website-api-auth.js";
-import { clientAddress } from "./client-address.js";
+import { clientAddress, trustedProxyConfig } from "./client-address.js";
+import {
+  expectedTokensForRequest,
+  isAccessTokenValid,
+  isLegacyAppTokenActive,
+  isStrongTokenFormat,
+  readAccessTokens
+} from "./access-token.js";
+import {
+  classifyRequest,
+  createRateLimitStoreFromEnv,
+  createRouteRateLimiter
+} from "./rate-limit.js";
 import { searchKnowledge, validateKnowledgeCitations } from "./knowledge.js";
 import { buildResearchQueries, rankResearchSources } from "./research-quality.js";
 import { buildReasoningInstructions, extractCurrentUserRequest } from "./reasoning-engine.js";
@@ -14,6 +25,7 @@ import { buildExplicitLanguageGuide } from "./explicit-language.js";
 import { fitContentToByteBudget, estimateInputBytes, truncateUtf8 } from "./token-budget.js";
 import { classifyCrossrefDoiResult } from "./doi-verification.js";
 import { readLimitedResponseJson, readLimitedResponseText } from "./response-limits.js";
+import { createIbmQuantum } from "./ibm-quantum.js";
 import { fetchWithSafeRedirects } from "./safe-fetch.js";
 import { extractAtomTag } from "./arxiv-atom.js";
 import { createSupabaseAuth } from "./supabase-auth.js";
@@ -33,7 +45,9 @@ const MODEL = process.env.GROQ_MODEL || "openai/gpt-oss-20b";
 const VISION_MODEL = process.env.GROQ_VISION_MODEL || "qwen/qwen3.8-27b";
 const modelRouter = createGroqModelRouterFromEnv(process.env);
 const ALLOWED_ORIGINS = new Set(String(process.env.ALLOWED_ORIGINS || "").split(",").map(value => value.trim()).filter(Boolean));
-const APP_ACCESS_TOKEN = String(process.env.APP_ACCESS_TOKEN || "");
+// One or more private app tokens. Rotation works without a client outage:
+// add the new token to APP_ACCESS_TOKENS, ship the app, then drop the old one.
+const APP_ACCESS_TOKENS = readAccessTokens(process.env);
 const WEBSITE_API_TOKEN = String(process.env.WEBSITE_API_TOKEN || "");
 const supabaseAuth = createSupabaseAuth({
   url: process.env.SUPABASE_URL,
@@ -49,13 +63,35 @@ const configuredMaxRequests = Number(process.env.API_MAX_REQUESTS_PER_MINUTE ?? 
 const MAX_REQUESTS = Number.isFinite(configuredMaxRequests)
   ? Math.min(1_000, Math.max(1, Math.floor(configuredMaxRequests)))
   : 20;
-const MAX_TRACKED_CLIENTS = 10_000;
 // Bound UTF-8 request bytes independently from provider token quotas.
 // Byte counts are not model tokens; the provider remains authoritative for TPM limits.
 const GROQ_TPM_LIMIT = Math.max(2_000, Number(process.env.GROQ_TPM_LIMIT || 8_000));
 const GROQ_MAX_INPUT_BYTES = Math.min(7_000, Math.max(3_000, Number(process.env.GROQ_MAX_INPUT_BYTES || 7_000)));
 const GROQ_OUTPUT_RESERVE = 900;
-const hits = new Map();
+const rateLimitStore = createRateLimitStoreFromEnv(process.env, { windowMs: WINDOW_MS });
+const proxyConfig = trustedProxyConfig(process.env);
+if (proxyConfig.misconfigured) {
+  console.warn("TRUST_PROXY_HEADERS=true needs TRUSTED_PROXY_IPS; forwarded client headers are ignored and rate limits use the socket address.");
+}
+const perMinute = (name, fallback) => {
+  const value = Number(process.env[name] ?? fallback);
+  return Number.isFinite(value) ? Math.min(1_000, Math.max(1, Math.floor(value))) : fallback;
+};
+const rateLimiter = createRouteRateLimiter({
+  limits: {
+    // Password guessing and account spam are the cheapest attacks to stop.
+    auth: perMinute("API_MAX_AUTH_REQUESTS_PER_MINUTE", 10),
+    // Model and research calls cost provider quota.
+    expensive: perMinute("API_MAX_EXPENSIVE_REQUESTS_PER_MINUTE", 12),
+    task: perMinute("API_MAX_TASK_REQUESTS_PER_MINUTE", 30),
+    default: MAX_REQUESTS
+  },
+  windowMs: WINDOW_MS,
+  sharedStore: rateLimitStore.store,
+  onSharedFailure: () => console.warn(
+    "Shared rate-limit store failed; this process is using its local counter. Limits are not shared across instances until the store recovers."
+  )
+});
 const RESEARCH_ALLOWED_HOSTS = new Set([
   "en.wikipedia.org",
   "api.crossref.org",
@@ -69,24 +105,6 @@ const RESEARCH_ALLOWED_HOSTS = new Set([
   "www.europepmc.org"
 ]);
 
-
-function isRateLimited(clientKey, now = Date.now()) {
-  const recent = (hits.get(clientKey) || []).filter(timestamp => now - timestamp < WINDOW_MS);
-  if (recent.length >= MAX_REQUESTS) {
-    hits.set(clientKey, recent);
-    return true;
-  }
-  recent.push(now);
-  hits.set(clientKey, recent);
-  if (hits.size > MAX_TRACKED_CLIENTS) {
-    for (const [key, timestamps] of hits) {
-      if (!timestamps.length || now - timestamps[timestamps.length - 1] >= WINDOW_MS) hits.delete(key);
-      if (hits.size <= MAX_TRACKED_CLIENTS) break;
-    }
-    while (hits.size > MAX_TRACKED_CLIENTS) hits.delete(hits.keys().next().value);
-  }
-  return false;
-}
 
 const ASTRA_INSTRUCTIONS = `You are QUANTUM AI, a helpful and careful AI assistant.
 Reply in the user's language. Answer the latest question directly when understandable; do not ask for a rewrite because it is long, short, abstract, philosophical, or in Hindi/Hinglish. Ask one focused clarification only when essential information is genuinely missing. For follow-up messages such as “continue”, “which part”, “that answer”, or “the cut-off section”, resolve the reference from the supplied conversation context before asking anything; never ask the user to repeat context that is present. If the previous answer is visibly incomplete, continue from its last available point and answer all remaining numbered parts.
@@ -374,96 +392,7 @@ async function generate(input) {
 
 
 
-const IBM_API_KEY = process.env.IBM_QUANTUM_API_KEY;
-const IBM_SERVICE_CRN = process.env.IBM_QUANTUM_SERVICE_CRN;
-const IBM_BASE_URL = process.env.IBM_QUANTUM_BASE_URL || "https://quantum.cloud.ibm.com";
-const IBM_API_VERSION = "2026-04-15";
-let ibmAccessToken = "";
-let ibmTokenExpiresAt = 0;
-
-async function getIbmAccessToken() {
-  if (!IBM_API_KEY || !IBM_SERVICE_CRN) {
-    throw new Error("वास्तविक Quantum Hardware के लिए Render Environment में IBM_QUANTUM_API_KEY और IBM_QUANTUM_SERVICE_CRN सेट करना बाकी है।");
-  }
-  if (ibmAccessToken && Date.now() < ibmTokenExpiresAt) return ibmAccessToken;
-  const form = new URLSearchParams({
-    grant_type: "urn:ibm:params:oauth:grant-type:apikey",
-    apikey: IBM_API_KEY
-  });
-  const response = await fetch("https://iam.cloud.ibm.com/identity/token", {
-    method: "POST",
-    headers: { "content-type": "application/x-www-form-urlencoded" },
-    body: form,
-    redirect: "error",
-    signal: AbortSignal.timeout(15000)
-  });
-  const data = await readLimitedResponseJson(response, 2 * 1024 * 1024).catch(() => ({}));
-  if (!response.ok || !data.access_token) throw new Error("IBM Quantum authentication failed. Check the server-side IBM API key.");
-  ibmAccessToken = data.access_token;
-  ibmTokenExpiresAt = Date.now() + Math.max(60, Number(data.expires_in || 3600) - 90) * 1000;
-  return ibmAccessToken;
-}
-
-async function ibmQuantumRequest(path, options = {}) {
-  const base = new URL(IBM_BASE_URL);
-  if (base.protocol !== "https:" || !["quantum.cloud.ibm.com", "eu-de.quantum.cloud.ibm.com"].includes(base.hostname)) {
-    throw new Error("IBM Quantum base URL must use an approved IBM Quantum region.");
-  }
-  const token = await getIbmAccessToken();
-  const response = await fetch(new URL("/api/v1" + path, base), {
-    ...options,
-    headers: {
-      accept: "application/json",
-      authorization: "Bearer " + token,
-      "service-crn": IBM_SERVICE_CRN,
-      "ibm-api-version": IBM_API_VERSION,
-      ...(options.body ? { "content-type": "application/json" } : {}),
-      ...(options.headers || {})
-    },
-    redirect: "error",
-    signal: AbortSignal.timeout(30000)
-  });
-  const data = await readLimitedResponseJson(response, 2 * 1024 * 1024).catch(() => ({}));
-  if (!response.ok) {
-    const message = data?.errors?.[0]?.message || data?.message || "IBM Quantum request failed with HTTP " + response.status;
-    throw new Error(String(message).slice(0, 400));
-  }
-  return data;
-}
-
-async function quantumBackends() {
-  const data = await ibmQuantumRequest("/backends");
-  return { provider: "IBM Quantum", apiVersion: IBM_API_VERSION, backends: data.backends || data };
-}
-
-async function submitQuantumDemo(input) {
-  if (process.env.IBM_QUANTUM_SUBMISSIONS_ENABLED !== "true") {
-    throw new Error("IBM Quantum job submission is disabled by default. Enable IBM_QUANTUM_SUBMISSIONS_ENABLED=true on the server only after reviewing provider quota and costs.");
-  }
-  const backend = String(input.backend || "").trim();
-  if (!/^[A-Za-z0-9_-]{2,80}$/.test(backend)) throw new Error("मान्य IBM backend नाम लिखें।");
-  const qasm = 'OPENQASM 3.0; include "stdgates.inc"; bit[1] c; x $0; c[0] = measure $0;';
-  const data = await ibmQuantumRequest("/jobs", {
-    method: "POST",
-    body: JSON.stringify({
-      program_id: "sampler",
-      backend,
-      params: { pubs: [[qasm]], options: {}, version: 2 }
-    })
-  });
-  return {
-    provider: "IBM Quantum hardware",
-    backend,
-    job_id: data.id || data.job_id || "",
-    status: data.status || "submitted",
-    note: "यह job IBM के वास्तविक QPU/runtime पर भेजी गई है; परिणाम job status/result endpoint से जाँचे जाएँ।"
-  };
-}
-
-async function quantumJob(jobId) {
-  if (!/^[A-Za-z0-9_-]{4,120}$/.test(jobId)) throw new Error("Quantum job ID मान्य नहीं है।");
-  return await ibmQuantumRequest("/jobs/" + encodeURIComponent(jobId));
-}
+const ibmQuantum = createIbmQuantum({ env: process.env });
 
 async function research(input) {
   const query = String(input.query || "").trim();
@@ -794,8 +723,11 @@ const server = http.createServer(async (req, res) => {
     (req.method === "GET" && (pathname === "/v1/quantum/backends" || pathname.startsWith("/v1/quantum/jobs/"))) ||
     (req.method === "POST" && pathname === "/v1/quantum/demo")
   )) return send(res, 405, { error: "Method not allowed" }, requestOrigin);
-  const ip = clientAddress(req);
-  if (isRateLimited(ip)) return send(res, 429, { error: "Rate limit reached. Try again in a minute." }, requestOrigin);
+  const ip = clientAddress(req, proxyConfig);
+  const routeClass = classifyRequest(pathname);
+  if (await rateLimiter.isLimited(routeClass, ip)) {
+    return send(res, 429, { error: "Rate limit reached. Try again in a minute." }, requestOrigin);
+  }
   const authorization = String(req.headers.authorization || "");
   const suppliedToken = authorization.startsWith("Bearer ") ? authorization.slice(7).trim() : "";
   if (isAuthRoute) {
@@ -842,12 +774,11 @@ const server = http.createServer(async (req, res) => {
   const websiteTokenValid = isWebsiteGenerateAuthorized(pathname, suppliedToken, WEBSITE_API_TOKEN);
   let accountIdentity = null;
   if (!websiteTokenValid) {
-    if (!APP_ACCESS_TOKEN && !supabaseAuth.configured) {
+    const expectedTokens = expectedTokensForRequest(process.env);
+    if (expectedTokens.length === 0 && !supabaseAuth.configured) {
       return send(res, 503, { error: "Private API authentication is not configured." }, requestOrigin);
     }
-    const expected = Buffer.from(APP_ACCESS_TOKEN, "utf8");
-    const supplied = Buffer.from(suppliedToken, "utf8");
-    const legacyTokenValid = expected.length > 0 && expected.length === supplied.length && timingSafeEqual(expected, supplied);
+    const legacyTokenValid = isAccessTokenValid(suppliedToken, expectedTokens);
     if (!legacyTokenValid) {
       if (!supabaseAuth.configured) {
         return send(res, 401, { error: "Unauthorized. Sign in to QUANTUM AI or configure the private app access token." }, requestOrigin);
@@ -901,11 +832,11 @@ const server = http.createServer(async (req, res) => {
   }
   try {
     if (req.method === "GET" && pathname === "/v1/quantum/backends") {
-      return send(res, 200, await quantumBackends(), requestOrigin);
+      return send(res, 200, await ibmQuantum.listBackends(), requestOrigin);
     }
     if (req.method === "GET" && pathname.startsWith("/v1/quantum/jobs/")) {
       const jobId = pathname.slice("/v1/quantum/jobs/".length);
-      return send(res, 200, await quantumJob(jobId), requestOrigin);
+      return send(res, 200, await ibmQuantum.getJob(jobId), requestOrigin);
     }
     const input = await readJsonBody(req, { maxBytes: isAgentRoute ? 32 * 1024 : 12 * 1024 * 1024 });
     if (pathname === "/v1/agent/generate-plan") {
@@ -918,7 +849,7 @@ const server = http.createServer(async (req, res) => {
       return send(res, 200, await confirmAgentPreview(input), requestOrigin);
     }
     if (pathname === "/v1/quantum/demo") {
-      return send(res, 200, await submitQuantumDemo(input), requestOrigin);
+      return send(res, 200, await ibmQuantum.submitDemo(input), requestOrigin);
     }
     if (pathname === "/v1/research") {
       const result = await research(input);
@@ -937,6 +868,24 @@ const server = http.createServer(async (req, res) => {
   }
 });
 
+const weakTokens = APP_ACCESS_TOKENS.filter(token => !isStrongTokenFormat(token));
+if (weakTokens.length > 0) {
+  console.warn(
+    `QUANTUM AI backend: ${weakTokens.length} private app token(s) do not use the recommended 64 lowercase hex characters. ` +
+    "Rotate them to a strong value and keep only the new token in APP_ACCESS_TOKENS."
+  );
+}
+const legacyTokenConfigured = String(process.env.APP_ACCESS_TOKEN || "").trim().length > 0;
+if (legacyTokenConfigured && !isLegacyAppTokenActive(process.env)) {
+  console.warn(
+    "QUANTUM AI backend: the legacy APP_ACCESS_TOKEN is configured but disabled or expired. " +
+    "Only APP_ACCESS_TOKENS values are accepted now."
+  );
+}
+
 server.listen(PORT, "0.0.0.0", () => {
-  console.log(`QUANTUM AI backend listening on port ${PORT}; provider=Groq; model=${MODEL}`);
+  console.log(
+    `QUANTUM AI backend listening on port ${PORT}; provider=Groq; model=${MODEL}; ` +
+    `rate-limit-store=${rateLimitStore.mode}; private-tokens=${expectedTokensForRequest(process.env).length}`
+  );
 });

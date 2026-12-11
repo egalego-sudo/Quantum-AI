@@ -24,8 +24,10 @@ on:
       - "settings.gradle.kts"
       - ".github/workflows/android-build.yml"
 
+# Build runs only read the repository. The separate release job below gets
+# write access, and only when a maintainer explicitly approves publishing.
 permissions:
-  contents: write
+  contents: read
 
 # Keep only one APK pipeline active; a newer fix supersedes a stuck run.
 concurrency:
@@ -39,6 +41,8 @@ jobs:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    outputs:
+      signed_apk_built: ${{ steps.verify_signed.outputs.built }}
     env:
       ASTRA_KEYSTORE_BASE64: ${{ github.ref == 'refs/heads/main' && secrets.ASTRA_KEYSTORE_BASE64 || '' }}
       ASTRA_KEYSTORE_PASSWORD: ${{ github.ref == 'refs/heads/main' && secrets.ASTRA_KEYSTORE_PASSWORD || '' }}
@@ -47,8 +51,11 @@ jobs:
       # On main pushes, also produce an installable release APK when the persistent signing key is configured.
       # This is an artifact-only build; public release publishing remains separately gated below.
       SIGNED_APK_BUILD_APPROVED: ${{ (github.event_name == 'push' && secrets.ASTRA_KEYSTORE_BASE64 != '' && secrets.ASTRA_KEYSTORE_PASSWORD != '' && secrets.ASTRA_KEY_PASSWORD != '') || (github.event_name == 'workflow_dispatch' && inputs.build_signed_apk == true) }}
-      # Every successful push to main publishes its verified signed update; manual dispatch still requires explicit approval.
-      RELEASE_PUBLISH_APPROVED: ${{ (github.event_name == 'push') || (github.event_name == 'workflow_dispatch' && inputs.publish_release == true) }}
+      # A signed build is possible only when all three signing secrets exist.
+      SIGNING_READY: ${{ secrets.ASTRA_KEYSTORE_BASE64 != '' && secrets.ASTRA_KEYSTORE_PASSWORD != '' && secrets.ASTRA_KEY_PASSWORD != '' }}
+      # A push to main only builds and keeps artifacts. Publishing a public
+      # release requires an explicit workflow_dispatch approval by a maintainer.
+      RELEASE_PUBLISH_APPROVED: ${{ github.event_name == 'workflow_dispatch' && inputs.publish_release == true }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -150,10 +157,10 @@ jobs:
           echo "Embedded public update-verification certificate exported."
 
       - name: Run Android JVM unit tests
-        run: gradle --no-daemon testDebugUnitTest
+        run: ./gradlew --no-daemon testDebugUnitTest
 
       - name: Build debug APK
-        run: gradle --no-daemon assembleDebug
+        run: ./gradlew --no-daemon assembleDebug
 
       - name: Generate and verify debug APK SHA-256
         shell: bash
@@ -175,25 +182,30 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
-      - name: Require signing credentials for an explicitly requested signed build
+      - name: Validate signed-build and publish inputs
         if: env.SIGNED_APK_BUILD_APPROVED == 'true' || env.RELEASE_PUBLISH_APPROVED == 'true'
         shell: bash
         run: |
           set -euo pipefail
-          test -n "$ASTRA_KEYSTORE_BASE64" || { echo "::error::ASTRA_KEYSTORE_BASE64 secret is missing."; exit 1; }
-          test -n "$ASTRA_KEYSTORE_PASSWORD" || { echo "::error::ASTRA_KEYSTORE_PASSWORD secret is missing."; exit 1; }
-          test -n "$ASTRA_KEY_PASSWORD" || { echo "::error::ASTRA_KEY_PASSWORD secret is missing."; exit 1; }
-          echo "Required signing credentials are present; secret values are not displayed."
+          if [[ "$RELEASE_PUBLISH_APPROVED" == 'true' && "$SIGNED_APK_BUILD_APPROVED" != 'true' ]]; then
+            echo "::error::publish_release=true requires build_signed_apk=true. No release was published."
+            exit 1
+          fi
+          if [[ "$SIGNING_READY" != 'true' ]]; then
+            echo "::error::Signing secrets are missing (ASTRA_KEYSTORE_BASE64, ASTRA_KEYSTORE_PASSWORD, ASTRA_KEY_PASSWORD). No signed build or release was produced."
+            exit 1
+          fi
+          echo "Signing credentials are present and the build/publish inputs are consistent; secret values are not displayed."
 
       - name: Prepare persistent release signing key
-        if: env.SIGNED_APK_BUILD_APPROVED == 'true' && env.ASTRA_KEYSTORE_BASE64 != '' && env.ASTRA_KEYSTORE_PASSWORD != '' && env.ASTRA_KEY_PASSWORD != ''
+        if: env.SIGNED_APK_BUILD_APPROVED == 'true' && env.SIGNING_READY == 'true'
         run: |
           mkdir -p "$RUNNER_TEMP/keystore"
           echo "$ASTRA_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/keystore/astra-upload.jks"
           test -s "$RUNNER_TEMP/keystore/astra-upload.jks"
 
       - name: Validate persistent release signing credentials
-        if: env.SIGNED_APK_BUILD_APPROVED == 'true' && env.ASTRA_KEYSTORE_BASE64 != '' && env.ASTRA_KEYSTORE_PASSWORD != '' && env.ASTRA_KEY_PASSWORD != ''
+        if: env.SIGNED_APK_BUILD_APPROVED == 'true' && env.SIGNING_READY == 'true'
         shell: bash
         run: |
           # Discover the real alias from the keystore instead of trusting a possibly stale alias secret.
@@ -215,26 +227,42 @@ jobs:
           echo "Keystore password and signing alias validated; Gradle will verify the private-key password during assembleRelease."
 
       - name: Build permanently signed release APK
-        if: env.SIGNED_APK_BUILD_APPROVED == 'true' && env.ASTRA_KEYSTORE_BASE64 != '' && env.ASTRA_KEYSTORE_PASSWORD != '' && env.ASTRA_KEY_PASSWORD != ''
+        if: env.SIGNED_APK_BUILD_APPROVED == 'true' && env.SIGNING_READY == 'true'
         timeout-minutes: 20
         env:
           ASTRA_KEYSTORE_PATH: ${{ runner.temp }}/keystore/astra-upload.jks
-        run: gradle --no-daemon --no-parallel --max-workers=1 --console=plain --stacktrace assembleRelease
+        run: ./gradlew --no-daemon --no-parallel --max-workers=1 --console=plain --stacktrace assembleRelease
 
       - name: Verify signed APK and generate SHA-256
-        if: env.SIGNED_APK_BUILD_APPROVED == 'true' && env.ASTRA_KEYSTORE_BASE64 != '' && env.ASTRA_KEYSTORE_PASSWORD != '' && env.ASTRA_KEY_PASSWORD != ''
+        id: verify_signed
+        if: env.SIGNED_APK_BUILD_APPROVED == 'true' && env.SIGNING_READY == 'true'
         shell: bash
         run: |
           set -euo pipefail
           apk="$(find app/build/outputs/apk/release -maxdepth 1 -type f -name '*.apk' -print -quit)"
           test -n "$apk"
-          apksigner="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
-          "$apksigner" verify --verbose --print-certs "$apk"
+          # Fails when the signer certificate does not match the trusted
+          # certificate embedded in the app, so a wrong keystore cannot ship.
+          bash scripts/verify-apk-signature.sh "$apk" app/src/main/assets/update_signer.pem com.bittupandit.astraquantumai
           sha256sum "$apk" | tee "$apk.sha256"
           sha256sum --check "$apk.sha256"
+          echo "built=true" >> "$GITHUB_OUTPUT"
+
+      - name: Verify signing continuity with the last published release
+        if: env.SIGNED_APK_BUILD_APPROVED == 'true' && env.SIGNING_READY == 'true'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          apk="$(find app/build/outputs/apk/release -maxdepth 1 -type f -name '*.apk' -print -quit)"
+          test -n "$apk"
+          # Compares against the last published APK. A changed certificate would
+          # block both installs and delta updates on existing devices.
+          bash scripts/verify-signing-continuity.sh "$apk"
 
       - name: Upload signed update APK
-        if: env.SIGNED_APK_BUILD_APPROVED == 'true' && env.ASTRA_KEYSTORE_BASE64 != '' && env.ASTRA_KEYSTORE_PASSWORD != '' && env.ASTRA_KEY_PASSWORD != ''
+        if: env.SIGNED_APK_BUILD_APPROVED == 'true' && env.SIGNING_READY == 'true'
         uses: actions/upload-artifact@v4
         with:
           name: QUANTUM-AI-signed-update-apk
@@ -245,7 +273,7 @@ jobs:
           retention-days: 90
       # Create separately verified binary patches for the 5 most recent compatible release APKs to keep CI bounded.
       - name: Download recent signed base APKs
-        if: env.RELEASE_PUBLISH_APPROVED == 'true' && env.ASTRA_KEYSTORE_BASE64 != '' && env.ASTRA_KEYSTORE_PASSWORD != '' && env.ASTRA_KEY_PASSWORD != ''
+        if: env.RELEASE_PUBLISH_APPROVED == 'true' && env.SIGNED_APK_BUILD_APPROVED == 'true' && env.SIGNING_READY == 'true'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
@@ -268,7 +296,7 @@ jobs:
           mkdir -p delta-bases/150
           gh run download 43903146328 --repo "$GITHUB_REPOSITORY" --name ASTRA-QUANTUM-AI-signed-update-apk --dir delta-bases/150 || true
       - name: Create and verify multi-base APK deltas
-        if: env.RELEASE_PUBLISH_APPROVED == 'true' && env.ASTRA_KEYSTORE_BASE64 != '' && env.ASTRA_KEYSTORE_PASSWORD != '' && env.ASTRA_KEY_PASSWORD != ''
+        if: env.RELEASE_PUBLISH_APPROVED == 'true' && env.SIGNED_APK_BUILD_APPROVED == 'true' && env.SIGNING_READY == 'true'
         shell: bash
         run: |
           set -euo pipefail
@@ -299,7 +327,7 @@ jobs:
           print("Verified multi-base patches:",len(patches))
           PY
       - name: Create and sign multi-base update metadata
-        if: env.RELEASE_PUBLISH_APPROVED == 'true' && env.ASTRA_KEYSTORE_BASE64 != '' && env.ASTRA_KEYSTORE_PASSWORD != '' && env.ASTRA_KEY_PASSWORD != ''
+        if: env.RELEASE_PUBLISH_APPROVED == 'true' && env.SIGNED_APK_BUILD_APPROVED == 'true' && env.SIGNING_READY == 'true'
         shell: bash
         env:
           ASTRA_KEYSTORE_PATH: ${{ runner.temp }}/keystore/astra-upload.jks
@@ -307,6 +335,9 @@ jobs:
           set -euo pipefail
           NEW_APK="$(find app/build/outputs/apk/release -name '*.apk' -print -quit)"
           cp "$NEW_APK" delta-output/ASTRA-QUANTUM-AI.apk
+          # The release job re-verifies the APK against this exported public
+          # certificate; it must travel with the artifact.
+          cp app/src/main/assets/update_signer.pem delta-output/update_signer.pem
           TAG="astra-build-${GITHUB_RUN_NUMBER}"
           python3 - "$TAG" <<'PY'
           import glob,hashlib,json,os,subprocess,sys
@@ -314,9 +345,25 @@ jobs:
           patches=json.load(open("delta-output/patches.json"))
           for p in patches: p["patchUrl"]=base+p["patchFile"]
           apk=glob.glob("app/build/outputs/apk/release/**/*.apk",recursive=True)[0]
+          # Use the version identity that AGP wrote into the built APK instead of
+          # rebuilding it from the CI run number, so the signed metadata always
+          # matches the APK the updater installs.
+          metadata_path="app/build/outputs/apk/release/output-metadata.json"
+          metadata=json.load(open(metadata_path))
+          element=metadata["elements"][0]
+          version_code=int(element["versionCode"]); version_name=str(element["versionName"])
+          # applicationId is a top-level key in output-metadata.json (v3).
+          package_name=str(metadata.get("applicationId") or element.get("applicationId") or "")
+          if package_name!="com.bittupandit.astraquantumai":
+              raise SystemExit(f"Unexpected package ID {package_name!r}; existing installs would not receive this update.")
+          if version_code!=int(os.environ["GITHUB_RUN_NUMBER"]):
+              raise SystemExit(f"APK versionCode {version_code} does not match CI run {os.environ['GITHUB_RUN_NUMBER']}; refusing to sign inconsistent metadata.")
+          if not version_name or version_name.strip()=="":
+              raise SystemExit("APK versionName is empty; refusing to sign inconsistent metadata.")
           cert=subprocess.check_output(["openssl","x509","-in","app/src/main/assets/update_signer.pem","-outform","DER"])
           legacy=next((p for p in patches if p["baseBuild"]==194),patches[0])
-          data={"packageName":"com.bittupandit.astraquantumai","targetVersionCode":int(os.environ["GITHUB_RUN_NUMBER"]),"targetVersionName":"1.0."+os.environ["GITHUB_RUN_NUMBER"],"targetApkSha256":hashlib.sha256(open(apk,"rb").read()).hexdigest(),"signerCertificateSha256":hashlib.sha256(cert).hexdigest(),"apkUrl":base+"ASTRA-QUANTUM-AI.apk","patches":patches,"baseApkSha256":legacy["baseApkSha256"],"patchUrl":legacy["patchUrl"],"patchSha256":legacy["patchSha256"]}
+          data={"packageName":package_name,"targetVersionCode":version_code,"targetVersionName":version_name,"targetApkSha256":hashlib.sha256(open(apk,"rb").read()).hexdigest(),"signerCertificateSha256":hashlib.sha256(cert).hexdigest(),"apkUrl":base+"ASTRA-QUANTUM-AI.apk","patches":patches,"baseApkSha256":legacy["baseApkSha256"],"patchUrl":legacy["patchUrl"],"patchSha256":legacy["patchSha256"]}
+          print(f"Update metadata for {package_name} version {version_name} ({version_code}).")
           json.dump(data,open("delta-output/UPDATE-METADATA.json","w"),separators=(",",":"),sort_keys=True)
           PY
           cat > "$RUNNER_TEMP/SignUpdateMetadata.java" <<'JAVA'
@@ -334,17 +381,10 @@ jobs:
           openssl x509 -in app/src/main/assets/update_signer.pem -pubkey -noout > "$RUNNER_TEMP/update-public.pem"
           base64 -d delta-output/UPDATE-METADATA.sig > "$RUNNER_TEMP/update-signature.bin"
           openssl dgst -sha256 -verify "$RUNNER_TEMP/update-public.pem" -signature "$RUNNER_TEMP/update-signature.bin" delta-output/UPDATE-METADATA.json
-      - name: Publish verified multi-base update release
-        if: github.ref == 'refs/heads/main' && env.RELEASE_PUBLISH_APPROVED == 'true' && env.ASTRA_KEYSTORE_BASE64 != '' && env.ASTRA_KEYSTORE_PASSWORD != '' && env.ASTRA_KEY_PASSWORD != ''
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          set -euo pipefail
-          TAG="astra-build-${GITHUB_RUN_NUMBER}"
-          gh release create "$TAG" delta-output/*.patch delta-output/UPDATE-METADATA.json delta-output/UPDATE-METADATA.sig delta-output/ASTRA-QUANTUM-AI.apk --repo "$GITHUB_REPOSITORY" --title "QUANTUM AI Build ${GITHUB_RUN_NUMBER}" --notes "Signed and verified QUANTUM AI update built from the CI-tested main commit. Includes compatible delta patches for up to five base builds and a full APK fallback." --latest --target "$GITHUB_SHA"
-
-      - name: Upload verified APK binary delta
-        if: env.RELEASE_PUBLISH_APPROVED == 'true' && env.ASTRA_KEYSTORE_BASE64 != '' && env.ASTRA_KEYSTORE_PASSWORD != '' && env.ASTRA_KEY_PASSWORD != ''
+      # This bundle exists only for publication. A build-only run stops after the
+      # signed APK artifact above and never touches delta or release metadata.
+      - name: Upload verified update metadata and APK
+        if: env.RELEASE_PUBLISH_APPROVED == 'true' && env.SIGNED_APK_BUILD_APPROVED == 'true' && env.SIGNING_READY == 'true'
         uses: actions/upload-artifact@v4
         with:
           name: QUANTUM-AI-APK-DELTA-multi-base
@@ -353,5 +393,68 @@ jobs:
             delta-output/UPDATE-METADATA.json
             delta-output/UPDATE-METADATA.sig
             delta-output/ASTRA-QUANTUM-AI.apk
+            delta-output/update_signer.pem
           if-no-files-found: error
           retention-days: 90
+
+  release:
+    name: Publish approved QUANTUM AI release
+    needs: build
+    # A push to main never reaches this job. A maintainer must run the workflow
+    # manually and set publish_release=true.
+    if: github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && inputs.publish_release == true && inputs.build_signed_apk == true && needs.build.result == 'success' && needs.build.outputs.signed_apk_built == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout trusted certificate for release verification
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Download verified update artifacts
+        uses: actions/download-artifact@v4
+        with:
+          name: QUANTUM-AI-APK-DELTA-multi-base
+          path: delta-output
+
+      - name: Verify the downloaded APK before publishing
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -s delta-output/ASTRA-QUANTUM-AI.apk || { echo "::error::Signed APK artifact is missing. Refusing to publish."; exit 1; }
+          test -s delta-output/update_signer.pem || { echo "::error::Trusted signer certificate is missing from the artifact. Refusing to publish."; exit 1; }
+          bash scripts/verify-apk-signature.sh delta-output/ASTRA-QUANTUM-AI.apk delta-output/update_signer.pem com.bittupandit.astraquantumai
+          echo "Release artifact is signed, trusted and package-compatible."
+
+      - name: Publish verified multi-base update release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          TAG="astra-build-${GITHUB_RUN_NUMBER}"
+          test -s delta-output/UPDATE-METADATA.json
+          test -s delta-output/UPDATE-METADATA.sig
+          test -s delta-output/ASTRA-QUANTUM-AI.apk
+          gh release create "$TAG" delta-output/*.patch delta-output/UPDATE-METADATA.json delta-output/UPDATE-METADATA.sig delta-output/ASTRA-QUANTUM-AI.apk --repo "$GITHUB_REPOSITORY" --title "QUANTUM AI Build ${GITHUB_RUN_NUMBER}" --notes "Signed and verified QUANTUM AI update built from the approved main commit. Includes compatible delta patches for up to five base builds and a full APK fallback." --latest --target "$GITHUB_SHA"
+
+      - name: Verify the published release assets
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          TAG="astra-build-${GITHUB_RUN_NUMBER}"
+          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json tagName,assets,isLatest > release-view.json
+          python3 - release-view.json <<'PY'
+          import json, sys
+          data = json.load(open(sys.argv[1]))
+          names = {asset["name"] for asset in data.get("assets", [])}
+          required = {"UPDATE-METADATA.json", "UPDATE-METADATA.sig", "ASTRA-QUANTUM-AI.apk"}
+          missing = required - names
+          if missing:
+              raise SystemExit("Published release is missing assets: " + ", ".join(sorted(missing)))
+          if not data.get("isLatest"):
+              raise SystemExit("Published release was not marked latest; the Android updater reads /releases/latest.")
+          print("Published QUANTUM AI release verified with all required update assets.")
+          PY

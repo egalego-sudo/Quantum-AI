@@ -6,6 +6,7 @@ on:
     paths:
       - "backend/**"
       - ".github/workflows/capability-ci.yml"
+  workflow_dispatch:
   pull_request:
     branches: [main]
     paths:
@@ -90,6 +91,10 @@ jobs:
         run: |
           node scripts/verify-build-inventory.mjs
           node scripts/verify-android-navigation.mjs
+          node scripts/verify-mainactivity-modularity.mjs
+          node scripts/verify-emulator-ci.mjs
+          node scripts/verify-release-gates.mjs
+          bash scripts/test-verification-readiness.sh
 
       - name: Live QUANTUM AI backend health smoke test
         shell: bash
@@ -139,7 +144,7 @@ jobs:
         run: |
           set -euo pipefail
           for attempt in 1 2 3; do
-            if gradle --no-daemon --refresh-dependencies testDebugUnitTest; then
+            if ./gradlew --no-daemon --refresh-dependencies testDebugUnitTest; then
               exit 0
             fi
             if [ "$attempt" -lt 3 ]; then
@@ -151,10 +156,10 @@ jobs:
           exit 1
 
       - name: Android lint
-        run: gradle --no-daemon lintDebug
+        run: ./gradlew --no-daemon lintDebug
 
       - name: Build debug APK
-        run: gradle --no-daemon assembleDebug
+        run: ./gradlew --no-daemon assembleDebug
 
       - name: Generate APK SHA-256 checksum
         shell: bash
@@ -251,6 +256,17 @@ jobs:
           ndk: 29.0.14206865
           cmake: 3.31.6
           script: bash .github/scripts/run-emulator-tests.sh
+
+      - name: Upload instrumentation XML and HTML reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: QUANTUM-AI-PR-instrumentation-reports
+          path: |
+            app/build/reports/androidTests/connected/**
+            app/build/outputs/androidTest-results/connected/**
+          if-no-files-found: warn
+          retention-days: 14
 
       - name: Upload emulator crash diagnostics
         if: always()

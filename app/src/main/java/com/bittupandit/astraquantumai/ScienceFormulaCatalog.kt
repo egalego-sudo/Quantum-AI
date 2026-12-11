@@ -1,7 +1,7 @@
 package com.bittupandit.astraquantumai
 
 /**
- * Curated, source-attributed starter catalogue for ASTRA's Science Core.
+ * Curated, source-attributed starter catalogue for the QUANTUM AI Science Core.
  * This is deliberately a versioned seed set, not a claim to contain every scientific formula.
  */
 data class ScienceVariable(val symbol: String, val meaning: String, val siUnit: String)
