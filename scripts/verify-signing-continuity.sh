@@ -22,7 +22,7 @@ cert_of() {
     | head -n 1 | tr 'A-F' 'a-f'
 }
 
-NEW_CERT="$(cert_of "$NEW_APK")"
+NEW_CERT="$(cert_of "$NEW_APK" || true)"
 [[ -n "$NEW_CERT" ]] || { echo "::error::The new APK has no readable signer certificate." >&2; exit 1; }
 echo "New APK signer: $NEW_CERT"
 
@@ -53,7 +53,7 @@ if [[ -z "$PREVIOUS_APK" ]]; then
 fi
 
 [[ -s "$PREVIOUS_APK" ]] || { echo "::error::Previous APK is missing: $PREVIOUS_APK" >&2; exit 2; }
-PREVIOUS_CERT="$(cert_of "$PREVIOUS_APK")"
+PREVIOUS_CERT="$(cert_of "$PREVIOUS_APK" || true)"
 if [[ -z "$PREVIOUS_CERT" ]]; then
   echo "SKIP Signing continuity: the previous APK is unsigned; no baseline to compare."
   exit 0
