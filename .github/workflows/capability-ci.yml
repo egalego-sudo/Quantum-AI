@@ -91,6 +91,7 @@ jobs:
         run: |
           node scripts/verify-build-inventory.mjs
           node scripts/verify-android-navigation.mjs
+          node scripts/verify-mainactivity-modularity.mjs
           node scripts/verify-release-gates.mjs
 
       - name: Live QUANTUM AI backend health smoke test
