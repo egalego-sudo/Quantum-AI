@@ -46,6 +46,21 @@ elif [[ "$KEY" != *.*.* ]]; then
   fail "SUPABASE_SERVICE_ROLE_KEY is not a JWT-shaped service-role key"
 else
   pass "SUPABASE_SERVICE_ROLE_KEY is present (value not shown)"
+  # Read only the role claim. The signature and the key stay unprinted.
+  PAYLOAD_SEG="$(printf '%s' "$KEY" | cut -d. -f2)"
+  case $(( ${#PAYLOAD_SEG} % 4 )) in
+    2) PAYLOAD_SEG="${PAYLOAD_SEG}==" ;;
+    3) PAYLOAD_SEG="${PAYLOAD_SEG}=" ;;
+  esac
+  PAYLOAD_JSON="$(printf '%s' "$PAYLOAD_SEG" | tr '_-' '/+' | base64 -d 2>/dev/null || true)"
+  KEY_ROLE="$(sed -n 's/.*"role"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' <<< "$PAYLOAD_JSON")"
+  if [[ "$KEY_ROLE" == "service_role" ]]; then
+    pass "the key role claim is service_role"
+  elif [[ -n "$KEY_ROLE" ]]; then
+    fail "the key role claim is '$KEY_ROLE', not service_role; the shared limiter needs the service-role key"
+  else
+    fail "the key payload has no readable role claim"
+  fi
 fi
 
 MIGRATION="$ROOT/backend/migrations/002_api_rate_limits.sql"

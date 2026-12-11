@@ -100,6 +100,34 @@ evidence.
 - Deny the unknown-source install permission, then start an update install. Expected: Android settings explain the block.
 - Confirm the app asks for no unexpected permission. Expected set: INTERNET, RECORD_AUDIO, REQUEST_INSTALL_PACKAGES.
 
+## 13. Release APK verification (before install)
+
+Run these on the APK file first. A debug build signs with the debug key and is
+not release evidence.
+
+```bash
+sha256sum QUANTUM-AI-release.apk
+apksigner verify --print-certs QUANTUM-AI-release.apk
+aapt dump badging QUANTUM-AI-release.apk | head -n 1
+```
+
+- Expected package: `com.bittupandit.astraquantumai`.
+- Expected signer SHA-256: the production fingerprint recorded in the release
+  notes. It must not be the Android debug certificate.
+- Expected versionCode: higher than the installed build.
+
+Then install over the existing app and confirm acceptance:
+
+```bash
+adb install -r QUANTUM-AI-release.apk
+adb shell dumpsys package com.bittupandit.astraquantumai | grep -E 'versionName|versionCode'
+```
+
+- Expected: install succeeds without `INSTALL_FAILED_UPDATE_INCOMPATIBLE`.
+- Expected: app data is unchanged and the app starts.
+- If the signer differs from the installed app, stop. Do not uninstall; record
+  the certificate mismatch as a failed continuity check.
+
 ## Sign-off
 
 | Area | Result | Notes |
@@ -116,5 +144,7 @@ evidence.
 | Offline AI | | |
 | Update check | | |
 | Permissions | | |
+| Release APK signature and version | | |
+| Update over installed release | | |
 
 A release is device-accepted only when every row is PASS and the APK SHA-256 and signing certificate are recorded.

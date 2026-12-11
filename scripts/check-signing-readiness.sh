@@ -62,10 +62,16 @@ fi
 
 ALIAS="$(sed -n 's/^Alias name: //p' "$TMP/list.txt" | head -n 1)"
 FINGERPRINT="$(sed -n 's/^[[:space:]]*SHA256: //p' "$TMP/list.txt" | head -n 1 | tr -d ' ')"
+OWNER="$(sed -n 's/^Owner: //p' "$TMP/list.txt" | head -n 1)"
 if [[ -n "$ALIAS" ]]; then
   pass "signing alias is $ALIAS"
 else
   fail "no signing alias found in the keystore"
+fi
+if [[ "$OWNER" == *"CN=Android Debug"* ]]; then
+  fail "the certificate is the Android debug key; it must never sign a production release"
+else
+  pass "the certificate is not the Android debug key"
 fi
 if [[ -n "$FINGERPRINT" ]]; then
   pass "certificate SHA-256 fingerprint: $FINGERPRINT"
