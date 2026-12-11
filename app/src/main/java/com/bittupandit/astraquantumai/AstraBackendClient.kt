@@ -129,6 +129,52 @@ internal fun quantumApiRequest(baseUrl: String, path: String, method: String, pa
     }
 }
 
+/**
+ * Reads the authenticated, secret-free server configuration report.
+ * A failure returns [BackendSystemReport.NONE]; it never guesses values.
+ */
+internal fun fetchBackendSystemReport(baseUrl: String): BackendSystemReport {
+    if (baseUrl.isBlank()) return BackendSystemReport.NONE
+    return try {
+        val clean = baseUrl.trim().trimEnd('/')
+        if (!isTrustedBackend(clean)) return BackendSystemReport.NONE
+        val connection = (URL("$clean/v1/system").openConnection() as HttpURLConnection).apply {
+            requestMethod = "GET"
+            connectTimeout = 8000
+            readTimeout = 12000
+            setRequestProperty("Authorization", "Bearer " + AppSecurity.accessToken)
+        }
+        val code = connection.responseCode
+        val body = BoundedInputReader.readText(
+            if (code in 200..299) connection.inputStream else connection.errorStream,
+            64 * 1024,
+            "System report is too large."
+        )
+        connection.disconnect()
+        if (code !in 200..299) return BackendSystemReport.NONE
+        val json = JSONObject(body)
+        val models = json.optJSONObject("models")
+        val capabilities = json.optJSONArray("capabilities")
+        val statuses = mutableMapOf<String, String>()
+        if (capabilities != null) {
+            for (index in 0 until capabilities.length()) {
+                val item = capabilities.optJSONObject(index) ?: continue
+                val id = item.optString("id")
+                if (id.isNotBlank()) statuses[id] = item.optString("status")
+            }
+        }
+        BackendSystemReport(
+            provider = json.optString("provider"),
+            chatModel = models?.optString("chat").orEmpty(),
+            visionModel = models?.optString("vision").orEmpty(),
+            capabilityStatus = statuses,
+            fetched = true
+        )
+    } catch (_: Exception) {
+        BackendSystemReport.NONE
+    }
+}
+
 internal fun askResearch(baseUrl: String, query: String): String {
     if (baseUrl.isBlank()) return "QUANTUM AI backend URL सेव करें।"
     return try {

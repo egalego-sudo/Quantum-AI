@@ -7,6 +7,7 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.speech.RecognizerIntent
 import android.speech.tts.TextToSpeech
@@ -98,6 +99,9 @@ internal fun AstraApp(
     var prompt by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf("GROQ AI · READY") }
+    var backendReachable by remember { mutableStateOf<Boolean?>(null) }
+    var backendSystemReport by remember { mutableStateOf(BackendSystemReport.NONE) }
+    var systemRefreshing by remember { mutableStateOf(false) }
     var backend by remember { mutableStateOf(TRUSTED_BACKEND_URL) }
     var memoryInput by remember { mutableStateOf("") }
     var memories by remember { mutableStateOf(prefs.getString("memories", "") ?: "") }
@@ -150,6 +154,11 @@ internal fun AstraApp(
     LaunchedEffect(Unit) {
         offlineStatus = if (offlineEngine.isModelInstalled) "ऑफलाइन मॉडल फोन में उपलब्ध है।" else "पहली बार लगभग 328 MiB मॉडल डाउनलोड करना होगा।"
     }
+    LaunchedEffect(Unit) {
+        val report = withContext(Dispatchers.IO) { fetchBackendSystemReport(backend) }
+        backendSystemReport = report
+        if (report.fetched) backendReachable = true
+    }
     DisposableEffect(offlineEngine) {
         onDispose { offlineEngine.close() }
     }
@@ -159,6 +168,41 @@ internal fun AstraApp(
     var quantumHardwareResult by remember { mutableStateOf("") }
     var quantumHardwareBusy by remember { mutableStateOf(false) }
     var confirmQuantumJob by remember { mutableStateOf(false) }
+
+    fun systemSnapshot(): SystemSnapshot {
+        val info = context.packageManager.getPackageInfo(context.packageName, 0)
+        val versionCode = if (Build.VERSION.SDK_INT >= 28) {
+            info.longVersionCode
+        } else {
+            @Suppress("DEPRECATION")
+            info.versionCode.toLong()
+        }
+        return SystemRegistry.build(
+            RuntimeFacts(
+                packageName = context.packageName,
+                versionName = info.versionName ?: "अज्ञात",
+                versionCode = versionCode,
+                provider = "Groq",
+                chatModel = backendSystemReport.chatModel,
+                visionModel = backendSystemReport.visionModel,
+                backendUrl = backend,
+                tokenConfigured = AppSecurity.accessToken.isNotBlank(),
+                backendReachable = backendReachable,
+                backendReport = backendSystemReport,
+                offlineModelInstalled = offlineEngine.isModelInstalled,
+                offlineEngineReady = offlineEngine.isReady,
+                voiceLanguage = voiceLanguage,
+                memoryCount = memories.lines().count { it.isNotBlank() && it.startsWith("•") },
+                projectCount = projects.lines().count { it.isNotBlank() },
+                chatTurns = chat.size,
+                cloudMemoryOptIn = cloudMemoryOptIn,
+                signedIn = (prefs.getString("account_refresh_token", "") ?: "").isNotBlank(),
+                appLockEnabled = appLockEnabled,
+                deepResearchEnabled = useDeepResearchInChat,
+                fileAnalyzedInThisChat = fileAnalysis.isNotBlank() && !fileAnalysis.startsWith("फ़ाइल विश्लेषण विफल")
+            )
+        )
+    }
 
     fun copyText(value: String) {
         val clipboard = context.getSystemService(ClipboardManager::class.java)
@@ -248,7 +292,7 @@ internal fun AstraApp(
             }
             Spacer(Modifier.height(14.dp))
             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).testTag("main_navigation"), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                listOf("Home", "AI Chat", "Benchmark", "App Builder", "Website Builder", "Quantum", "Cores", "Science Lab", "Calculator", "Science QA", "Offline AI", "Research", "Action", "Memory", "Voice", "Files", "Projects", "Account", "Updates", "Settings").forEach { item ->
+                listOf("Home", "AI Chat", "Benchmark", "App Builder", "Website Builder", "Quantum", "Cores", "Science Lab", "Calculator", "Science QA", "Offline AI", "Research", "Action", "Memory", "Voice", "Files", "Projects", "Account", "Updates", "System", "Settings").forEach { item ->
                     val selected = page == item
                     Surface(
                         onClick = { page = item },
@@ -519,7 +563,7 @@ internal fun AstraApp(
                         )
                         Button(
                             enabled = (prompt.isNotBlank() || (pickedUri != null && pickedMime.startsWith("image/"))) && !busy,
-                            onClick = {
+                            onClick = send@{
                                 val imageUri = pickedUri?.takeIf { pickedMime in listOf("image/jpeg", "image/png", "image/webp") }
                                 val deepResearchMode = useDeepResearchInChat && imageUri == null
                                 val question = prompt.trim().ifBlank { "इस फोटो में क्या दिखाई दे रहा है? विस्तार से हिंदी में विश्लेषण करें।" }
@@ -531,6 +575,17 @@ internal fun AstraApp(
                                     includePersonalContext = useMemoryInChat
                                 )
                                 val questionWithMemory = ScientificIntelligence.enhancePrompt(rawQuestionWithMemory)
+                                val answerLanguage = AnswerLanguage.forText(question)
+                                val snapshot = systemSnapshot()
+                                val selfQuestion = if (imageUri == null) SystemAwareness.detect(question) else null
+                                if (selfQuestion != null) {
+                                    chat = chat + ChatLine("You", question) +
+                                        ChatLine("QUANTUM AI", SystemAwareness.answer(selfQuestion, snapshot, answerLanguage))
+                                    prompt = ""
+                                    status = "SYSTEM KNOWLEDGE · READ-ONLY"
+                                    return@send
+                                }
+                                val promptWithSystem = questionWithMemory + "\n\n" + snapshot.promptBlock(answerLanguage)
                                 chat = chat + ChatLine("You", question + if (imageUri != null) "  [फोटो: $pickedFile]" else "")
                                 prompt = ""
                                 busy = true
@@ -547,13 +602,13 @@ internal fun AstraApp(
                                                     BoundedInputReader.read(it, 7 * 1024 * 1024, "फोटो 7 MB से छोटी रखें।")
                                                 } ?: error("फोटो पढ़ी नहीं जा सकी")
                                                 val encoded = Base64.encodeToString(bytes, Base64.NO_WRAP)
-                                                askBackend(backend, questionWithMemory, pickedMime, encoded)
+                                                askBackend(backend, promptWithSystem, pickedMime, encoded)
                                             }.getOrElse { "फोटो विश्लेषण विफल: ${it.message}" }
                                         } else if (deepResearchMode) {
                                             val researchAnswer = askResearch(backend, question.take(500))
                                             if (researchAnswer.contains("HTTP 422") ||
                                                 researchAnswer.contains("पर्याप्त विषय-संगत स्रोत नहीं मिले")) {
-                                                val directAnswer = askBackend(backend, questionWithMemory)
+                                                val directAnswer = askBackend(backend, promptWithSystem)
                                                 if (directAnswer.startsWith("Groq सेवा में त्रुटि") ||
                                                     directAnswer.startsWith("QUANTUM AI सर्वर से कनेक्शन नहीं हो पाया")) {
                                                     directAnswer
@@ -564,7 +619,7 @@ internal fun AstraApp(
                                                 researchAnswer
                                             }
                                         } else {
-                                            askBackend(backend, questionWithMemory)
+                                            askBackend(backend, promptWithSystem)
                                         }
                                         val remoteFailed = onlineResult.startsWith("QUANTUM AI सर्वर से कनेक्शन नहीं हो पाया") ||
                                             onlineResult.startsWith("QUANTUM AI से जुड़ने के लिए Backend HTTPS URL") ||
@@ -573,7 +628,7 @@ internal fun AstraApp(
                                             onlineResult.startsWith("Deep Research कनेक्शन विफल") ||
                                             onlineResult.startsWith("Deep Research त्रुटि")
                                         if (remoteFailed && imageUri == null && offlineEngine.isModelInstalled) {
-                                            runCatching { "ON-DEVICE · QWEN3-0.6B\n" + offlineEngine.answer(questionWithMemory) }
+                                            runCatching { "ON-DEVICE · QWEN3-0.6B\n" + offlineEngine.answer(promptWithSystem) }
                                                 .getOrElse { "ऑनलाइन सेवा और स्थानीय मॉडल दोनों उपलब्ध नहीं हुए: ${it.message}" }
                                         } else if (remoteFailed && imageUri != null) {
                                             onlineResult + "\n\nOFFLINE VISION अभी QUANTUM AI में उपलब्ध नहीं है।"
@@ -588,6 +643,11 @@ internal fun AstraApp(
                                         }
                                     }
                                     chat = chat + ChatLine("QUANTUM AI", answer)
+                                    if (answer.startsWith("ONLINE · GROQ")) {
+                                        backendReachable = true
+                                    } else if (answer.startsWith("ON-DEVICE") || answer.contains("सर्वर से कनेक्शन नहीं")) {
+                                        backendReachable = false
+                                    }
                                     busy = false
                                     status = when {
                                         answer.startsWith("ON-DEVICE") -> "OFFLINE AI · READY"
@@ -606,6 +666,15 @@ internal fun AstraApp(
             }
             "Science Lab" -> ScienceLabScreen()
             "Calculator" -> ExpressionCalculatorScreen()
+            "System" -> SystemStatusScreen(systemSnapshot(), systemRefreshing) {
+                systemRefreshing = true
+                activity.lifecycleScope.launch {
+                    val report = withContext(Dispatchers.IO) { fetchBackendSystemReport(backend) }
+                    backendSystemReport = report
+                    if (report.fetched) backendReachable = true
+                    systemRefreshing = false
+                }
+            }
             "Science QA" -> SimplePage("QUANTUM AI SCIENTIFIC QUESTION & REASONING", "वैज्ञानिक प्रश्न पूछें। QUANTUM AI उत्तर में स्थापित तथ्य, गणना/मॉडल, मान्यताएँ, सीमाएँ और अनिश्चितता अलग रखने का प्रयास करेगा। शोध-स्रोतों की जाँच अलग बटन से करें।") {
                 OutlinedTextField(scienceQuestion, { scienceQuestion = it }, Modifier.fillMaxWidth(), label = { Text("विज्ञान का प्रश्न लिखें…") }, minLines = 2)
                 Button(enabled = scienceQuestion.isNotBlank() && !scienceBusy, onClick = {
@@ -1197,6 +1266,9 @@ internal fun AstraApp(
                     activity.lifecycleScope.launch {
                         val result = withContext(Dispatchers.IO) { checkAstraBackend(backend) }
                         status = result
+                        backendReachable = if (result.startsWith("Backend server reachable")) true
+                            else if (result.startsWith("कनेक्शन विफल") || result.contains("HTTP")) false
+                            else backendReachable
                         healthBusy = false
                     }
                 }, modifier = Modifier.fillMaxWidth()) { Text(if (healthBusy) "जाँच जारी है…" else "AI सर्वर कनेक्शन जाँचें", color = white) }
