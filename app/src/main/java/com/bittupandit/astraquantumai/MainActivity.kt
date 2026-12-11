@@ -185,8 +185,10 @@ class MainActivity : FragmentActivity() {
             .build()
         setContent {
             MaterialTheme(colorScheme = darkColorScheme(
-                primary = white, onPrimary = ink, secondary = violet,
-                background = ink, surface = charcoal, onSurface = white
+                primary = violet, onPrimary = ink, secondary = mint,
+                tertiary = mint, background = ink, surface = charcoal,
+                surfaceVariant = graphite, onSurface = white,
+                onSurfaceVariant = muted, outline = line
             )) {
                 if (deviceUnlocked) AstraApp(
                     activity = this,
