@@ -35,7 +35,9 @@ if [[ "$signer_count" -ne 1 ]]; then
   exit 1
 fi
 
-apk_cert="$(printf '%s\n' "$verify_output" | sed -n 's/^Signer #1 certificate SHA-256 digest: //p' | head -n 1 | tr 'A-F' 'a-f')"
+# apksigner versions differ: older versions print "Signer #1 certificate",
+# while current Android build-tools print "V2 Signer: certificate".
+apk_cert="$(printf '%s\n' "$verify_output" | sed -n -E 's/^(Signer #1 certificate SHA-256 digest:|V[0-9]+ Signer: certificate SHA-256 digest:) //p' | head -n 1 | tr 'A-F' 'a-f')"
 trusted_cert="$(openssl x509 -in "$TRUSTED_PEM" -outform DER | sha256sum | cut -d' ' -f1)"
 if [[ -z "$apk_cert" || "$apk_cert" != "$trusted_cert" ]]; then
   echo "::error::APK signer certificate does not match the trusted update certificate." >&2
@@ -51,7 +53,7 @@ if [[ "$apk_package" != "$EXPECTED_PACKAGE" ]]; then
   echo "::error::Unexpected package ID '$apk_package'; expected '$EXPECTED_PACKAGE'." >&2
   exit 1
 fi
-icon_path="$(printf '%s\n' "$badging" | sed -n "s/^application-icon-160:'\([^']*\)'.*/\1/p" | head -n 1)"
+icon_path="$(printf '%s\n' "$badging" | sed -n "s/^application-icon-160:'\\([^']*\\)'.*/\\1/p" | head -n 1)"
 if [[ -z "$icon_path" ]]; then
   echo "::error::Signed APK exposes no launcher icon." >&2
   exit 1
