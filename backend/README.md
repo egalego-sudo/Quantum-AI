@@ -86,6 +86,14 @@ Copy that generated `APP_ACCESS_TOKEN` into QUANTUM AI Settings. For Render, sto
 
 The `/v1/analyze` route is also accepted by the server and uses the same request handler.
 
+## Coding Intelligence API (read-only)
+
+- `POST /v1/coding/review` accepts an optional JSON body `{ "query": "symbol or topic" }` (query is limited to 500 characters; request body to 4 KiB).
+- The route uses the existing private app-token or signed-in account authentication and the task rate limit. It scans only the QUANTUM AI repository root resolved from the backend's own module location; clients cannot submit filesystem paths.
+- The response contains bounded architecture metadata, static security-review findings, relevant test-file references and repository-index health. It does not return source-file contents or matched secret text.
+- This is static, read-only inspection. It does not run tests, shell commands, build tools, edit files, apply patch proposals, or publish releases. Test-planning results are explicitly marked `not-run`.
+- The repository index is bounded by the engine's file, depth and byte limits. Large results are truncated in the response and carry omission counts.
+
 ## Research API
 
 - `POST /v1/research`
