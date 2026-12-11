@@ -7,7 +7,14 @@ Record for every run:
 - Device model and Android version
 - Build type (debug or signed release) and APK SHA-256
 - Installed `versionName` and `versionCode`
+- `apksigner verify --print-certs <apk>` signer certificate SHA-256
 - Tester and date
+
+`./scripts/device-qa-smoke.sh` writes the APK SHA-256, APK version, installed
+version, device model and Android API level to `qa-artifacts/smoke-report.txt`.
+For a release build, copy the signer fingerprint from `apksigner` into the same
+report. A debug build signs with the debug key and never counts as release
+evidence.
 
 ## 0. Preparation
 

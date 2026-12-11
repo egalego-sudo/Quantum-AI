@@ -94,6 +94,7 @@ jobs:
           node scripts/verify-mainactivity-modularity.mjs
           node scripts/verify-emulator-ci.mjs
           node scripts/verify-release-gates.mjs
+          bash scripts/test-verification-readiness.sh
 
       - name: Live QUANTUM AI backend health smoke test
         shell: bash
