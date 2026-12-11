@@ -45,6 +45,17 @@ make_key() {
 make_key alpha
 make_key beta
 
+# shellcheck source=scripts/apk-cert-format.sh
+source "$ROOT/scripts/apk-cert-format.sh"
+HEX="$(printf 'ab%.0s' {1..32})"
+UPPER_HEX="$(printf '%s' "$HEX" | tr 'a-f' 'A-F')"
+check "parses the classic Signer #1 certificate line" "$HEX" \
+  "$(printf 'Signer #1 certificate SHA-256 digest: %s\n' "$UPPER_HEX" | apk_signer_cert_sha256)"
+check "parses the newer V2 Signer certificate line" "$HEX" \
+  "$(printf 'V2 Signer: certificate SHA-256 digest: %s\n' "$UPPER_HEX" | apk_signer_cert_sha256)"
+check "ignores an unrelated public-key digest line" "" \
+  "$(printf 'V2 Signer: public key SHA-256 digest: %s\n' "$UPPER_HEX" | apk_signer_cert_sha256)"
+
 # A PATH without gh, but with the tools the script needs.
 mkdir -p "$TMP/bin-no-gh"
 for tool in bash env find sort tail sed head tr mkdir rm java keytool dirname basename uname grep cut; do
