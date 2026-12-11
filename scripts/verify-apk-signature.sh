@@ -4,6 +4,9 @@
 # wrong or rotated keystore cannot silently ship an update that devices reject.
 set -Eeuo pipefail
 
+# shellcheck source=scripts/apk-cert-format.sh
+source "$(cd "$(dirname "$0")" && pwd)/apk-cert-format.sh"
+
 APK="${1:-}"
 TRUSTED_PEM="${2:-app/src/main/assets/update_signer.pem}"
 EXPECTED_PACKAGE="${3:-com.bittupandit.astraquantumai}"
@@ -35,7 +38,7 @@ if [[ "$signer_count" -ne 1 ]]; then
   exit 1
 fi
 
-apk_cert="$(printf '%s\n' "$verify_output" | sed -n 's/^Signer #1 certificate SHA-256 digest: //p' | head -n 1 | tr 'A-F' 'a-f')"
+apk_cert="$(printf '%s\n' "$verify_output" | apk_signer_cert_sha256)"
 trusted_cert="$(openssl x509 -in "$TRUSTED_PEM" -outform DER | sha256sum | cut -d' ' -f1)"
 if [[ -z "$apk_cert" || "$apk_cert" != "$trusted_cert" ]]; then
   echo "::error::APK signer certificate does not match the trusted update certificate." >&2

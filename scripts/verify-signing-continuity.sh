@@ -12,6 +12,9 @@
 # when QUANTUM_FIRST_RELEASE=true is set explicitly.
 set -Eeuo pipefail
 
+# shellcheck source=scripts/apk-cert-format.sh
+source "$(cd "$(dirname "$0")" && pwd)/apk-cert-format.sh"
+
 NEW_APK="${1:-}"
 PREVIOUS_APK="${2:-}"
 REPOSITORY="${GITHUB_REPOSITORY:-egalego-sudo/Quantum-AI}"
@@ -33,9 +36,7 @@ AAPT="$(find "$ANDROID_SDK_ROOT/build-tools" -type f -name aapt 2>/dev/null | so
 [[ -x "$AAPT" ]] || fail "aapt not found under ${ANDROID_SDK_ROOT:-<ANDROID_HOME unset>}" 2
 
 cert_of() {
-  "$APKSIGNER" verify --print-certs "$1" 2>/dev/null \
-    | sed -n 's/^Signer #1 certificate SHA-256 digest: //p' \
-    | head -n 1 | tr 'A-F' 'a-f'
+  "$APKSIGNER" verify --print-certs "$1" 2>/dev/null | apk_signer_cert_sha256
 }
 
 package_of() {
