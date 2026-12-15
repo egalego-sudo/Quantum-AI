@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createSupabaseAgentMemory } from "./supabase-agent-memory.js";
+import { createSupabaseAgentMemory, createSupabaseBackedAgentController } from "./supabase-agent-memory.js";
 
 function makeClient() {
   const rows = new Map();
@@ -58,4 +58,21 @@ test("agent memory requires a server-supplied identity and consent provider", ()
   const client = makeClient();
   assert.throws(() => createSupabaseAgentMemory({ client, hasConsent: async () => true }), /userId/);
   assert.throws(() => createSupabaseAgentMemory({ client, userId: "user-a" }), /consent provider/);
+});
+
+test("AgentController can run against consent-gated persistent user memory", async () => {
+  const client = makeClient();
+  const controller = createSupabaseBackedAgentController({
+    client, userId: "user-agent", hasConsent: async () => true
+  });
+  controller.registerAgent("memory_worker", async ({ task }, context) => {
+    await context.memory.remember({ key: task.id, namespace: "agent_tasks", value: task.description });
+    return (await context.memory.recall({ key: task.id, namespace: "agent_tasks" })).value;
+  }, { capabilities: ["memory"] });
+  const result = await controller.run([{
+    id: "persistent-task", agent: "memory_worker", description: "stored in Supabase adapter",
+    requiredCapabilities: ["memory"]
+  }]);
+  assert.equal(result.summary.completed, 1);
+  assert.equal(result.tasks[0].result, "stored in Supabase adapter");
 });
