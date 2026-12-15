@@ -24,6 +24,7 @@ class SolverScreensInstrumentedTest {
         composeRule.setContent { ScienceLabScreen(backend = "") }
         composeRule.onNodeWithText("FORMAL LOGIC · AUTHENTICATED BACKEND SOLVER").assertExists()
         composeRule.onNodeWithText("Backend truth table जाँचें").assertIsNotEnabled()
+        composeRule.onNodeWithText("Backend से Quadratic Cross-check").assertIsNotEnabled()
         composeRule.onNodeWithText("Backend से Newton's Law Cross-check").assertIsNotEnabled()
     }
 }
