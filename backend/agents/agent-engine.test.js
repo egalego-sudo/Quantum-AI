@@ -33,13 +33,18 @@ test("planner rejects unknown dependencies and duplicate IDs", () => {
   ]), /unique ID/);
 });
 
-test("tool engine only calls registered tools and enforces approval", async () => {
-  const tools = new ToolCallingEngine();
+test("tool engine requires host-verified, action-bound approval tokens", async () => {
+  const tools = new ToolCallingEngine({
+    verifyApproval: async ({ toolName, input, approvalToken }) =>
+      toolName === "danger.write" && input.confirmed === true && approvalToken === "host-issued-token"
+  });
   tools.register("safe.read", async input => ({ value: input.value }), { inputSchema: input => typeof input.value === "string" });
   tools.register("danger.write", async () => "written", { requiresApproval: true });
   assert.deepEqual(await tools.call("safe.read", { value: "ok" }), { value: "ok" });
   await assert.rejects(() => tools.call("danger.write", {}), error => error.code === "APPROVAL_REQUIRED");
-  assert.equal(await tools.call("danger.write", {}, { approved: true }), "written");
+  await assert.rejects(() => tools.call("danger.write", { confirmed: true }, { approved: true }), error => error.code === "APPROVAL_REQUIRED");
+  await assert.rejects(() => tools.call("danger.write", { confirmed: true }, { approvalToken: "forged" }), error => error.code === "APPROVAL_REQUIRED");
+  assert.equal(await tools.call("danger.write", { confirmed: true }, { approvalToken: "host-issued-token" }), "written");
   await assert.rejects(() => tools.call("node.shell", {}), /not allow-listed/);
   await assert.rejects(() => tools.call("safe.read", { value: 1 }), /validation/);
 });
@@ -151,7 +156,7 @@ test("controller wires registered agents to planning, execution, tools and memor
     if (kind === "test") return "ready";
     context.memory.remember({ key: task.id, value: task.description, namespace: "tasks" });
     return await context.tools.call("sum", { a: 2, b: 3 });
-  }, { description: "Test worker", capabilities: ["compute"] });
+  }, { description: "Test worker", capabilities: ["compute"], allowedTools: ["sum"] });
   const result = await controller.run([{ id: "one", agent: "worker", description: "calculate" }]);
   assert.equal(result.summary.completed, 1);
   assert.equal(result.tasks[0].result, 5);
@@ -190,4 +195,54 @@ test("execution loop runs explicitly parallel-safe tasks concurrently", async ()
   });
   assert.equal(result.summary.completed, 2);
   assert.equal(peak, 2);
+});
+
+test("agent controller enforces declared capabilities and per-agent tool allowlists", async () => {
+  const controller = new AgentController();
+  controller.tools.register("read.safe", async () => "read");
+  controller.tools.register("write.unsafe", async () => "write");
+  controller.registerAgent("reader", async ({ task }, context) => {
+    return await context.tools.call(task.input.tool, {});
+  }, { capabilities: ["read"], allowedTools: ["read.safe"] });
+
+  const result = await controller.run([{
+    id: "read-task", agent: "reader", description: "read",
+    requiredCapabilities: ["read"], input: { tool: "read.safe" }
+  }]);
+  assert.equal(result.summary.completed, 1);
+  assert.equal(result.tasks[0].result, "read");
+
+  await assert.rejects(() => controller.run([{
+    id: "admin-task", agent: "reader", description: "admin",
+    requiredCapabilities: ["admin"]
+  }]), /lacks required capabilities/);
+
+  const denied = await controller.run([{
+    id: "write-task", agent: "reader", description: "write",
+    input: { tool: "write.unsafe" }
+  }]);
+  assert.equal(denied.summary.failed, 1);
+  assert.match(denied.tasks[0].error, /not permitted/);
+});
+
+test("execution loop never exceeds its global step cap under parallel load", async () => {
+  const plan = new TaskPlanningEngine().plan(Array.from({ length: 5 }, (_, index) => ({
+    id: "parallel-" + index, agent: "worker", description: "parallel", parallelSafe: true
+  })));
+  const result = await new AutonomousExecutionLoop({ maxSteps: 1 }).run(plan, {
+    executeTask: async task => task.id
+  });
+  assert.equal(result.summary.steps, 1);
+  assert.equal(result.summary.completed, 1);
+  assert.equal(result.summary.blocked, 4);
+});
+
+test("execution loop respects maxTaskAttempts even when a higher retry count is requested", async () => {
+  const plan = new TaskPlanningEngine().plan([{ id: "retry", agent: "worker", description: "retry" }]);
+  const result = await new AutonomousExecutionLoop({ maxTaskAttempts: 1 }).run(plan, {
+    maxRetriesPerTask: 5,
+    executeTask: async () => { throw new Error("still failing"); }
+  });
+  assert.equal(result.summary.failed, 1);
+  assert.equal(result.tasks[0].attempts, 1);
 });
