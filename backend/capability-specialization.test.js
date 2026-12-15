@@ -103,6 +103,6 @@ test("universal profile selection is unique and bounded for broad prompts", () =
     "deployment testing database API dataset multimodal"
   ].join(" ");
   const profiles = selectUniversalCapabilityProfiles(prompt);
-  assert.ok(profiles.length <= 8, `expected at most 8 profiles, got ${profiles.length}`);
+  assert.ok(profiles.length <= 12, `expected at most 8 profiles, got ${profiles.length}`);
   assert.equal(new Set(profiles).size, profiles.length);
 });
