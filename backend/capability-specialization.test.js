@@ -64,3 +64,46 @@ test("standalone ambiguous technology words do not select language profiles", ()
     assert.equal(profiles.includes("swift"), false, word);
   }
 });
+
+import {
+  buildUniversalCapabilityInstructions,
+  selectUniversalCapabilityProfiles
+} from "./universal-capability-profiles.js";
+
+test("universal RAG profile is selected and instructed only once", () => {
+  const prompt = "Build RAG retrieval augmented vector database and AI memory";
+  const profiles = selectUniversalCapabilityProfiles(prompt);
+  const guide = buildUniversalCapabilityInstructions(prompt);
+  assert.equal(profiles.filter(id => id === "rag_memory").length, 1);
+  assert.equal((guide.match(/RAG \/ MEMORY:/g) || []).length, 1);
+});
+
+test("richer scientific research profile suppresses overlapping legacy checklist", () => {
+  const prompt = "Prepare a scientific research paper and scientific report";
+  const profiles = selectUniversalCapabilityProfiles(prompt);
+  const guide = buildUniversalCapabilityInstructions(prompt);
+  assert.ok(profiles.includes("scientific_research"));
+  assert.equal(profiles.includes("scientific_method"), false);
+  assert.equal((guide.match(/SCIENTIFIC RESEARCH:/g) || []).length, 1);
+});
+
+test("richer AI architecture profile suppresses overlapping legacy checklist", () => {
+  const prompt = "Design AI architecture, transformer, tokenizer and pretraining";
+  const profiles = selectUniversalCapabilityProfiles(prompt);
+  assert.ok(profiles.includes("ai_architecture_and_training"));
+  assert.equal(profiles.includes("ai_architecture"), false);
+});
+
+test("universal profile selection is unique and bounded for broad prompts", () => {
+  const prompt = [
+    "scientific research hypothesis patent prior art calculus data analysis",
+    "business plan security audit CPU architecture embedded robotics",
+    "logo design voice conversation latest information technical documentation",
+    "neural network AI agents RAG software engineering tutorial authentication",
+    "payment search engine chatbot operating system game development browser extension",
+    "deployment testing database API dataset multimodal"
+  ].join(" ");
+  const profiles = selectUniversalCapabilityProfiles(prompt);
+  assert.ok(profiles.length <= 8, `expected at most 8 profiles, got ${profiles.length}`);
+  assert.equal(new Set(profiles).size, profiles.length);
+});
