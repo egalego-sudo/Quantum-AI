@@ -113,7 +113,7 @@ const PROFILES = [
 
 ];
 
-const MAX_UNIVERSAL_PROFILES = 8;
+const MAX_UNIVERSAL_PROFILES = 12;
 
 // Prefer the richer current profile when its legacy compatibility profile
 // matches the same request. Keep the legacy profile when no richer match exists.
@@ -121,6 +121,19 @@ const SUPERSEDED_PROFILES = new Map([
   ["scientific_method", "scientific_research"],
   ["ai_architecture", "ai_architecture_and_training"]
 ]);
+
+function profileRelevance(profile, value) {
+  const flags = profile.pattern.flags.replace(/[gy]/g, "") + "g";
+  const matcher = new RegExp(profile.pattern.source, flags);
+  let score = 0;
+  for (const match of value.matchAll(matcher)) {
+    const phrase = String(match[0] || "").trim();
+    if (!phrase) continue;
+    const words = phrase.split(/\s+/u).filter(Boolean).length;
+    score += phrase.length + words * 4;
+  }
+  return score;
+}
 
 function resolveUniversalProfiles(value) {
   const seen = new Set();
@@ -135,7 +148,10 @@ function resolveUniversalProfiles(value) {
       const preferredId = SUPERSEDED_PROFILES.get(profile.id);
       return !preferredId || !matchedIds.has(preferredId);
     })
-    .slice(0, MAX_UNIVERSAL_PROFILES);
+    .map((profile, index) => ({ profile, index, score: profileRelevance(profile, value) }))
+    .sort((left, right) => right.score - left.score || left.index - right.index)
+    .slice(0, MAX_UNIVERSAL_PROFILES)
+    .map(item => item.profile);
 }
 
 export function selectUniversalCapabilityProfiles(prompt) {
