@@ -36,7 +36,10 @@ test("live Groq request succeeds through the local authenticated QUANTUM API", {
     }),
     signal: AbortSignal.timeout(90_000)
   });
-  assert.equal(response.status, 200, "live Groq request failed: " + (await response.text()).slice(0, 500));
+  if (response.status !== 200) {
+    const failureBody = (await response.text()).slice(0, 500);
+    assert.fail("live Groq request failed with HTTP " + response.status + ": " + failureBody);
+  }
   const payload = await response.json();
   assert.equal(typeof payload.text, "string");
   assert.match(payload.text, /QUANTUM_GROQ_LIVE_OK/);
