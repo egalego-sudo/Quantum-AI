@@ -71,9 +71,25 @@ test("authenticated solver API routes work end-to-end on localhost only", { skip
     assert.equal(equation.status, 200);
     assert.equal((await equation.json()).value, 4);
 
+    const quadratic = await request("/v1/solve/math", { quadratic: { a: 1, b: -3, c: 2 } });
+    assert.equal(quadratic.status, 200);
+    assert.deepEqual((await quadratic.json()).roots, [1, 2]);
+
+    const complex = await request("/v1/solve/math", { quadratic: { a: 1, b: 0, c: 1 } });
+    assert.equal(complex.status, 200);
+    assert.equal((await complex.json()).status, "complex_roots");
+
     const logic = await request("/v1/solve/logic", { premises: ["P -> Q", "P"], conclusion: "Q" });
     assert.equal(logic.status, 200);
     assert.equal((await logic.json()).valid, true);
+
+    const formulas = await fetch(baseUrl + "/v1/solve/science/formulas", { headers: { authorization: headers.authorization } });
+    assert.equal(formulas.status, 200);
+    assert.ok((await formulas.json()).formulas.length >= 7);
+
+    const science = await request("/v1/solve/science", { formula: "newton_second_law", inputs: { massKg: 2, accelerationMPerS2: 3 } });
+    assert.equal(science.status, 200);
+    assert.equal((await science.json()).value, 6);
 
     const evidence = await request("/v1/solve/science-evidence", { claim: "A supplied claim", studies: [] });
     assert.equal(evidence.status, 200);
