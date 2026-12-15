@@ -664,8 +664,8 @@ internal fun AstraApp(
                     }
                 }
             }
-            "Science Lab" -> ScienceLabScreen()
-            "Calculator" -> ExpressionCalculatorScreen()
+            "Science Lab" -> ScienceLabScreen(backend)
+            "Calculator" -> ExpressionCalculatorScreen(backend)
             "System" -> SystemStatusScreen(systemSnapshot(), systemRefreshing) {
                 systemRefreshing = true
                 activity.lifecycleScope.launch {
