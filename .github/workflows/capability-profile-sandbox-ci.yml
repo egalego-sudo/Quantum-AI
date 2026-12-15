@@ -27,6 +27,11 @@ jobs:
       QUANTUM_TEST_ENV: sandbox
       QUANTUM_ALLOW_PRODUCTION_ACTIONS: "false"
     steps:
+      - name: Checkout isolated branch
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
       - name: Enforce test-environment safety gate
         shell: bash
         run: |
@@ -36,11 +41,6 @@ jobs:
           test "$QUANTUM_TEST_ENV" = "sandbox"
           test "$QUANTUM_ALLOW_PRODUCTION_ACTIONS" = "false"
           echo "Safety gate passed: isolated branch tests only; production actions disabled."
-
-      - name: Checkout isolated branch
-        uses: actions/checkout@v4
-        with:
-          persist-credentials: false
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
