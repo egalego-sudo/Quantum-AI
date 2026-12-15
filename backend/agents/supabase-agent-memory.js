@@ -1,3 +1,5 @@
+import { AgentController } from "./agent-engine.js";
+
 function mapEntry(entry) {
   return {
     id: entry.id,
@@ -57,4 +59,12 @@ export function createSupabaseAgentMemory({ client, userId, hasConsent } = {}) {
       return await this.search({ namespace, limit });
     }
   });
+}
+
+/** Creates an AgentController whose memory is bound to one authenticated user. */
+export function createSupabaseBackedAgentController({
+  client, userId, hasConsent, ...controllerOptions
+} = {}) {
+  const memory = createSupabaseAgentMemory({ client, userId, hasConsent });
+  return new AgentController({ ...controllerOptions, memory });
 }
