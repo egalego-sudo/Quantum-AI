@@ -390,7 +390,7 @@ export function solveQuadraticEquation({ a, b, c } = {}) {
     : [q / qa, qc / q];
   const ordered = roots.map(value => {
     if (!Number.isFinite(value)) fail("Quadratic root is outside the supported numeric range.");
-    return value;
+    return Object.is(value, -0) ? 0 : value;
   }).sort((left, right) => left - right);
   return {
     kind: "quadratic_equation", degree: 2,
