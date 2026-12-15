@@ -721,7 +721,7 @@ const server = http.createServer(async (req, res) => {
   if (!isSystemRoute && !isQuantumRoute && !isAgentRoute && !isSolverRoute && !isAuthRoute && !isMemoryRoute && !isAdminRoleRoute && !(req.method === "POST" && ["/v1/generate", "/v1/analyze", "/v1/research"].includes(pathname))) {
     return send(res, 404, { error: "Not found" }, requestOrigin);
   }
-  if ((isSystemRoute && req.method !== "GET") || (isSolverRoute && req.method !== "POST")) {
+  if ((isSystemRoute && req.method !== "GET") || (isSolverRoute && (pathname === "/v1/solve/science/formulas" ? req.method !== "GET" : req.method !== "POST"))) {
     return send(res, 405, { error: "Method not allowed" }, requestOrigin);
   }
   if (isAuthRoute) {
