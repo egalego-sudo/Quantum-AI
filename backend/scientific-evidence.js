@@ -13,7 +13,9 @@ const STUDY_TYPES = new Set([
 ]);
 
 function fail(message) {
-  throw new TypeError(message);
+  const error = new TypeError(message);
+  error.statusCode = 400;
+  throw error;
 }
 
 function safeText(value, field, max) {
