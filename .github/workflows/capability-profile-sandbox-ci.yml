@@ -226,26 +226,52 @@ jobs:
           export PATH="$SDK_ROOT/platform-tools:$SDK_ROOT/emulator:$PATH"
           echo "$SDK_ROOT/platform-tools" >> "$GITHUB_PATH"
           echo "$SDK_ROOT/emulator" >> "$GITHUB_PATH"
-          if [ -e /dev/kvm ]; then ACCEL=on; else ACCEL=off; fi
-          echo "Android emulator acceleration: $ACCEL"
-          nohup "$SDK_ROOT/emulator/emulator" -avd quantum-ci-api35 -accel "$ACCEL" -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -no-snapshot -port 5554 >/tmp/quantum-emulator.log 2>&1 &
-          adb start-server
-          if ! timeout 180 adb -s emulator-5554 wait-for-device; then
-            echo "Emulator did not register with ADB."
-            adb devices -l || true
-            cat /tmp/quantum-emulator.log || true
+          echo "Runner identity: $(id)"
+          if [ ! -e /dev/kvm ]; then
+            echo "::error::KVM device /dev/kvm is missing; refusing an extremely slow software-emulation fallback."
+            ls -la /dev/kvm /dev 2>&1 | tail -n 40 || true
             exit 1
           fi
-          for attempt in $(seq 1 90); do
-            if [ "$(adb -s emulator-5554 shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = "1" ]; then
+          if [ ! -r /dev/kvm ] || [ ! -w /dev/kvm ]; then
+            echo "::error::KVM exists but the runner user cannot read/write it."
+            ls -l /dev/kvm || true
+            exit 1
+          fi
+          echo "KVM acceleration: available and accessible"
+          nohup "$SDK_ROOT/emulator/emulator" -avd quantum-ci-api35 -accel on -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -no-snapshot -port 5554 >/tmp/quantum-emulator.log 2>&1 &
+          EMULATOR_PID=$!
+          echo "Emulator PID: $EMULATOR_PID"
+          adb start-server
+          if ! timeout 180 adb -s emulator-5554 wait-for-device; then
+            echo "::error::Emulator did not register with ADB within 180 seconds."
+            adb devices -l || true
+            tail -n 250 /tmp/quantum-emulator.log || true
+            exit 1
+          fi
+          for attempt in $(seq 1 150); do
+            BOOT_STATE="$(adb -s emulator-5554 shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' || true)"
+            if [ "$BOOT_STATE" = "1" ]; then
+              echo "Android boot completed after approximately $((attempt * 2)) seconds."
               adb -s emulator-5554 shell settings put global window_animation_scale 0
               adb -s emulator-5554 shell settings put global transition_animation_scale 0
               adb -s emulator-5554 shell settings put global animator_duration_scale 0
               exit 0
             fi
+            if ! kill -0 "$EMULATOR_PID" 2>/dev/null; then
+              echo "::error::Emulator process exited before Android finished booting."
+              break
+            fi
             sleep 2
           done
-          cat /tmp/quantum-emulator.log
+          echo "::error::Android did not report sys.boot_completed=1 within 300 seconds."
+          echo "--- ADB devices ---"
+          adb devices -l || true
+          echo "--- Emulator properties ---"
+          adb -s emulator-5554 shell getprop 2>&1 | tail -n 100 || true
+          echo "--- Emulator process log ---"
+          tail -n 300 /tmp/quantum-emulator.log || true
+          echo "--- Android logcat ---"
+          adb -s emulator-5554 logcat -d -t 300 2>&1 | tail -n 300 || true
           exit 1
 
       - name: Run Android instrumentation suite on emulator
