@@ -4,6 +4,7 @@ import {
   evaluatePropositionalLogic,
   solveLinearEquation,
   solveMathExpression,
+  solveQuadraticEquation,
   verifyPropositionalArgument
 } from "./math-logic-engine.js";
 
@@ -58,4 +59,23 @@ test("logic parser enforces input, token and variable limits", () => {
   assert.throws(() => evaluatePropositionalLogic("P Q"), /Unexpected token/);
   assert.throws(() => evaluatePropositionalLogic("A & B & C & D & E & F & G & H & I"), /8 distinct variables/);
   assert.throws(() => evaluatePropositionalLogic("P &"), /ended unexpectedly|Expected/);
+});
+
+test("quadratic solver handles two real, repeated and complex roots", () => {
+  const two = solveQuadraticEquation({ a: 1, b: -3, c: 2 });
+  assert.equal(two.status, "two_real_roots");
+  assert.deepEqual(two.roots, [1, 2]);
+  const repeated = solveQuadraticEquation({ a: 1, b: -2, c: 1 });
+  assert.equal(repeated.status, "repeated_real_root");
+  assert.deepEqual(repeated.roots, [1]);
+  const complex = solveQuadraticEquation({ a: 1, b: 0, c: 1 });
+  assert.equal(complex.status, "complex_roots");
+  assert.equal(complex.roots[0].real, 0);
+  assert.equal(complex.roots[0].imaginary, 1);
+});
+
+test("quadratic solver falls back to linear and rejects unsafe coefficients", () => {
+  assert.equal(solveQuadraticEquation({ a: 0, b: 2, c: -8 }).value, 4);
+  assert.equal(solveQuadraticEquation({ a: 0, b: 0, c: 1 }).status, "no_solution");
+  assert.throws(() => solveQuadraticEquation({ a: 1, b: 2, c: NaN }), /finite numbers/);
 });
