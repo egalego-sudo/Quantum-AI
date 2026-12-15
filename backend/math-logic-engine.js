@@ -4,7 +4,9 @@ const MAX_TOKENS = 256;
 const MAX_LOGIC_VARIABLES = 8;
 
 function fail(message) {
-  throw new TypeError(message);
+  const error = new TypeError(message);
+  error.statusCode = 400;
+  throw error;
 }
 
 function tokenizeMath(source, allowVariable) {
