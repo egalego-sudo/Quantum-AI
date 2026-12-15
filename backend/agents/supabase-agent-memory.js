@@ -32,6 +32,11 @@ export function createSupabaseAgentMemory({ client, userId, hasConsent } = {}) {
     }
   }
 
+  const searchMemory = async ({ namespace = "agents", query = "", limit = 10 } = {}) => {
+    const rows = await client.search(userId, { namespace, query, limit });
+    return rows.map(mapEntry);
+  };
+
   return Object.freeze({
     persistent: true,
     async remember({ key, value, namespace = "agents", tags = [] } = {}) {
@@ -43,12 +48,11 @@ export function createSupabaseAgentMemory({ client, userId, hasConsent } = {}) {
       const row = await client.get(userId, { key, namespace });
       return row ? mapEntry(row) : null;
     },
-    async search({ namespace = "agents", query = "", limit = 10 } = {}) {
-      const rows = await client.search(userId, { namespace, query, limit });
-      return rows.map(mapEntry);
+    async search(options = {}) {
+      return await searchMemory(options);
     },
-    async searchText({ namespace = "agents", query = "", limit = 10 } = {}) {
-      return await this.search({ namespace, query, limit });
+    async searchText(options = {}) {
+      return await searchMemory(options);
     },
     async forget({ key, namespace = "agents" } = {}) {
       await assertConsent();
@@ -56,7 +60,7 @@ export function createSupabaseAgentMemory({ client, userId, hasConsent } = {}) {
       return row ? client.remove(userId, row.id) : false;
     },
     async snapshot({ namespace = "agents", limit = 20 } = {}) {
-      return await this.search({ namespace, limit });
+      return await searchMemory({ namespace, limit });
     }
   });
 }
