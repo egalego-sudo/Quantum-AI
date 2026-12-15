@@ -3,20 +3,30 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { createSupabaseMemory } from "./supabase-memory.js";
 import { createSupabaseBackedAgentController } from "./agents/supabase-agent-memory.js";
+import { assertSupabaseTestProject } from "./test-environment-safety.js";
 
-const enabled = process.env.RUN_SUPABASE_MEMORY_INTEGRATION === "1" &&
-  Boolean(process.env.SUPABASE_URL) &&
-  Boolean(process.env.SUPABASE_SERVICE_ROLE_KEY) &&
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(process.env.SUPABASE_TEST_USER_ID || "");
+const enabled = process.env.RUN_SUPABASE_MEMORY_INTEGRATION === "1";
+const userId = process.env.SUPABASE_TEST_USER_ID || "";
 
-test("real Supabase memory round-trips one opt-in user-scoped record", {
-  skip: !enabled && "requires explicit RUN_SUPABASE_MEMORY_INTEGRATION=1 and a dedicated SUPABASE_TEST_USER_ID"
-}, async () => {
-  const client = createSupabaseMemory({
+function configuredTestClient() {
+  assertSupabaseTestProject({
+    url: process.env.SUPABASE_URL,
+    testProjectRef: process.env.SUPABASE_TEST_PROJECT_REF,
+    productionProjectRef: process.env.SUPABASE_PRODUCTION_PROJECT_REF
+  });
+  assert.ok(process.env.SUPABASE_SERVICE_ROLE_KEY, "Supabase service-role credential is required.");
+  assert.match(userId, /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i,
+    "A dedicated Supabase test user UUID is required.");
+  return createSupabaseMemory({
     url: process.env.SUPABASE_URL,
     serviceRoleKey: process.env.SUPABASE_SERVICE_ROLE_KEY
   });
-  const userId = process.env.SUPABASE_TEST_USER_ID;
+}
+
+test("real Supabase memory round-trips one opt-in user-scoped record", {
+  skip: !enabled && "requires explicit RUN_SUPABASE_MEMORY_INTEGRATION=1"
+}, async () => {
+  const client = configuredTestClient();
   const key = "ci-memory-" + randomUUID();
   const value = { suite: "supabase-memory-integration", marker: randomUUID() };
   let savedId = null;
@@ -39,13 +49,9 @@ test("real Supabase memory round-trips one opt-in user-scoped record", {
 });
 
 test("real Supabase-backed AgentController writes and recalls under the signed-in user", {
-  skip: !enabled && "requires explicit RUN_SUPABASE_MEMORY_INTEGRATION=1 and a dedicated SUPABASE_TEST_USER_ID"
+  skip: !enabled && "requires explicit RUN_SUPABASE_MEMORY_INTEGRATION=1"
 }, async () => {
-  const client = createSupabaseMemory({
-    url: process.env.SUPABASE_URL,
-    serviceRoleKey: process.env.SUPABASE_SERVICE_ROLE_KEY
-  });
-  const userId = process.env.SUPABASE_TEST_USER_ID;
+  const client = configuredTestClient();
   const key = "ci-agent-memory-" + randomUUID();
   const controller = createSupabaseBackedAgentController({
     client, userId, hasConsent: async authenticatedUserId => authenticatedUserId === userId

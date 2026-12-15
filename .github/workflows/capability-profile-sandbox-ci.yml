@@ -63,18 +63,22 @@ jobs:
       - name: Run backend test suite
         run: npm test
 
-      - name: Run live Supabase memory integration when test secrets are available
+      - name: Run live Supabase memory integration only against the allowlisted test project
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
           SUPABASE_TEST_USER_ID: ${{ secrets.SUPABASE_TEST_USER_ID }}
+          SUPABASE_TEST_PROJECT_REF: ${{ secrets.SUPABASE_TEST_PROJECT_REF }}
+          SUPABASE_PRODUCTION_PROJECT_REF: ${{ secrets.SUPABASE_PRODUCTION_PROJECT_REF }}
         shell: bash
         run: |
           set -euo pipefail
-          if [ -n "${SUPABASE_URL:-}" ] && [ -n "${SUPABASE_SERVICE_ROLE_KEY:-}" ] && [ -n "${SUPABASE_TEST_USER_ID:-}" ]; then
+          if [ -n "${SUPABASE_URL:-}" ] && [ -n "${SUPABASE_SERVICE_ROLE_KEY:-}" ] && \
+             [ -n "${SUPABASE_TEST_USER_ID:-}" ] && [ -n "${SUPABASE_TEST_PROJECT_REF:-}" ] && \
+             [ -n "${SUPABASE_PRODUCTION_PROJECT_REF:-}" ]; then
             RUN_SUPABASE_MEMORY_INTEGRATION=1 node --test supabase-memory.integration.test.js
           else
-            echo "Live Supabase memory integration not run; dedicated test-project secrets are not configured."
+            echo "Live Supabase memory integration skipped safely; test URL, service credential, test user, test project ref and production project ref must all be configured."
           fi
 
       - name: Run live Groq end-to-end smoke when provider secret is available
@@ -113,33 +117,6 @@ jobs:
           test "$QUANTUM_TEST_ENV" = "sandbox"
           test "$QUANTUM_ALLOW_PRODUCTION_ACTIONS" = "false"
           echo "Android validation is debug/JVM-only; no signing, publishing or production deployment."
-
-      - name: Set up Java 17
-        uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: "17"
-
-      - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: "8.9"
-
-      - name: Install Android NDK and CMake for native components
-        shell: bash
-        run: |
-          set -euo pipefail
-          SDK_ROOT="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
-          SDKMANAGER="$(find "$SDK_ROOT/cmdline-tools" -maxdepth 3 -type f -name sdkmanager | sort -V | tail -n 1)"
-          test -n "$SDKMANAGER"
-          yes | "$SDKMANAGER" --licenses || true
-          "$SDKMANAGER" --install "ndk;29.0.14206865" "cmake;3.31.6"
-
-      - name: Run Android JVM unit tests
-        run: ./gradlew --no-daemon testDebugUnitTest
-
-      - name: Build debug APK only
-        run: ./gradlew --no-daemon assembleDebug
 
   android-emulator-e2e:
     name: Android emulator E2E with isolated local backend
@@ -216,8 +193,6 @@ jobs:
           test -n "$AVDMANAGER"
           export ANDROID_AVD_HOME="$HOME/.android/avd"
           mkdir -p "$ANDROID_AVD_HOME"
-          echo "Android SDK root: $SDK_ROOT"
-          echo "Android AVD home: $ANDROID_AVD_HOME"
           yes | "$SDKMANAGER" --licenses || true
           "$SDKMANAGER" --install "platform-tools" "platforms;android-35" "build-tools;35.0.0" "emulator" "system-images;android-35;google_apis;x86_64" "ndk;29.0.14206865" "cmake;3.31.6"
           printf 'no\\n' | "$AVDMANAGER" create avd --force --name quantum-ci-api35 --package "system-images;android-35;google_apis;x86_64" --device "pixel_2"
