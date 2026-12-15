@@ -39,6 +39,20 @@ export function createSupabaseMemory({ url, serviceRoleKey, fetchImpl = fetch } 
       });
       return Array.isArray(rows) ? rows[0] ?? null : null;
     },
+    async get(userId, { key, namespace = "default" } = {}) {
+      if (!userId) fail("Authenticated user is required.", 401);
+      const safeKey = safeText(key, 160), safeNamespace = safeText(namespace, 80);
+      if (!safeKey || !safeNamespace) fail("Memory key and namespace are required.");
+      const params = new URLSearchParams({
+        user_id: "eq." + userId,
+        namespace: "eq." + safeNamespace,
+        entry_key: "eq." + safeKey,
+        select: "id,namespace,entry_key,content,tags,created_at,updated_at",
+        limit: "1"
+      });
+      const rows = await request("/rest/v1/user_memory_entries?" + params.toString());
+      return Array.isArray(rows) ? rows[0] ?? null : null;
+    },
     async search(userId, { namespace, query = "", limit = 10 } = {}) {
       if (!userId) fail("Authenticated user is required.", 401);
       const safeLimit = Number.isFinite(Number(limit)) ? Math.max(1, Math.min(20, Math.floor(Number(limit)))) : 10;
