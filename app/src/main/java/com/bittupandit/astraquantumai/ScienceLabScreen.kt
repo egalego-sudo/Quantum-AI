@@ -66,7 +66,7 @@ import io.noties.markwon.ext.tables.TablePlugin
 
 
 @Composable
-internal fun ScienceLabScreen() {
+internal fun ScienceLabScreen(backend: String = "") {
     var reaction by remember { mutableStateOf("H2 + O2 -> H2O") }
     var reactionResult by remember { mutableStateOf("") }
     var chemicalFormula by remember { mutableStateOf("H2O") }
@@ -77,6 +77,10 @@ internal fun ScienceLabScreen() {
     var quadraticB by remember { mutableStateOf("-3") }
     var quadraticC by remember { mutableStateOf("2") }
     var mathResult by remember { mutableStateOf("") }
+    var logicExpression by remember { mutableStateOf("P -> P") }
+    var logicResult by remember { mutableStateOf("") }
+    var logicBusy by remember { mutableStateOf(false) }
+    val solverScope = rememberCoroutineScope()
     var forceMass by remember { mutableStateOf("5") }
     var forceAcceleration by remember { mutableStateOf("9.8") }
     var physicsResult by remember { mutableStateOf("") }
@@ -106,6 +110,41 @@ internal fun ScienceLabScreen() {
     ) {
         Text("QUANTUM AI UNIVERSAL SCIENCE LAB", color = white, fontSize = 18.sp, fontWeight = FontWeight.Black)
         Text("सूत्र, गणना और जाँच योग्य परिणाम। यह शुरुआती वैज्ञानिक टूलकिट है, सभी विज्ञानों का पूर्ण डेटाबेस नहीं।", color = muted, fontSize = 12.sp)
+        Card(colors = CardDefaults.cardColors(containerColor = charcoal)) {
+            Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("FORMAL LOGIC · AUTHENTICATED BACKEND SOLVER", color = mint, fontWeight = FontWeight.Bold)
+                OutlinedTextField(
+                    logicExpression,
+                    { logicExpression = it; logicResult = "" },
+                    Modifier.fillMaxWidth(),
+                    label = { Text("Propositional logic expression") },
+                    minLines = 2
+                )
+                Button(
+                    enabled = backend.isNotBlank() && logicExpression.isNotBlank() && !logicBusy,
+                    onClick = {
+                        val submitted = logicExpression
+                        logicBusy = true
+                        logicResult = ""
+                        solverScope.launch {
+                            logicResult = withContext(Dispatchers.IO) {
+                                BackendSolverClient.evaluateLogic(backend, submitted)
+                            }
+                            logicBusy = false
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text(if (logicBusy) "Truth table बन रही है…" else "Backend truth table जाँचें") }
+                if (logicResult.isNotBlank()) SelectionContainer {
+                    Text(logicResult, color = white, fontSize = 11.sp)
+                }
+                Text(
+                    "समर्थित: propositions, ! / ¬, & / ∧, | / ∨, -> / →, <-> / ↔ और parentheses; अधिकतम 8 variables। यह सीमित formal propositional logic है, प्राकृतिक भाषा का पूर्ण तर्क-विश्लेषण नहीं।",
+                    color = muted,
+                    fontSize = 10.sp
+                )
+            }
+        }
         Card(colors = CardDefaults.cardColors(containerColor = charcoal)) {
             Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("CHEMISTRY · REACTION BALANCER", color = mint, fontWeight = FontWeight.Bold)
