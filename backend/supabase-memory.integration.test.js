@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { createSupabaseMemory } from "./supabase-memory.js";
+import { createSupabaseBackedAgentController } from "./agents/supabase-agent-memory.js";
 
 const enabled = process.env.RUN_SUPABASE_MEMORY_INTEGRATION === "1" &&
   Boolean(process.env.SUPABASE_URL) &&
@@ -34,5 +35,34 @@ test("real Supabase memory round-trips one opt-in user-scoped record", {
     assert.equal(await client.get(userId, { key, namespace: "ci-integration" }), null);
   } finally {
     if (savedId) await client.remove(userId, savedId);
+  }
+});
+
+test("real Supabase-backed AgentController writes and recalls under the signed-in user", {
+  skip: !enabled && "requires explicit RUN_SUPABASE_MEMORY_INTEGRATION=1 and a dedicated SUPABASE_TEST_USER_ID"
+}, async () => {
+  const client = createSupabaseMemory({
+    url: process.env.SUPABASE_URL,
+    serviceRoleKey: process.env.SUPABASE_SERVICE_ROLE_KEY
+  });
+  const userId = process.env.SUPABASE_TEST_USER_ID;
+  const key = "ci-agent-memory-" + randomUUID();
+  const controller = createSupabaseBackedAgentController({
+    client, userId, hasConsent: async authenticatedUserId => authenticatedUserId === userId
+  });
+  controller.registerAgent("ci_memory_worker", async ({ task }, context) => {
+    await context.memory.remember({ key, namespace: "ci-agent-integration", value: task.description });
+    return (await context.memory.recall({ key, namespace: "ci-agent-integration" })).value;
+  }, { capabilities: ["memory"] });
+  try {
+    const result = await controller.run([{
+      id: "persist-memory", agent: "ci_memory_worker",
+      description: "verified durable AgentController memory", requiredCapabilities: ["memory"]
+    }]);
+    assert.equal(result.summary.completed, 1);
+    assert.equal(result.tasks[0].result, "verified durable AgentController memory");
+  } finally {
+    const row = await client.get(userId, { key, namespace: "ci-agent-integration" });
+    if (row) await client.remove(userId, row.id);
   }
 });
