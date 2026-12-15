@@ -1,6 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { buildCapabilityInstructions, selectCapabilityProfiles } from "./capability-specialization.js";
+import {
+  buildUniversalCapabilityInstructions,
+  selectUniversalCapabilityProfiles
+} from "./universal-capability-profiles.js";
 
 test("enables evidence-based study for explicit English research requests", () => {
   const prompt = "Create an evidence-based literature review with peer-reviewed sources and citations";
@@ -64,11 +68,6 @@ test("standalone ambiguous technology words do not select language profiles", ()
     assert.equal(profiles.includes("swift"), false, word);
   }
 });
-
-import {
-  buildUniversalCapabilityInstructions,
-  selectUniversalCapabilityProfiles
-} from "./universal-capability-profiles.js";
 
 test("universal RAG profile is selected and instructed only once", () => {
   const prompt = "Build RAG retrieval augmented vector database and AI memory";
