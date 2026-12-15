@@ -130,3 +130,103 @@ jobs:
 
       - name: Build debug APK only
         run: ./gradlew --no-daemon assembleDebug
+
+  android-emulator-e2e:
+    name: Android emulator E2E with isolated local backend
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      NODE_ENV: test
+      QUANTUM_TEST_ENV: sandbox
+      QUANTUM_ALLOW_PRODUCTION_ACTIONS: "false"
+    steps:
+      - name: Checkout isolated branch
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Enforce emulator sandbox safety gate
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REF" = "refs/heads/fix/capability-profile-audit"
+          test "$NODE_ENV" = "test"
+          test "$QUANTUM_TEST_ENV" = "sandbox"
+          test "$QUANTUM_ALLOW_PRODUCTION_ACTIONS" = "false"
+          echo "Emulator tests use only the local sandbox backend."
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+
+      - name: Install backend dependencies
+        working-directory: backend
+        run: npm ci --ignore-scripts
+
+      - name: Start isolated local backend
+        working-directory: backend
+        shell: bash
+        run: |
+          set -euo pipefail
+          nohup env PORT=8080 NODE_ENV=test QUANTUM_TEST_ENV=sandbox \
+            QUANTUM_ALLOW_PRODUCTION_ACTIONS=false \
+            APP_ACCESS_TOKENS=quantum-ci-agent-e2e-token-2026-only \
+            GROQ_API_KEY= RATE_LIMIT_STORE=memory \
+            node server.js >/tmp/quantum-agent-e2e-backend.log 2>&1 &
+          for attempt in $(seq 1 60); do
+            if curl --fail --silent http://127.0.0.1:8080/health >/dev/null; then
+              echo "Local sandbox backend is healthy."
+              exit 0
+            fi
+            sleep 1
+          done
+          cat /tmp/quantum-agent-e2e-backend.log
+          exit 1
+
+      - name: Install Android emulator and API 35 system image
+        shell: bash
+        run: |
+          set -euo pipefail
+          SDK_ROOT="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          SDKMANAGER="$(find "$SDK_ROOT/cmdline-tools" -maxdepth 3 -type f -name sdkmanager | sort -V | tail -n 1)"
+          AVDMANAGER="$(find "$SDK_ROOT/cmdline-tools" -maxdepth 3 -type f -name avdmanager | sort -V | tail -n 1)"
+          test -n "$SDKMANAGER"
+          test -n "$AVDMANAGER"
+          yes | "$SDKMANAGER" --licenses || true
+          "$SDKMANAGER" --install "platform-tools" "platforms;android-35" "build-tools;35.0.0" "emulator" "system-images;android-35;google_apis;x86_64" "ndk;29.0.14206865" "cmake;3.31.6"
+          echo "no" | "$AVDMANAGER" create avd --force --name quantum-ci-api35 --package "system-images;android-35;google_apis;x86_64" --device "pixel_2"
+
+      - name: Boot isolated Android emulator
+        shell: bash
+        run: |
+          set -euo pipefail
+          SDK_ROOT="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          nohup "$SDK_ROOT/emulator/emulator" -avd quantum-ci-api35 -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -no-snapshot -port 5554 >/tmp/quantum-emulator.log 2>&1 &
+          adb start-server
+          adb -s emulator-5554 wait-for-device
+          for attempt in $(seq 1 90); do
+            if [ "$(adb -s emulator-5554 shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = "1" ]; then
+              adb -s emulator-5554 shell settings put global window_animation_scale 0
+              adb -s emulator-5554 shell settings put global transition_animation_scale 0
+              adb -s emulator-5554 shell settings put global animator_duration_scale 0
+              exit 0
+            fi
+            sleep 2
+          done
+          cat /tmp/quantum-emulator.log
+          exit 1
+
+      - name: Run Android instrumentation suite on emulator
+        run: ./gradlew --no-daemon connectedDebugAndroidTest
