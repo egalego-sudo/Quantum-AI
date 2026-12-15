@@ -64,21 +64,31 @@ jobs:
         run: npm test
 
       - name: Run live Supabase memory integration when test secrets are available
-        if: ${{ secrets.SUPABASE_URL != '' && secrets.SUPABASE_SERVICE_ROLE_KEY != '' && secrets.SUPABASE_TEST_USER_ID != '' }}
         env:
-          RUN_SUPABASE_MEMORY_INTEGRATION: "1"
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
           SUPABASE_TEST_USER_ID: ${{ secrets.SUPABASE_TEST_USER_ID }}
-        run: node --test supabase-memory.integration.test.js
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ -n "${SUPABASE_URL:-}" ] && [ -n "${SUPABASE_SERVICE_ROLE_KEY:-}" ] && [ -n "${SUPABASE_TEST_USER_ID:-}" ]; then
+            RUN_SUPABASE_MEMORY_INTEGRATION=1 node --test supabase-memory.integration.test.js
+          else
+            echo "Live Supabase memory integration not run; dedicated test-project secrets are not configured."
+          fi
 
       - name: Run live Groq end-to-end smoke when provider secret is available
-        if: ${{ secrets.GROQ_API_KEY != '' }}
         env:
-          QUANTUM_LIVE_PROVIDER_TESTS: "1"
           GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
           GROQ_MODEL: openai/gpt-oss-20b
-        run: node --test groq-live.integration.test.js
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ -n "${GROQ_API_KEY:-}" ]; then
+            QUANTUM_LIVE_PROVIDER_TESTS=1 node --test groq-live.integration.test.js
+          else
+            echo "Live Groq request not run; GROQ_API_KEY Actions secret is not configured."
+          fi
 
   android-sandbox-build:
     name: Android JVM tests and debug build in isolated sandbox
