@@ -226,9 +226,16 @@ jobs:
           export PATH="$SDK_ROOT/platform-tools:$SDK_ROOT/emulator:$PATH"
           echo "$SDK_ROOT/platform-tools" >> "$GITHUB_PATH"
           echo "$SDK_ROOT/emulator" >> "$GITHUB_PATH"
-          nohup "$SDK_ROOT/emulator/emulator" -avd quantum-ci-api35 -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -no-snapshot -port 5554 >/tmp/quantum-emulator.log 2>&1 &
+          if [ -e /dev/kvm ]; then ACCEL=on; else ACCEL=off; fi
+          echo "Android emulator acceleration: $ACCEL"
+          nohup "$SDK_ROOT/emulator/emulator" -avd quantum-ci-api35 -accel "$ACCEL" -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -no-snapshot -port 5554 >/tmp/quantum-emulator.log 2>&1 &
           adb start-server
-          adb -s emulator-5554 wait-for-device
+          if ! timeout 180 adb -s emulator-5554 wait-for-device; then
+            echo "Emulator did not register with ADB."
+            adb devices -l || true
+            cat /tmp/quantum-emulator.log || true
+            exit 1
+          fi
           for attempt in $(seq 1 90); do
             if [ "$(adb -s emulator-5554 shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = "1" ]; then
               adb -s emulator-5554 shell settings put global window_animation_scale 0
