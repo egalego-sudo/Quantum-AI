@@ -51,4 +51,23 @@ internal object BackendSolverClient {
             "POST",
             JSONObject().put("claim", claim).put("studies", studies)
         )
+    fun solveQuadratic(baseUrl: String, a: Double, b: Double, c: Double): String =
+        quantumApiRequest(
+            baseUrl,
+            "/v1/solve/math",
+            "POST",
+            JSONObject().put("quadratic", JSONObject().put("a", a).put("b", b).put("c", c))
+        )
+
+    fun solveScience(baseUrl: String, formula: String, inputs: JSONObject): String =
+        quantumApiRequest(
+            baseUrl,
+            "/v1/solve/science",
+            "POST",
+            JSONObject().put("formula", formula).put("inputs", inputs)
+        )
+
+    fun listScientificSolvers(baseUrl: String): String =
+        quantumApiRequest(baseUrl, "/v1/solve/science/formulas", "GET")
+
 }
