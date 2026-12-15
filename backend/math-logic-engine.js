@@ -355,3 +355,48 @@ export function verifyPropositionalArgument({ premises, conclusion } = {}) {
     truthTable: rows
   };
 }
+
+/** Solves ax² + bx + c = 0 with stable, bounded numeric handling. */
+export function solveQuadraticEquation({ a, b, c } = {}) {
+  const coefficients = [a, b, c].map(Number);
+  if (coefficients.some(value => !Number.isFinite(value) || Math.abs(value) > 1e100)) {
+    fail("Quadratic coefficients must be finite numbers within the supported range.");
+  }
+  const [qa, qb, qc] = coefficients;
+  if (qa === 0) {
+    const linear = solveLinearEquation(qb + "*x + (" + qc + ") = 0");
+    return { ...linear, kind: "polynomial_equation", degree: linear.status === "solved" ? 1 : 0 };
+  }
+  const discriminant = qb * qb - 4 * qa * qc;
+  if (!Number.isFinite(discriminant)) fail("Quadratic discriminant is outside the supported numeric range.");
+  const denominator = 2 * qa;
+  if (discriminant < 0) {
+    const real = -qb / denominator;
+    const imaginary = Math.sqrt(-discriminant) / Math.abs(denominator);
+    return {
+      kind: "quadratic_equation", degree: 2, status: "complex_roots",
+      discriminant, roots: [
+        { real, imaginary }, { real, imaginary: -imaginary }
+      ],
+      formatted: "x = " + formatNumber(real) + " ± " + formatNumber(imaginary) + "i",
+      verification: "Roots are computed from the quadratic formula; complex conjugate pair."
+    };
+  }
+  const root = Math.sqrt(discriminant);
+  // The q-form avoids catastrophic cancellation for one root.
+  const q = -0.5 * (qb + (qb >= 0 ? root : -root));
+  const roots = discriminant === 0 ? [-qb / denominator]
+    : q === 0 ? [(-qb - root) / denominator, (-qb + root) / denominator]
+    : [q / qa, qc / q];
+  const ordered = roots.map(value => {
+    if (!Number.isFinite(value)) fail("Quadratic root is outside the supported numeric range.");
+    return value;
+  }).sort((left, right) => left - right);
+  return {
+    kind: "quadratic_equation", degree: 2,
+    status: discriminant === 0 ? "repeated_real_root" : "two_real_roots",
+    discriminant, roots: ordered,
+    formatted: "x = " + ordered.map(formatNumber).join(", "),
+    verification: "Roots are computed using a numerically stable quadratic formula."
+  };
+}
