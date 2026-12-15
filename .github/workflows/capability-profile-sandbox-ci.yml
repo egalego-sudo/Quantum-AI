@@ -1,0 +1,57 @@
+name: QUANTUM AI Capability Profile Sandbox Tests
+
+on:
+  push:
+    branches:
+      - fix/capability-profile-audit
+    paths:
+      - "backend/**"
+      - ".github/workflows/capability-profile-sandbox-ci.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: quantum-capability-profile-sandbox-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend-sandbox-tests:
+    name: Backend tests in isolated sandbox
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    env:
+      NODE_ENV: test
+      QUANTUM_TEST_ENV: sandbox
+      QUANTUM_ALLOW_PRODUCTION_ACTIONS: "false"
+    steps:
+      - name: Enforce test-environment safety gate
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REF" = "refs/heads/fix/capability-profile-audit"
+          test "$NODE_ENV" = "test"
+          test "$QUANTUM_TEST_ENV" = "sandbox"
+          test "$QUANTUM_ALLOW_PRODUCTION_ACTIONS" = "false"
+          echo "Safety gate passed: isolated branch tests only; production actions disabled."
+
+      - name: Checkout isolated branch
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Show runtime versions
+        run: node --version && npm --version
+
+      - name: Install backend dependencies without lifecycle scripts
+        run: npm ci --ignore-scripts
+
+      - name: Run backend test suite
+        run: npm test
