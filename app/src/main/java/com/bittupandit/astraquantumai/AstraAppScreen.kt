@@ -1177,9 +1177,36 @@ internal fun AstraApp(
                                                 }
                                                 if (execution.isSuccess) {
                                                     val actionResult = execution.getOrThrow()
-                                                    if (agentActionType == "save_note") addProject(agentActionValue)
-                                                    agentPreviewStatus = "Backend पुष्टि सफल · Agent Engine ${engineSummary?.optInt("completed")}/${engineSummary?.optInt("total")} validation tasks · $actionResult"
-                                                    Toast.makeText(context, "पुष्टि दर्ज · $actionResult", Toast.LENGTH_LONG).show()
+                                                    var cloudMemoryNotice = ""
+                                                    if (agentActionType == "save_note") {
+                                                        addProject(agentActionValue)
+                                                        if (cloudMemoryOptIn && AppSecurity.accessToken.isNotBlank()) {
+                                                            val cloudKey = "agent-note-" + java.util.UUID.randomUUID().toString()
+                                                            val cloudSave = runCatching {
+                                                                withContext(Dispatchers.IO) {
+                                                                    accountApiRequest(
+                                                                        backend,
+                                                                        "/v1/memory",
+                                                                        "POST",
+                                                                        JSONObject()
+                                                                            .put("key", cloudKey)
+                                                                            .put("namespace", "agent-actions")
+                                                                            .put("value", agentActionValue)
+                                                                            .put("tags", org.json.JSONArray().put("agent-confirmed"))
+                                                                            .put("consent", true),
+                                                                        AppSecurity.accessToken
+                                                                    )
+                                                                }
+                                                            }
+                                                            cloudMemoryNotice = if (cloudSave.isSuccess) {
+                                                                " · Agent Memory Cloud में भी सुरक्षित"
+                                                            } else {
+                                                                " · Cloud Memory sync नहीं हुई: " + (cloudSave.exceptionOrNull()?.message ?: "अज्ञात त्रुटि")
+                                                            }
+                                                        }
+                                                    }
+                                                    agentPreviewStatus = "Backend पुष्टि सफल · Agent Engine ${engineSummary?.optInt("completed")}/${engineSummary?.optInt("total")} validation tasks · $actionResult$cloudMemoryNotice"
+                                                    Toast.makeText(context, "पुष्टि दर्ज · $actionResult$cloudMemoryNotice", Toast.LENGTH_LONG).show()
                                                 } else {
                                                     agentPreviewStatus = "Backend पुष्टि दर्ज हुई, लेकिन Android कार्रवाई शुरू नहीं हो सकी: " +
                                                         (execution.exceptionOrNull()?.message ?: "अज्ञात त्रुटि")
