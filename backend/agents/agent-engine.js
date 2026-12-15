@@ -192,6 +192,11 @@ export class MultiAgentCommunication {
  */
 export class ToolCallingEngine {
   #tools = new Map();
+  #verifyApproval;
+
+  constructor({ verifyApproval } = {}) {
+    this.#verifyApproval = typeof verifyApproval === "function" ? verifyApproval : null;
+  }
 
   register(name, handler, { description = "", inputSchema = null, requiresApproval = false } = {}) {
     if (!SAFE_TOOL_NAME.test(name) || typeof handler !== "function") {
@@ -208,20 +213,27 @@ export class ToolCallingEngine {
     }));
   }
 
-  async call(name, input, { approved = false, signal } = {}) {
+  async call(name, input, { approvalToken, signal } = {}) {
     const tool = this.#tools.get(name);
     if (!tool) throw new Error("Tool is not allow-listed: " + name);
-    if (tool.requiresApproval && approved !== true) {
-      const error = new Error("This tool requires explicit user approval.");
-      error.code = "APPROVAL_REQUIRED";
-      throw error;
-    }
     if (signal?.aborted) throw new Error("Tool call cancelled.");
     assertPlainObject(input ?? {}, "Tool input");
-    if (tool.inputSchema && typeof tool.inputSchema === "function" && !tool.inputSchema(input ?? {})) {
+    const safeInput = clone(input ?? {});
+    if (tool.inputSchema && typeof tool.inputSchema === "function" && !tool.inputSchema(safeInput)) {
       throw new TypeError("Tool input failed validation.");
     }
-    return await tool.handler(clone(input ?? {}), { signal });
+    if (tool.requiresApproval) {
+      const verified = this.#verifyApproval
+        ? await this.#verifyApproval({ toolName: name, input: clone(safeInput), approvalToken, signal })
+        : false;
+      if (verified !== true) {
+        const error = new Error("This tool requires a host-verified, action-bound user approval token.");
+        error.code = "APPROVAL_REQUIRED";
+        throw error;
+      }
+    }
+    if (signal?.aborted) throw new Error("Tool call cancelled.");
+    return await tool.handler(safeInput, { signal });
   }
 }
 
@@ -248,7 +260,10 @@ export class TaskPlanningEngine {
       if (!id || !agent || !description || ids.has(id)) throw new TypeError("Every task needs a unique ID, agent, and description.");
       ids.add(id);
       const dependsOn = Array.isArray(task.dependsOn) ? [...new Set(task.dependsOn.map(value => boundedText(value, 80)))] : [];
-      return { id, agent, description, dependsOn, input: clone(task.input ?? {}), parallelSafe: task.parallelSafe === true, status: "pending", attempts: 0, result: null, error: null };
+      const requiredCapabilities = Array.isArray(task.requiredCapabilities)
+        ? [...new Set(task.requiredCapabilities.map(value => boundedText(value, 60)).filter(Boolean))]
+        : [];
+      return { id, agent, description, dependsOn, requiredCapabilities, input: clone(task.input ?? {}), parallelSafe: task.parallelSafe === true, status: "pending", attempts: 0, result: null, error: null };
     });
     for (const task of normalized) {
       for (const dependency of task.dependsOn) {
@@ -281,9 +296,10 @@ export class TaskPlanningEngine {
  * log. Parallelism is opt-in per task via parallelSafe=true.
  */
 export class AutonomousExecutionLoop {
-  constructor({ maxSteps = DEFAULT_LIMITS.maxSteps, maxTaskTimeoutMs = DEFAULT_LIMITS.maxTaskTimeoutMs } = {}) {
+  constructor({ maxSteps = DEFAULT_LIMITS.maxSteps, maxTaskTimeoutMs = DEFAULT_LIMITS.maxTaskTimeoutMs, maxTaskAttempts = DEFAULT_LIMITS.maxTaskAttempts } = {}) {
     this.maxSteps = Math.max(1, Math.min(500, Math.floor(maxSteps)));
     this.maxTaskTimeoutMs = Math.max(100, Math.min(120_000, Math.floor(maxTaskTimeoutMs)));
+    this.maxTaskAttempts = Math.max(1, Math.min(6, Math.floor(maxTaskAttempts)));
   }
 
   async run(plan, { executeTask, signal, maxRetriesPerTask = DEFAULT_LIMITS.maxRetriesPerTask, onEvent = () => {} } = {}) {
@@ -296,17 +312,18 @@ export class AutonomousExecutionLoop {
       events.push(record);
       onEvent(clone(record));
     };
-    const retryLimit = Math.max(0, Math.min(5, Math.floor(maxRetriesPerTask)));
+    const retryLimit = Math.min(this.maxTaskAttempts - 1, Math.max(0, Math.min(5, Math.floor(maxRetriesPerTask))));
     const executeOne = async task => {
       if (signal?.aborted) { task.status = "cancelled"; return; }
       task.status = "running";
       while (task.attempts <= retryLimit) {
-        if (++steps > this.maxSteps) {
+        if (steps >= this.maxSteps) {
           task.status = "blocked";
           task.error = "Execution step limit reached.";
           emit({ type: "blocked", taskId: task.id, reason: task.error });
           return;
         }
+        steps++;
         task.attempts++;
         emit({ type: "task_started", taskId: task.id, attempt: task.attempts });
         const controller = new AbortController();
@@ -431,6 +448,17 @@ export class SelfCorrectionLoop {
  * Agent registry and orchestration boundary. Each agent is an explicitly
  * registered function; model calls and privileged tools must be injected.
  */
+function createScopedToolAccess(tools, allowedTools) {
+  const allowlist = new Set(allowedTools);
+  return Object.freeze({
+    list: () => tools.list().filter(tool => allowlist.has(tool.name)),
+    call: async (name, input, options) => {
+      if (!allowlist.has(name)) throw new Error("Agent is not permitted to call tool: " + name);
+      return await tools.call(name, input, options);
+    }
+  });
+}
+
 export class AgentController {
   constructor({ planner = new TaskPlanningEngine(), executor = new AutonomousExecutionLoop(), tools = new ToolCallingEngine(), memory = new SharedMemory(), communication = new MultiAgentCommunication() } = {}) {
     this.planner = planner;
@@ -441,28 +469,45 @@ export class AgentController {
     this.agents = new Map();
   }
 
-  registerAgent(id, handler, { description = "", capabilities = [] } = {}) {
+  registerAgent(id, handler, { description = "", capabilities = [], allowedTools = [] } = {}) {
     const safeId = boundedText(id, 80);
     if (!safeId || typeof handler !== "function") throw new TypeError("Agent ID and handler are required.");
     if (this.agents.has(safeId)) throw new Error("Agent already registered: " + safeId);
-    this.agents.set(safeId, { handler, description: boundedText(description, 300), capabilities: capabilities.slice(0, 30).map(value => boundedText(value, 60)) });
-    const unregisterBus = this.communication.register(safeId, message => handler({ kind: "message", message }, { memory: this.memory, tools: this.tools }));
+    if (!Array.isArray(capabilities) || !Array.isArray(allowedTools)) throw new TypeError("Agent capabilities and allowedTools must be arrays.");
+    const safeCapabilities = [...new Set(capabilities.slice(0, 30).map(value => boundedText(value, 60)).filter(Boolean))];
+    const safeAllowedTools = [...new Set(allowedTools.slice(0, 30).map(value => boundedText(value, 64)).filter(Boolean))];
+    const agent = { handler, description: boundedText(description, 300), capabilities: safeCapabilities, allowedTools: safeAllowedTools };
+    this.agents.set(safeId, agent);
+    const scopedTools = createScopedToolAccess(this.tools, safeAllowedTools);
+    const unregisterBus = this.communication.register(safeId, message => handler({ kind: "message", message }, {
+      memory: this.memory, tools: scopedTools, communication: this.communication
+    }));
     return () => { this.agents.delete(safeId); unregisterBus(); };
   }
 
   listAgents() {
-    return [...this.agents.entries()].map(([id, item]) => ({ id, description: item.description, capabilities: [...item.capabilities] }));
+    return [...this.agents.entries()].map(([id, item]) => ({
+      id, description: item.description, capabilities: [...item.capabilities], allowedTools: [...item.allowedTools]
+    }));
   }
 
   async run(tasks, options = {}) {
     const plan = this.planner.plan(tasks);
+    for (const task of plan) {
+      const agent = this.agents.get(task.agent);
+      if (!agent) throw new Error("No registered agent: " + task.agent);
+      const missing = task.requiredCapabilities.filter(capability => !agent.capabilities.includes(capability));
+      if (missing.length) throw new Error("Agent " + task.agent + " lacks required capabilities: " + missing.join(", "));
+    }
     return await this.executor.run(plan, {
       ...options,
       executeTask: async (task, context) => {
         const agent = this.agents.get(task.agent);
-        if (!agent) throw new Error("No registered agent: " + task.agent);
         return await agent.handler({ kind: "task", task: clone(task) }, {
-          ...context, memory: this.memory, tools: this.tools, communication: this.communication
+          ...context,
+          memory: this.memory,
+          tools: createScopedToolAccess(this.tools, agent.allowedTools),
+          communication: this.communication
         });
       }
     });
@@ -489,7 +534,7 @@ export class AgentTestingFramework {
         if (!agent) throw new Error("Unknown agent: " + testCase.agent);
         const output = await agent.handler({ kind: "test", input: clone(testCase.input ?? {}) }, {
           memory: this.controller.memory,
-          tools: this.controller.tools,
+          tools: createScopedToolAccess(this.controller.tools, agent.allowedTools),
           communication: this.controller.communication,
           testMode: true
         });
