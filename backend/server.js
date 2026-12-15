@@ -21,6 +21,13 @@ import { searchKnowledge, validateKnowledgeCitations } from "./knowledge.js";
 import { buildResearchQueries, rankResearchSources } from "./research-quality.js";
 import { buildReasoningInstructions, extractCurrentUserRequest } from "./reasoning-engine.js";
 import { buildCapabilityInstructions } from "./capability-specialization.js";
+import {
+  evaluatePropositionalLogic,
+  solveLinearEquation,
+  solveMathExpression,
+  verifyPropositionalArgument
+} from "./math-logic-engine.js";
+import { assessScientificEvidence } from "./scientific-evidence.js";
 import { buildExplicitLanguageGuide } from "./explicit-language.js";
 import { fitContentToByteBudget, estimateInputBytes, truncateUtf8 } from "./token-budget.js";
 import { classifyCrossrefDoiResult } from "./doi-verification.js";
@@ -702,16 +709,17 @@ const server = http.createServer(async (req, res) => {
   const isQuantumRoute = pathname === "/v1/quantum/backends" ||
     pathname === "/v1/quantum/demo" || pathname.startsWith("/v1/quantum/jobs/");
   const isAgentRoute = ["/v1/agent/plan", "/v1/agent/confirm", "/v1/agent/generate-plan"].includes(pathname);
+  const isSolverRoute = ["/v1/solve/math", "/v1/solve/logic", "/v1/solve/science-evidence"].includes(pathname);
   const isAuthRoute = [
     "/v1/auth/signup", "/v1/auth/login", "/v1/auth/logout",
     "/v1/auth/me", "/v1/auth/password", "/v1/auth/password-reset", "/v1/auth/delete-account", "/v1/auth/refresh"
   ].includes(pathname);
   const isMemoryRoute = pathname === "/v1/memory" || /^\/v1\/memory\/[0-9a-f-]{36}$/i.test(pathname);
   const isAdminRoleRoute = /^\/v1\/admin\/users\/[0-9a-f-]{36}\/role$/i.test(pathname);
-  if (!isSystemRoute && !isQuantumRoute && !isAgentRoute && !isAuthRoute && !isMemoryRoute && !isAdminRoleRoute && !(req.method === "POST" && ["/v1/generate", "/v1/analyze", "/v1/research"].includes(pathname))) {
+  if (!isSystemRoute && !isQuantumRoute && !isAgentRoute && !isSolverRoute && !isAuthRoute && !isMemoryRoute && !isAdminRoleRoute && !(req.method === "POST" && ["/v1/generate", "/v1/analyze", "/v1/research"].includes(pathname))) {
     return send(res, 404, { error: "Not found" }, requestOrigin);
   }
-  if (isSystemRoute && req.method !== "GET") {
+  if ((isSystemRoute && req.method !== "GET") || (isSolverRoute && req.method !== "POST")) {
     return send(res, 405, { error: "Method not allowed" }, requestOrigin);
   }
   if (isAuthRoute) {
@@ -847,7 +855,22 @@ const server = http.createServer(async (req, res) => {
     if (req.method === "GET" && pathname === "/v1/system") {
       return send(res, 200, buildBackendSystemReport(process.env), requestOrigin);
     }
-    const input = await readJsonBody(req, { maxBytes: isAgentRoute ? 32 * 1024 : 12 * 1024 * 1024 });
+    const input = await readJsonBody(req, { maxBytes: isAgentRoute || isSolverRoute ? 32 * 1024 : 12 * 1024 * 1024 });
+    if (pathname === "/v1/solve/math") {
+      const hasExpression = typeof input.expression === "string";
+      const hasEquation = typeof input.equation === "string";
+      if (hasExpression === hasEquation) throw new TypeError("Provide exactly one of expression or equation.");
+      return send(res, 200, hasEquation ? solveLinearEquation(input.equation) : solveMathExpression(input.expression), requestOrigin);
+    }
+    if (pathname === "/v1/solve/logic") {
+      const isArgument = Array.isArray(input.premises) || input.conclusion !== undefined;
+      return send(res, 200, isArgument
+        ? verifyPropositionalArgument({ premises: input.premises, conclusion: input.conclusion })
+        : evaluatePropositionalLogic(input.expression), requestOrigin);
+    }
+    if (pathname === "/v1/solve/science-evidence") {
+      return send(res, 200, assessScientificEvidence({ claim: input.claim, studies: input.studies }), requestOrigin);
+    }
     if (pathname === "/v1/agent/generate-plan") {
       return send(res, 200, await buildStructuredAgentPlan({ request: input.request, apiKey: API_KEY, model: MODEL }), requestOrigin);
     }
