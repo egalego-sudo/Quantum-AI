@@ -25,9 +25,11 @@ import {
   evaluatePropositionalLogic,
   solveLinearEquation,
   solveMathExpression,
+  solveQuadraticEquation,
   verifyPropositionalArgument
 } from "./math-logic-engine.js";
 import { assessScientificEvidence } from "./scientific-evidence.js";
+import { listScientificSolvers, solveScientificFormula } from "./science-solver.js";
 import { buildExplicitLanguageGuide } from "./explicit-language.js";
 import { fitContentToByteBudget, estimateInputBytes, truncateUtf8 } from "./token-budget.js";
 import { classifyCrossrefDoiResult } from "./doi-verification.js";
@@ -709,7 +711,7 @@ const server = http.createServer(async (req, res) => {
   const isQuantumRoute = pathname === "/v1/quantum/backends" ||
     pathname === "/v1/quantum/demo" || pathname.startsWith("/v1/quantum/jobs/");
   const isAgentRoute = ["/v1/agent/plan", "/v1/agent/confirm", "/v1/agent/generate-plan"].includes(pathname);
-  const isSolverRoute = ["/v1/solve/math", "/v1/solve/logic", "/v1/solve/science-evidence"].includes(pathname);
+  const isSolverRoute = ["/v1/solve/math", "/v1/solve/logic", "/v1/solve/science-evidence", "/v1/solve/science", "/v1/solve/science/formulas"].includes(pathname);
   const isAuthRoute = [
     "/v1/auth/signup", "/v1/auth/login", "/v1/auth/logout",
     "/v1/auth/me", "/v1/auth/password", "/v1/auth/password-reset", "/v1/auth/delete-account", "/v1/auth/refresh"
@@ -859,8 +861,20 @@ const server = http.createServer(async (req, res) => {
     if (pathname === "/v1/solve/math") {
       const hasExpression = typeof input.expression === "string";
       const hasEquation = typeof input.equation === "string";
-      if (hasExpression === hasEquation) throw new TypeError("Provide exactly one of expression or equation.");
-      return send(res, 200, hasEquation ? solveLinearEquation(input.equation) : solveMathExpression(input.expression), requestOrigin);
+      const hasQuadratic = input.quadratic && typeof input.quadratic === "object" && !Array.isArray(input.quadratic);
+      if ([hasExpression, hasEquation, Boolean(hasQuadratic)].filter(Boolean).length !== 1) {
+        throw new TypeError("Provide exactly one of expression, equation, or quadratic coefficients.");
+      }
+      const result = hasQuadratic ? solveQuadraticEquation(input.quadratic)
+        : hasEquation ? solveLinearEquation(input.equation)
+        : solveMathExpression(input.expression);
+      return send(res, 200, result, requestOrigin);
+    }
+    if (pathname === "/v1/solve/science/formulas") {
+      return send(res, 200, { formulas: listScientificSolvers() }, requestOrigin);
+    }
+    if (pathname === "/v1/solve/science") {
+      return send(res, 200, solveScientificFormula({ formula: input.formula, inputs: input.inputs }), requestOrigin);
     }
     if (pathname === "/v1/solve/logic") {
       const isArgument = Array.isArray(input.premises) || input.conclusion !== undefined;
