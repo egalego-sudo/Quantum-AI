@@ -233,11 +233,16 @@ jobs:
             exit 1
           fi
           if [ ! -r /dev/kvm ] || [ ! -w /dev/kvm ]; then
-            echo "::error::KVM exists but the runner user cannot read/write it."
+            echo "KVM exists but runner lacks device permissions; granting access only on this ephemeral GitHub-hosted runner."
+            sudo setfacl -m "u:$(id -un):rw" /dev/kvm
+          fi
+          if [ ! -r /dev/kvm ] || [ ! -w /dev/kvm ]; then
+            echo "::error::KVM remains inaccessible after applying a runner-local ACL."
             ls -l /dev/kvm || true
+            getfacl /dev/kvm 2>&1 || true
             exit 1
           fi
-          echo "KVM acceleration: available and accessible"
+          echo "KVM acceleration: available and accessible to the runner user"
           nohup "$SDK_ROOT/emulator/emulator" -avd quantum-ci-api35 -accel on -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -no-snapshot -port 5554 >/tmp/quantum-emulator.log 2>&1 &
           EMULATOR_PID=$!
           echo "Emulator PID: $EMULATOR_PID"
