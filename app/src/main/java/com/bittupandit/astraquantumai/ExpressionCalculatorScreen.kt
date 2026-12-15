@@ -10,24 +10,32 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 @Composable
-fun ExpressionCalculatorScreen() {
+fun ExpressionCalculatorScreen(backend: String = "") {
     var expression by remember { mutableStateOf("((12 + 8) * 3) / 5") }
     var result by remember { mutableStateOf("") }
     var error by remember { mutableStateOf("") }
+    var backendResult by remember { mutableStateOf("") }
+    var backendBusy by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
     val white = Color(0xFFECECEC)
     val muted = Color(0xFFB4B4B4)
     val mint = Color(0xFFD6D6D6)
@@ -61,6 +69,25 @@ fun ExpressionCalculatorScreen() {
                         error = it.message ?: "गणना नहीं हो सकी।"
                     }
                 }, modifier = Modifier.fillMaxWidth()) { Text("सटीक गणना करें") }
+                OutlinedButton(
+                    enabled = backend.isNotBlank() && expression.isNotBlank() && !backendBusy,
+                    onClick = {
+                        val submittedExpression = expression
+                        backendBusy = true
+                        backendResult = ""
+                        scope.launch {
+                            backendResult = withContext(Dispatchers.IO) {
+                                BackendSolverClient.evaluateExpression(backend, submittedExpression)
+                            }
+                            backendBusy = false
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text(if (backendBusy) "Backend जाँच रहा है…" else "Backend से स्वतंत्र Cross-check") }
+                if (backendResult.isNotBlank()) {
+                    Text("Backend solver response", color = mint, fontWeight = FontWeight.Bold)
+                    Text(backendResult, color = white, fontSize = 11.sp)
+                }
                 if (result.isNotBlank()) {
                     Text("परिणाम", color = mint, fontWeight = FontWeight.Bold)
                     Text(result, color = white, fontSize = 26.sp, fontWeight = FontWeight.Bold)
