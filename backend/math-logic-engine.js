@@ -371,7 +371,8 @@ export function solveQuadraticEquation({ a, b, c } = {}) {
   if (!Number.isFinite(discriminant)) fail("Quadratic discriminant is outside the supported numeric range.");
   const denominator = 2 * qa;
   if (discriminant < 0) {
-    const real = -qb / denominator;
+    const rawReal = -qb / denominator;
+    const real = Object.is(rawReal, -0) ? 0 : rawReal;
     const imaginary = Math.sqrt(-discriminant) / Math.abs(denominator);
     return {
       kind: "quadratic_equation", degree: 2, status: "complex_roots",
