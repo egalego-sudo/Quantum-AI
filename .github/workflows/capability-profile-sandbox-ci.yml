@@ -289,4 +289,24 @@ jobs:
           exit 1
 
       - name: Run Android instrumentation suite on emulator
-        run: ./gradlew --no-daemon connectedDebugAndroidTest
+        shell: bash
+        run: |
+          set -euo pipefail
+          for attempt in 1 2 3; do
+            echo "Instrumentation attempt $attempt/3"
+            set +e
+            ./gradlew --no-daemon connectedDebugAndroidTest 2>&1 | tee /tmp/quantum-instrumentation.log
+            gradle_status=${PIPESTATUS[0]}
+            set -e
+            if [ "$gradle_status" -eq 0 ]; then
+              exit 0
+            fi
+            if grep -Eiq 'status code 429|HTTP 429|Too Many Requests' /tmp/quantum-instrumentation.log && [ "$attempt" -lt 3 ]; then
+              delay=$((attempt * 30))
+              echo "Maven repository rate limit detected (HTTP 429); retrying after ${delay}s."
+              sleep "$delay"
+              continue
+            fi
+            echo "Instrumentation failed for a non-retryable reason, or Maven HTTP 429 persisted after 3 attempts."
+            exit "$gradle_status"
+          done
