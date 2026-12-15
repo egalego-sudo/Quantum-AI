@@ -82,6 +82,8 @@ internal fun ScienceLabScreen(backend: String = "") {
     var logicBusy by remember { mutableStateOf(false) }
     var backendScienceResult by remember { mutableStateOf("") }
     var backendScienceBusy by remember { mutableStateOf(false) }
+    var backendQuadraticResult by remember { mutableStateOf("") }
+    var backendQuadraticBusy by remember { mutableStateOf(false) }
     val solverScope = rememberCoroutineScope()
     var forceMass by remember { mutableStateOf("5") }
     var forceAcceleration by remember { mutableStateOf("9.8") }
@@ -188,6 +190,30 @@ internal fun ScienceLabScreen(backend: String = "") {
                     OutlinedTextField(quadraticA, { quadraticA = it }, Modifier.weight(1f), label = { Text("a") })
                     OutlinedTextField(quadraticB, { quadraticB = it }, Modifier.weight(1f), label = { Text("b") })
                     OutlinedTextField(quadraticC, { quadraticC = it }, Modifier.weight(1f), label = { Text("c") })
+                }
+                Button(
+                    enabled = backend.isNotBlank() && !backendQuadraticBusy,
+                    onClick = {
+                        val a = quadraticA.toDoubleOrNull()
+                        val b = quadraticB.toDoubleOrNull()
+                        val c = quadraticC.toDoubleOrNull()
+                        if (a == null || b == null || c == null) {
+                            backendQuadraticResult = "a, b और c के वैध numeric मान दें।"
+                        } else {
+                            backendQuadraticBusy = true
+                            backendQuadraticResult = ""
+                            solverScope.launch {
+                                backendQuadraticResult = runCatching {
+                                    withContext(Dispatchers.IO) { BackendSolverClient.solveQuadratic(backend, a, b, c) }
+                                }.getOrElse { it.message ?: "Backend quadratic solver उपलब्ध नहीं है।" }
+                                backendQuadraticBusy = false
+                            }
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text(if (backendQuadraticBusy) "Backend जाँच रहा है…" else "Backend से Quadratic Cross-check") }
+                if (backendQuadraticResult.isNotBlank()) SelectionContainer {
+                    Text(backendQuadraticResult, color = white, fontSize = 11.sp)
                 }
                 Button(onClick = {
                     mathResult = runCatching {
