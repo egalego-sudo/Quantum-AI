@@ -8,7 +8,7 @@ function fail(message) {
 }
 
 function tokenizeMath(source, allowVariable) {
-  const text = String(source ?? "").replace(/[−]/g, "-").replace(/[×]/g, "*").replace(/[÷]/g, "/").trim();
+  const text = String(source ?? "").replace(/[−]/g, "-").replace(/[×]/g, "*").replace(/[÷]/g, "/").replace(/\*\*/g, "^").trim();
   if (!text || text.length > MAX_MATH_CHARS) fail("Math expression is empty or exceeds 512 characters.");
   const tokens = [];
   let index = 0;
