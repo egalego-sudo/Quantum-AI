@@ -80,6 +80,8 @@ internal fun ScienceLabScreen(backend: String = "") {
     var logicExpression by remember { mutableStateOf("P -> P") }
     var logicResult by remember { mutableStateOf("") }
     var logicBusy by remember { mutableStateOf(false) }
+    var backendScienceResult by remember { mutableStateOf("") }
+    var backendScienceBusy by remember { mutableStateOf(false) }
     val solverScope = rememberCoroutineScope()
     var forceMass by remember { mutableStateOf("5") }
     var forceAcceleration by remember { mutableStateOf("9.8") }
@@ -201,6 +203,34 @@ internal fun ScienceLabScreen(backend: String = "") {
         Card(colors = CardDefaults.cardColors(containerColor = charcoal)) {
             Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("PHYSICS · NEWTON'S SECOND LAW", color = mint, fontWeight = FontWeight.Bold)
+                Button(
+                    enabled = backend.isNotBlank() && !backendScienceBusy,
+                    onClick = {
+                        val mass = forceMass.toDoubleOrNull()
+                        val acceleration = forceAcceleration.toDoubleOrNull()
+                        if (mass == null || acceleration == null) {
+                            backendScienceResult = "Mass और acceleration के वैध numeric मान दें।"
+                        } else {
+                            backendScienceBusy = true
+                            backendScienceResult = ""
+                            solverScope.launch {
+                                backendScienceResult = runCatching {
+                                    withContext(Dispatchers.IO) {
+                                        BackendSolverClient.solveScience(
+                                            backend, "newton_second_law",
+                                            org.json.JSONObject().put("massKg", mass).put("accelerationMPerS2", acceleration)
+                                        )
+                                    }
+                                }.getOrElse { it.message ?: "Backend science solver उपलब्ध नहीं है।" }
+                                backendScienceBusy = false
+                            }
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text(if (backendScienceBusy) "Backend जाँच रहा है…" else "Backend से Newton's Law Cross-check") }
+                if (backendScienceResult.isNotBlank()) SelectionContainer {
+                    Text(backendScienceResult, color = white, fontSize = 11.sp)
+                }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(forceMass, { forceMass = it }, Modifier.weight(1f), label = { Text("Mass (kg)") })
                     OutlinedTextField(forceAcceleration, { forceAcceleration = it }, Modifier.weight(1f), label = { Text("Acceleration (m/s²)") })
