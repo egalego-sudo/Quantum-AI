@@ -13,7 +13,7 @@ test("recognizes software engineering disciplines and delivery operations", () =
 test("recognizes AI model, data, retrieval, multimodal and agent workflows", () => {
   const prompt = "Design AI architecture, neural network transformer tokenizer, dataset cleaning, pretraining, fine-tuning, instruction tuning, reinforcement learning, model evaluation, benchmark, quantization, inference optimization, offline AI, RAG memory, multimodal image understanding, voice AI and tool-calling agents";
   const profiles = selectUniversalCapabilityProfiles(prompt);
-  for (const id of ["ai_architecture","ai_data_pipeline","rag_memory","multimodal_voice","ai_agents_tools"]) {
+  for (const id of ["ai_architecture_and_training","ai_data_pipeline","rag_memory","multimodal_voice","ai_agents_tools"]) {
     assert.ok(profiles.includes(id), "missing profile: " + id);
   }
 });
@@ -21,7 +21,7 @@ test("recognizes AI model, data, retrieval, multimodal and agent workflows", () 
 test("recognizes scientific research, mathematical modeling and Hindi requests", () => {
   const prompt = "वैज्ञानिक प्रश्न, शोधपत्र, परिकल्पना, प्रयोग, सिमुलेशन, गणितीय मॉडल और वैज्ञानिक रिपोर्ट तैयार करो";
   const profiles = selectUniversalCapabilityProfiles(prompt);
-  assert.ok(profiles.includes("scientific_method"));
+  assert.ok(profiles.includes("scientific_research"));
   assert.ok(profiles.includes("mathematical_modeling"));
 });
 
