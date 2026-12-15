@@ -10,7 +10,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -54,7 +53,7 @@ fun ExpressionCalculatorScreen(backend: String = "") {
             Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 OutlinedTextField(
                     value = expression,
-                    onValueChange = { expression = it; error = ""; result = "" },
+                    onValueChange = { expression = it; error = ""; result = ""; backendResult = "" },
                     modifier = Modifier.fillMaxWidth(),
                     label = { Text("गणितीय expression") },
                     minLines = 2
