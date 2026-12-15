@@ -107,23 +107,47 @@ const PROFILES = [
   { id: "api_design", pattern: /\b(api|rest|graphql|grpc|webhook|backend|microservice)\b|एपीआई|बैकएंड|माइक्रोसर्विस/i, guide: "API/BACKEND: specify versioned schemas, validation, authz, status codes, pagination, idempotency, timeouts, rate limits and contract tests." },
   { id: "ai_architecture", pattern: /\b(ai architecture|neural network|transformer|tokenizer|pretraining|pre.?train|fine.?tun|instruction tun|reinforcement learning|rlhf|model evaluation|benchmark|model compression|quantization|inference optimization|offline ai|local ai)\b|न्यूरल नेटवर्क|ट्रांसफॉर्मर|टोकनाइज़र|प्रशिक्षण डेटा|फाइन.?ट्यून|क्वांटाइज़ेशन|मॉडल मूल्यांकन|ऑफलाइन एआई/i, guide: "AI MODEL ENGINEERING: distinguish architecture, runnable prototype, trained checkpoint and deployed inference; document dataset licensing, compute, seeds and reproducibility; prevent data leakage and benchmark against baselines." },
   { id: "ai_data_pipeline", pattern: /\b(dataset|data cleaning|data curation|preprocessing|instruction dataset|training corpus|data quality)\b|डेटासेट|डेटा सफाई|डेटा क्यूरेशन|प्रशिक्षण कॉर्पस/i, guide: "AI DATA: record provenance, license and consent; deduplicate; validate schema, language balance and PII; preserve manifests/hashes and isolate evaluation data." },
-  { id: "rag_memory", pattern: /\b(rag|retrieval.?augmented|vector database|embedding|semantic search|ai memory|long.?term memory)\b|रिट्रीवल ऑगमेंटेड|वेक्टर डेटाबेस|एम्बेडिंग|एआई मेमोरी/i, guide: "RAG/MEMORY: define source permissions, chunking, metadata, retrieval filters and deletion; cite retrieved passages; defend against prompt injection; provide opt-in and erase controls." },
   { id: "multimodal_voice", pattern: /\b(multimodal|image understanding|vision model|voice ai|speech recognition|speech synthesis|text.?to.?speech|audio model)\b|मल्टीमॉडल|इमेज अंडरस्टैंडिंग|चित्र समझ|वॉइस एआई|वाक् पहचान|आवाज़/i, guide: "MULTIMODAL/VOICE: specify supported modalities, codecs and limits; validate MIME/content; handle consent; test noise, accents, ambiguity, accessibility and latency." },
   { id: "scientific_method", pattern: /\b(scientific question|research paper|hypothesis|experiment|simulation|scientific report|peer.?review|source reliability|literature review)\b|वैज्ञानिक प्रश्न|शोधपत्र|परिकल्पना|प्रयोग|सिमुलेशन|वैज्ञानिक रिपोर्ट|साहित्य समीक्षा/i, guide: "SCIENTIFIC METHOD: formulate falsifiable hypotheses; cite only retrieved sources; assess methods, controls and limitations; separate observations, simulations and hypotheses." },
   { id: "mathematical_modeling", pattern: /\b(mathematical model|mathematical modeling|differential equation|numerical simulation|statistical model|optimization model)\b|गणितीय मॉडल|अवकल समीकरण|संख्यात्मक सिमुलेशन/i, guide: "MATHEMATICAL MODELING: define variables, units, assumptions, equations and conditions; verify dimensions, stability and uncertainty; compare predictions with independent data where available." }
 
 ];
 
+const MAX_UNIVERSAL_PROFILES = 8;
+
+// Prefer the richer current profile when its legacy compatibility profile
+// matches the same request. Keep the legacy profile when no richer match exists.
+const SUPERSEDED_PROFILES = new Map([
+  ["scientific_method", "scientific_research"],
+  ["ai_architecture", "ai_architecture_and_training"]
+]);
+
+function resolveUniversalProfiles(value) {
+  const seen = new Set();
+  const matched = PROFILES.filter(profile => profile.pattern.test(value)).filter(profile => {
+    if (seen.has(profile.id)) return false;
+    seen.add(profile.id);
+    return true;
+  });
+  const matchedIds = new Set(matched.map(profile => profile.id));
+  return matched
+    .filter(profile => {
+      const preferredId = SUPERSEDED_PROFILES.get(profile.id);
+      return !preferredId || !matchedIds.has(preferredId);
+    })
+    .slice(0, MAX_UNIVERSAL_PROFILES);
+}
+
 export function selectUniversalCapabilityProfiles(prompt) {
   const value = String(prompt || "").trim();
   if (!value) return [];
-  return PROFILES.filter(profile => profile.pattern.test(value)).map(profile => profile.id);
+  return resolveUniversalProfiles(value).map(profile => profile.id);
 }
 
 export function buildUniversalCapabilityInstructions(prompt) {
   const value = String(prompt || "").trim();
   if (!value) return "";
-  const selected = PROFILES.filter(profile => profile.pattern.test(value));
+  const selected = resolveUniversalProfiles(value);
   if (!selected.length) return "";
   return [
     "[UNIVERSAL CAPABILITY EXECUTION CHECKLISTS — task framing only, not capability guarantees]",
