@@ -63,6 +63,23 @@ jobs:
       - name: Run backend test suite
         run: npm test
 
+      - name: Run live Supabase memory integration when test secrets are available
+        if: ${{ secrets.SUPABASE_URL != '' && secrets.SUPABASE_SERVICE_ROLE_KEY != '' && secrets.SUPABASE_TEST_USER_ID != '' }}
+        env:
+          RUN_SUPABASE_MEMORY_INTEGRATION: "1"
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          SUPABASE_TEST_USER_ID: ${{ secrets.SUPABASE_TEST_USER_ID }}
+        run: node --test supabase-memory.integration.test.js
+
+      - name: Run live Groq end-to-end smoke when provider secret is available
+        if: ${{ secrets.GROQ_API_KEY != '' }}
+        env:
+          QUANTUM_LIVE_PROVIDER_TESTS: "1"
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          GROQ_MODEL: openai/gpt-oss-20b
+        run: node --test groq-live.integration.test.js
+
   android-sandbox-build:
     name: Android JVM tests and debug build in isolated sandbox
     runs-on: ubuntu-latest
