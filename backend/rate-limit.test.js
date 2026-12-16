@@ -164,3 +164,5 @@ test("the store from env is opt-in and fails back to memory", () => {
     SUPABASE_SERVICE_ROLE_KEY: "service-role-key"
   }).mode, "supabase");
 });
+
+test("Supabase rate-limit store refuses insecure or credential-bearing endpoints",()=>{assert.equal(createSupabaseRateLimitStore({url:"http://project.supabase.co",serviceRoleKey:"test-key"}),null);assert.equal(createSupabaseRateLimitStore({url:"https://user:pass@project.supabase.co",serviceRoleKey:"test-key"}),null);assert.equal(createSupabaseRateLimitStore({url:"https://project.supabase.co/path",serviceRoleKey:"test-key"}),null);});
