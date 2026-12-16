@@ -1,0 +1,91 @@
+name: QUANTUM AI Phase 1 Android Sandbox CI
+
+on:
+  push:
+    branches: [phase-1-math-logic-units-integration]
+    paths:
+      - "app/**"
+      - "ApkPatchLibrary/**"
+      - "gradle/**"
+      - "*.gradle.kts"
+      - "gradle.properties"
+      - "settings.gradle.kts"
+      - ".github/workflows/phase1-android-sandbox.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: quantum-phase1-android-sandbox
+  cancel-in-progress: true
+
+jobs:
+  android-debug-validation:
+    name: Android Phase 1 debug-only validation
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    env:
+      QUANTUM_AI_ENV: test
+      QUANTUM_AI_PHASE1_ENABLED: "true"
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Verify test-only boundary
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$QUANTUM_AI_ENV" = "test"
+          test "$QUANTUM_AI_PHASE1_ENABLED" = "true"
+          ! grep -R --line-number --fixed-strings "QUANTUM_AI_PHASE1_ENABLED=true" app/src/main
+          grep -q 'Phase1SandboxPolicy.isAllowed(BuildConfig.DEBUG, baseUrl)' app/src/main/java/com/bittupandit/astraquantumai/Phase1SandboxClient.kt
+          grep -q 'android:usesCleartextTraffic="false"' app/src/main/AndroidManifest.xml
+          echo "Phase 1 Android client remains restricted to the debug emulator sandbox."
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Install Android NDK and CMake
+        shell: bash
+        run: |
+          set -euo pipefail
+          SDK_ROOT="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          SDKMANAGER="$(find "$SDK_ROOT/cmdline-tools" -maxdepth 3 -type f -name sdkmanager | sort -V | tail -n 1)"
+          test -n "$SDKMANAGER"
+          yes | "$SDKMANAGER" --licenses || true
+          "$SDKMANAGER" --install "ndk;29.0.14206865" "cmake;3.31.6"
+
+      - name: Android unit tests
+        run: ./gradlew --no-daemon --stacktrace testDebugUnitTest
+
+      - name: Android lint
+        run: ./gradlew --no-daemon lintDebug
+
+      - name: Build debug APK only
+        run: ./gradlew --no-daemon assembleDebug
+
+      - name: Verify debug APK and package identity
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK="$(find app/build/outputs/apk/debug -maxdepth 1 -type f -name '*.apk' -print -quit)"
+          test -n "$APK"
+          sha256sum "$APK"
+          if command -v aapt >/dev/null 2>&1; then
+            aapt dump badging "$APK" | grep -F "package: name='com.bittupandit.astraquantumai'"
+          fi
+          echo "Debug APK built. No release signing or publishing was attempted."
+
+      - name: Upload debug APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: QUANTUM-AI-phase1-debug-sandbox-apk
+          path: app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+          retention-days: 7
