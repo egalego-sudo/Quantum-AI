@@ -50,6 +50,9 @@ jobs:
           node --check phase1/src/units.js
           node --check phase1/src/phase1-agents.js
           node --check phase1/src/agent-engine-adapter.js
-      - name: Run Phase 1 unit tests only
+      - name: Install locked backend dependencies
         working-directory: backend
-        run: node --test phase1/test/*.test.js agents/agent-engine.test.js
+        run: npm ci
+      - name: Run complete backend unit and integration suite
+        working-directory: backend
+        run: npm test
