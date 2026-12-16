@@ -39,6 +39,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.border
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Brush
@@ -275,11 +276,9 @@ internal fun AstraApp(
 
     Box(Modifier.fillMaxSize().background(ink)) {
         Column(Modifier.fillMaxSize()) {
-        Column(Modifier.fillMaxWidth().background(charcoal).padding(horizontal = 20.dp, vertical = 16.dp)) {
+        Column(Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(Color(0xFF29200D), ink))).padding(horizontal = 20.dp, vertical = 16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(38.dp).clip(RoundedCornerShape(12.dp)).background(white), contentAlignment = Alignment.Center) {
-                    Text("✦", color = ink, fontWeight = FontWeight.Black, fontSize = 24.sp)
-                }
+                QuantumLogo(Modifier.size(44.dp), 44.dp)
                 Spacer(Modifier.width(11.dp))
                 Column(Modifier.weight(1f)) {
                     Text("QUANTUM", color = white, fontSize = 18.sp, fontWeight = FontWeight.Black, letterSpacing = 3.sp)
@@ -297,7 +296,7 @@ internal fun AstraApp(
                     Surface(
                         onClick = { page = item },
                         modifier = Modifier.testTag("nav_$item"),
-                        color = if (selected) white else charcoal,
+                        color = if (selected) violet else Color(0xFF211A0D),
                         shape = RoundedCornerShape(50)
                     ) {
                         Text(item, color = if (selected) ink else muted, fontSize = 11.sp, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium, modifier = Modifier.padding(horizontal = 13.dp, vertical = 9.dp))
@@ -357,9 +356,7 @@ internal fun AstraApp(
             "Home" -> {
                 Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 12.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Box(Modifier.size(42.dp).clip(RoundedCornerShape(13.dp)).background(Brush.linearGradient(listOf(white, violet, mint))), contentAlignment = Alignment.Center) {
-                            Text("Q", color = ink, fontSize = 27.sp, fontWeight = FontWeight.Black)
-                        }
+                        QuantumLogo(Modifier.size(48.dp), 48.dp)
                         Spacer(Modifier.width(11.dp))
                         Column(Modifier.weight(1f)) {
                             Text("QUANTUM", color = white, fontSize = 20.sp, fontWeight = FontWeight.Black, letterSpacing = 3.sp)
@@ -370,10 +367,11 @@ internal fun AstraApp(
                         }
                     }
                     Spacer(Modifier.height(14.dp))
-                    Card(colors = CardDefaults.cardColors(containerColor = charcoal), shape = RoundedCornerShape(24.dp), modifier = Modifier.fillMaxWidth()) {
-                        Box(Modifier.fillMaxWidth().height(194.dp)) {
-                            Box(Modifier.fillMaxSize().background(charcoal))
-                            Column(Modifier.align(Alignment.TopStart).padding(16.dp)) {
+                    Card(colors = CardDefaults.cardColors(containerColor = charcoal), shape = RoundedCornerShape(24.dp), modifier = Modifier.fillMaxWidth().border(1.dp, goldBrush, RoundedCornerShape(24.dp))) {
+                        Box(Modifier.fillMaxWidth().height(208.dp)) {
+                            HomeCosmicArtwork(Modifier.fillMaxSize())
+                            Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(listOf(ink.copy(alpha = .10f), ink.copy(alpha = .82f)))))
+                            Column(Modifier.align(Alignment.TopStart).padding(18.dp)) {
                                 Text("WELCOME TO", color = mint, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
                                 Text("YOUR UNIVERSE", color = white, fontSize = 22.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
                                 Text("Explore beyond limits", color = white, fontSize = 11.sp)
@@ -422,7 +420,7 @@ internal fun AstraApp(
                             pair.forEach { item ->
                                 Card(
                                     onClick = { page = item.third },
-                                    modifier = Modifier.weight(1f).height(88.dp),
+                                    modifier = Modifier.weight(1f).height(88.dp).border(1.dp, goldBrush, RoundedCornerShape(16.dp)),
                                     colors = CardDefaults.cardColors(containerColor = charcoal),
                                     shape = RoundedCornerShape(16.dp)
                                 ) {
@@ -458,7 +456,7 @@ internal fun AstraApp(
                                     else -> "Projects"
                                 }
                                 val tint = tileColors[rowIndex * 2 + colIndex]
-                                Card(onClick = { page = target }, modifier = Modifier.weight(1f).height(104.dp), colors = CardDefaults.cardColors(containerColor = tint.copy(alpha = .94f)), shape = RoundedCornerShape(19.dp)) {
+                                Card(onClick = { page = target }, modifier = Modifier.weight(1f).height(104.dp).border(1.dp, goldBrush, RoundedCornerShape(19.dp)), colors = CardDefaults.cardColors(containerColor = tint.copy(alpha = .94f)), shape = RoundedCornerShape(19.dp)) {
                                     Row(Modifier.fillMaxSize().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                                         Column(Modifier.weight(1f)) {
                                             Text(module.title, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold)
