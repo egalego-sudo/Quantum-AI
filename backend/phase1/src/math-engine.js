@@ -64,7 +64,7 @@ export function parseMath(source) {
     if(!t) throw new SyntaxError("Expected a value");
     if(t.type==="number") return {type:"number",value:Fraction.parse(t.value)};
     if(t.type==="id") return {type:"variable",name:t.value};
-    if(t.type==="+"||t.type==="-") return {type:"unary",op:t.type,arg:expression(4)};
+    if(t.type==="+"||t.type==="-") return {type:"unary",op:t.type,arg:expression(3)};
     if(t.type==="("){const node=expression(0);if(peek()?.type!==")")throw new SyntaxError("Missing closing parenthesis");pos++;return node;}
     throw new SyntaxError("Unexpected token "+t.value);
   }
@@ -83,7 +83,7 @@ export function parseMath(source) {
   }
   const ast=expression(0); if(pos!==tokens.length)throw new SyntaxError("Unexpected token "+tokens[pos].value); return ast;
 }
-function applyBinary(op,a,b){switch(op){case "+":return a.add(b);case "-":return a.sub(b);case "*":case "implicit":return a.mul(b);case "/":return a.div(b);case "^":if(b.d!==1n)throw new RangeError("Fractional exponents are not supported for exact arithmetic");return a.pow(Number(b.n));default:throw new Error("Unknown operator");}}
+function applyBinary(op,a,b){switch(op){case "+":return a.add(b);case "-":return a.sub(b);case "*":case "implicit":return a.mul(b);case "/":return a.div(b);case "^":if(b.d!==1n)throw new RangeError("Fractional exponents are not supported for exact arithmetic");if(b.n>BigInt(Number.MAX_SAFE_INTEGER)||b.n<BigInt(Number.MIN_SAFE_INTEGER))throw new RangeError("Exponent is outside the safe integer range");return a.pow(Number(b.n));default:throw new Error("Unknown operator");}}
 export function evaluateMath(source, variables={}) {
   const ast=typeof source==="string"?parseMath(source):source;
   function visit(n){
@@ -95,9 +95,28 @@ export function evaluateMath(source, variables={}) {
   return visit(ast);
 }
 function simplify(n){
-  if(n.type==="binary"){n.left=simplify(n.left);n.right=simplify(n.right);if(n.left.type==="number"&&n.right.type==="number")return {type:"number",value:applyBinary(n.op,n.left.value,n.right.value)};}
-  if(n.type==="unary"){n.arg=simplify(n.arg);if(n.arg.type==="number")return {type:"number",value:n.op==="-"?n.arg.value.neg():n.arg.value};}
-  return n;
+  if(n.type==="number")return {type:"number",value:n.value};
+  if(n.type==="variable")return {type:"variable",name:n.name};
+  if(n.type==="unary"){
+    const arg=simplify(n.arg);
+    if(n.op==="+")return arg;
+    if(arg.type==="number")return {type:"number",value:arg.value.neg()};
+    if(arg.type==="unary"&&arg.op==="-")return arg.arg;
+    return {type:"unary",op:n.op,arg};
+  }
+  if(n.type==="binary"){
+    const left=simplify(n.left),right=simplify(n.right),op=n.op;
+    if(left.type==="number"&&right.type==="number")return {type:"number",value:applyBinary(op,left.value,right.value)};
+    const isZero=x=>x.type==="number"&&x.value.n===0n;
+    const isOne=x=>x.type==="number"&&x.value.n===x.value.d;
+    if(op==="+"){if(isZero(left))return right;if(isZero(right))return left;}
+    if(op==="-"){if(isZero(right))return left;if(isZero(left))return {type:"unary",op:"-",arg:right};}
+    if(op==="*"||op==="implicit"){if(isZero(left)||isZero(right))return {type:"number",value:new Fraction(0n)};if(isOne(left))return right;if(isOne(right))return left;}
+    if(op==="/"){if(isZero(left))return {type:"number",value:new Fraction(0n)};if(isOne(right))return left;}
+    if(op==="^"){if(isZero(right))return {type:"number",value:new Fraction(1n)};if(isOne(right))return left;}
+    return {type:"binary",op,left,right};
+  }
+  throw new TypeError("Invalid expression node");
 }
 export function differentiateMath(source, variable="x") {
   const ast=typeof source==="string"?parseMath(source):source;
