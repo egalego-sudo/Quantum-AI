@@ -38,7 +38,7 @@ export async function executePlan(plan,{handlers={},retries=0,timeoutMs=10000,si
   if(signal?.aborted)throw new Error("Execution aborted");
   const failedDep=(task.dependsOn||[]).find(id=>results.get(id)?.status!=="completed");
   if(failedDep){results.set(task.id,{status:"blocked",error:"Dependency failed: "+failedDep});continue;}
-  const handler=handlers[task.type];if(typeof handler!=="function"){results.set(task.id,{status:"failed",error:"No handler registered for "+task.type});continue;}
+  const handler=handlers && Object.hasOwn(handlers,task.type) ? handlers[task.type] : undefined;if(typeof handler!=="function"){results.set(task.id,{status:"failed",error:"No handler registered for "+task.type});continue;}
   let result,error;
   for(let attempt=0;attempt<=maxRetries;attempt++){try{result=await withTimeout(Promise.resolve().then(()=>handler({task,plan,results:Object.fromEntries(results),signal})),safeTimeout,signal);error=null;break;}catch(e){if(signal?.aborted)throw new Error("Execution aborted");error=e;if(attempt===maxRetries)break;}}
   results.set(task.id,error?{status:"failed",error:String(error.message||error)}:{status:"completed",result});
