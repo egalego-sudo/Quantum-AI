@@ -14,3 +14,5 @@ test("symbolic derivative of polynomial",()=>{assert.equal(formatMath(differenti
 test("unary minus follows exponent precedence and negative exponents work",()=>{assert.equal(evaluateMath("-(2^2)").toString(),"-4");assert.equal(evaluateMath("2^-2").toString(),"1/4");});
 test("symbolic derivatives simplify identity factors",()=>{assert.equal(formatMath(differentiateMath("x^3")),"(3 * (x ^ 2))");assert.equal(formatMath(differentiateMath("x*x")),"(x + x)");assert.equal(formatMath(differentiateMath("7")),"0");});
 test("exact power rejects unsafe exponent values",()=>{assert.throws(()=>evaluateMath("2^9007199254740992"),/safe integer/);});
+
+test("inherited object properties are not accepted as math variables",()=>{assert.throws(()=>evaluateMath("constructor"),/Unknown variable/);assert.throws(()=>evaluateMath("toString"),/Unknown variable/);});
