@@ -99,7 +99,7 @@ export function createSupabaseMemory({ url, serviceRoleKey, fetchImpl = fetch } 
         .slice(0, safeLimit).map(item => item.row);
     },
     async remove(userId, id) {
-      if (!userId) fail("Authenticated user is required.", 401);
+      requireUserId(userId);
       if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(String(id))) {
         fail("Memory entry ID is invalid.");
       }
