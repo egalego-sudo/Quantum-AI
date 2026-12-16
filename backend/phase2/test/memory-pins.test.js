@@ -62,8 +62,8 @@ test("pin-limit migration is additive and uses a per-user transaction lock", asy
   );
 
   assert.match(sql, /pg_advisory_xact_lock/);
-  assert.match(sql, /pinned_counts*>=s*20/);
-  assert.match(sql, /errcodes*=s*'54000'/i);
+  assert.ok(sql.includes("pinned_count >= 20"));
+  assert.ok(sql.includes("using errcode = '54000'"));
   assert.match(sql, /before insert or update of pinned, user_id/i);
   assert.doesNotMatch(sql, /\b(drop\s+table|truncate\s+|delete\s+from)\b/i);
 });
