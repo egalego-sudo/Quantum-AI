@@ -44,7 +44,7 @@ internal object EngineeringVerificationHistory {
         • Research/science: PRs #9–#12/#17/#19/#23–#30 MERGED — multi-source Deep Research, full-text/source safety, claim verification, science formula catalog, reviewed-evidence retrieval, DOI verification and token/rate-limit safeguards.
         • Benchmarks: PRs #8/#50/#53/#85 MERGED — on-device benchmark MVP, held-out evaluation, governed reasoning evaluator and 20-dimension capability benchmark contract. Contract tests are not live model scores.
         • App/AI engineering: PRs #37/#72/#78/#81/#82/#87/#93/#96/#100 MERGED — OCR, calculator, private memory, agent/reasoning/science workflows, bounded memory, corpus audit, recovery/OCR acceptance work, repository repairs and runtime system awareness.
-        • Capability CI #104: PASS — backend 51/51; npm audit with 0 high-severity vulnerabilities; inventory/navigation/native parser checks; Android unit tests, lint and Debug APK build passed.
+        • Capability CI #104: PASS — backend tests 51/51 tests passed; npm audit with 0 high-severity vulnerabilities; inventory/navigation/native parser checks; Android unit tests, lint and Debug APK build passed.
         • PR #100 report: Android 125 tests passed; backend 329 passed/1 Supabase integration test skipped out of 330; assembleDebug passed.
         • PR #87 report: 141 Python tests and Agent Engine 14/14 passed. Corpus-readiness tooling is not evidence of real pretraining.
         • PR #96 report: backend 325 passed/1 skipped out of 326; Android 113 passed; website 22 passed; signing self-test 15/15; emulator instrumentation 8/8; Agent Engine 14/14.
