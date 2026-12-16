@@ -9,3 +9,7 @@ test("rejects dependency cycles and unknown dependencies",async()=>{await assert
 test("verifier compares expected and actual",()=>{assert.equal(verifyResult({a:1},{a:1}).valid,true);assert.equal(verifyResult(1,2).valid,false);});
 test("history is bounded and returns defensive copies",()=>{const h=new RunHistory({maxEntries:1});h.add({id:"1",nested:{v:1}});h.add({id:"2"});assert.equal(h.list().length,1);});
 test("runRequest records execution",async()=>{const result=await runRequest("calculate", {handlers:{analyze:()=>true,math:()=>4,verify:()=>true}});assert.equal(result.execution.status,"completed");});
+
+test("rejects malformed dependency declarations",async()=>{await assert.rejects(()=>executePlan({tasks:[{id:"a",type:"x",dependsOn:"missing"}]}),/dependencies/);});
+test("normalizes invalid plan and history limits safely",()=>{assert.equal(createPlan("calculate",{maxTasks:NaN}).tasks.length,3);const h=new RunHistory({maxEntries:NaN});h.add({id:"a"});assert.equal(h.list().length,1);});
+test("aborts a running handler promptly",async()=>{const controller=new AbortController();const p={tasks:[{id:"a",type:"wait",dependsOn:[]}]};const running=executePlan(p,{handlers:{wait:()=>new Promise(resolve=>setTimeout(resolve,1000))},signal:controller.signal});setTimeout(()=>controller.abort(),5);await assert.rejects(running,/aborted/);});
