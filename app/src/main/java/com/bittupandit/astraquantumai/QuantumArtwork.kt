@@ -25,15 +25,36 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.sp
+
+@Composable
+internal fun QuantumLogo(modifier: Modifier = Modifier, diameter: Dp = 48.dp) {
+    Box(
+        modifier.clip(RoundedCornerShape(diameter * .29f)).background(goldBrush),
+        contentAlignment = Alignment.Center
+    ) {
+        Canvas(Modifier.fillMaxSize().padding(diameter * .10f)) {
+            val c = Offset(size.width * .50f, size.height * .48f)
+            val r = size.minDimension * .34f
+            drawCircle(Color(0xFF4A3108).copy(alpha = .34f), r * 1.20f, c, style = Stroke(width = size.minDimension * .055f))
+            drawOval(
+                Color(0xFFFFF8DC).copy(alpha = .96f),
+                topLeft = Offset(c.x - r * 1.42f, c.y - r * .48f),
+                size = androidx.compose.ui.geometry.Size(r * 2.84f, r * .96f),
+                style = Stroke(width = size.minDimension * .045f)
+            )
+        }
+        Text("Q", color = Color(0xFF100D07), fontSize = (diameter.value * .60f).sp, fontWeight = FontWeight.Black)
+    }
+}
 
 @Composable
 internal fun SplashScreen(modifier: Modifier = Modifier) {
     Box(modifier.background(ink), contentAlignment = Alignment.Center) {
+        CosmicNebulaBackground(Modifier.fillMaxSize())
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Box(Modifier.size(112.dp).clip(RoundedCornerShape(34.dp)).background(Brush.linearGradient(listOf(white, violet, mint))), contentAlignment = Alignment.Center) {
-                Text("Q", color = ink, fontSize = 76.sp, fontWeight = FontWeight.Black)
-            }
+            QuantumLogo(Modifier.size(112.dp), 112.dp)
             Spacer(Modifier.height(24.dp))
             Text("QUANTUM AI", color = white, fontSize = 31.sp, fontWeight = FontWeight.Black, letterSpacing = 8.sp)
             Text("QUANTUM AI", color = muted, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 5.sp)
