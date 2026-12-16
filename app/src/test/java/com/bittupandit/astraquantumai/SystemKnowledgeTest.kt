@@ -191,7 +191,7 @@ class SystemKnowledgeTest {
         assertTrue(english.contains("Build 510"))
         assertTrue(english.contains("public release job") && english.contains("SKIPPED"))
         assertTrue(EngineeringVerificationHistory.fullHistoryHindi().contains("PR #65"))
-        assertTrue(EngineeringVerificationHistory.fullHistoryHindi().contains("सभी merged PRs का पूर्ण index (${prs.length} merged PRs)"))
+        assertTrue(EngineeringVerificationHistory.fullHistoryHindi().contains("सभी merged PRs का पूर्ण index (90 merged PRs)"))
         assertTrue(EngineeringVerificationHistory.fullHistoryHindi().contains("PR #103"))
         assertTrue(EngineeringVerificationHistory.fullHistoryHindi().contains("PR #1"))
         assertTrue(EngineeringVerificationHistory.fullHistoryHindi().contains("PR #77"))
