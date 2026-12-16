@@ -15,7 +15,8 @@ test("Supabase store sends the documented RPC request and reads the count", asyn
   const store = createSupabaseRateLimitStore({
     url: fake.url + "/",
     serviceRoleKey: "test-role-key",
-    windowMs: 60_000
+    windowMs: 60_000,
+    allowInsecureLocalhost: true
   });
   const first = await store.hit("1.2.3.4:default", Date.UTC(2026, 11, 11, 10, 0, 30));
   const second = await store.hit("1.2.3.4:default", Date.UTC(2026, 11, 11, 10, 0, 45));
@@ -44,6 +45,8 @@ test("two backend instances share one Supabase limit with no live project", asyn
     GROQ_API_KEY: "test-placeholder",
     APP_ACCESS_TOKENS: token,
     RATE_LIMIT_STORE: "supabase",
+    NODE_ENV: "test",
+    RATE_LIMIT_ALLOW_INSECURE_LOCALHOST: "true",
     SUPABASE_URL: fake.url,
     SUPABASE_SERVICE_ROLE_KEY: "local-service-role-key",
     // The test backend sits behind a local proxy; trust the header only from it.
@@ -81,6 +84,8 @@ test("a dead shared store falls back to the local limiter", async t => {
     GROQ_API_KEY: "test-placeholder",
     APP_ACCESS_TOKENS: token,
     RATE_LIMIT_STORE: "supabase",
+    NODE_ENV: "test",
+    RATE_LIMIT_ALLOW_INSECURE_LOCALHOST: "true",
     SUPABASE_URL: "http://127.0.0.1:" + port,
     SUPABASE_SERVICE_ROLE_KEY: "unused",
     TRUST_PROXY_HEADERS: "true",
