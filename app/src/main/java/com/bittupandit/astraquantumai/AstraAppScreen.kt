@@ -321,7 +321,7 @@ internal fun AstraApp(
                 coreCards.forEachIndexed { index, core ->
                     Card(
                         onClick = { page = core.third.first },
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier.fillMaxWidth().border(1.dp, goldBrush, RoundedCornerShape(18.dp)),
                         colors = CardDefaults.cardColors(containerColor = coreTints[index].copy(alpha = .92f)),
                         shape = RoundedCornerShape(18.dp)
                     ) {
@@ -345,7 +345,7 @@ internal fun AstraApp(
                     "MULTIMODAL INTELLIGENCE" to "Voice-to-text, image + prompt, और PDF text analysis उपलब्ध हैं; एक ही संयुक्त multi-file multimodal session अभी सीमित है।"
                 )
                 intelligenceCards.forEach { item ->
-                    Card(colors = CardDefaults.cardColors(containerColor = charcoal), shape = RoundedCornerShape(15.dp), modifier = Modifier.fillMaxWidth()) {
+                    Card(colors = CardDefaults.cardColors(containerColor = charcoal), shape = RoundedCornerShape(15.dp), modifier = Modifier.fillMaxWidth().border(1.dp, goldBrush, RoundedCornerShape(15.dp))) {
                         Column(Modifier.padding(13.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                             Text(item.first, color = mint, fontSize = 11.sp, fontWeight = FontWeight.Black, letterSpacing = .6.sp)
                             Text(item.second, color = white, fontSize = 11.sp, lineHeight = 17.sp)
@@ -379,7 +379,7 @@ internal fun AstraApp(
                         }
                     }
                     Spacer(Modifier.height(14.dp))
-                    Card(colors = CardDefaults.cardColors(containerColor = charcoal), shape = RoundedCornerShape(20.dp), modifier = Modifier.fillMaxWidth()) {
+                    Card(colors = CardDefaults.cardColors(containerColor = charcoal), shape = RoundedCornerShape(20.dp), modifier = Modifier.fillMaxWidth().border(1.dp, goldBrush, RoundedCornerShape(20.dp))) {
                         Column(Modifier.padding(12.dp)) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Text("⌕", color = white, fontSize = 25.sp, fontWeight = FontWeight.Bold)
@@ -510,9 +510,7 @@ internal fun AstraApp(
                             val isAi = item.from == "QUANTUM AI" || item.from == "ASTRA"
                             Row(Modifier.fillMaxWidth().testTag("chat_message_${item.text}"), horizontalArrangement = if (isAi) Arrangement.Start else Arrangement.End) {
                                 if (isAi) {
-                                    Box(Modifier.size(30.dp).clip(CircleShape).background(charcoal), contentAlignment = Alignment.Center) {
-                                        Text("Q", color = white, fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                                    }
+                                    QuantumLogo(Modifier.size(32.dp), 32.dp)
                                     Spacer(Modifier.width(10.dp))
                                 }
                                 Column(Modifier.widthIn(max = 310.dp).clip(RoundedCornerShape(if (isAi) 8.dp else 20.dp)).background(if (isAi) Color(0xCC211B0D) else Color(0xCC2B2413)).padding(horizontal = 14.dp, vertical = 11.dp)) {
@@ -724,7 +722,7 @@ internal fun AstraApp(
                     "07 · STRATEGIC PLANNING" to "लक्ष्य को जाँचने योग्य चरणों और सफलता-मापदंडों में बाँटना।"
                 )
                 modules.forEach { item ->
-                    Card(colors = CardDefaults.cardColors(containerColor = charcoal), shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth()) {
+                    Card(colors = CardDefaults.cardColors(containerColor = charcoal), shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth().border(1.dp, goldBrush, RoundedCornerShape(14.dp))) {
                         Column(Modifier.padding(13.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                             Text(item.first, color = mint, fontSize = 11.sp, fontWeight = FontWeight.Black)
                             Text(item.second, color = white, fontSize = 12.sp, lineHeight = 18.sp)
@@ -1118,7 +1116,7 @@ internal fun AstraApp(
                     colors = ButtonDefaults.buttonColors(containerColor = violet, contentColor = ink)
                 ) { Text(if (actionBusy) "योजना बन रही है…" else "कार्य-योजना तैयार करें") }
                 if (actionPlan.isNotBlank()) {
-                    Card(colors = CardDefaults.cardColors(containerColor = graphite), modifier = Modifier.fillMaxWidth()) {
+                    Card(colors = CardDefaults.cardColors(containerColor = graphite), modifier = Modifier.fillMaxWidth().border(1.dp, goldBrush, RoundedCornerShape(16.dp))) {
                         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Text("समीक्षा के लिए योजना", color = mint, fontWeight = FontWeight.Bold)
                             Text(agentPreviewStatus, color = muted, fontSize = 11.sp)
