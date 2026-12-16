@@ -128,7 +128,11 @@ export function createSupabaseRateLimitStore({
   timeoutMs = 3_000
 } = {}) {
   if (!url || !serviceRoleKey) return null;
-  const endpoint = String(url).replace(/\/+$/, "") + "/rest/v1/rpc/quantum_rate_limit_hit";
+  let parsed;
+  try { parsed = new URL(String(url)); } catch { return null; }
+  if (parsed.protocol !== "https:" || parsed.username || parsed.password ||
+      (parsed.pathname !== "" && parsed.pathname !== "/") || parsed.search || parsed.hash) return null;
+  const endpoint = parsed.origin + "/rest/v1/rpc/quantum_rate_limit_hit";
   return {
     async hit(key, currentTime) {
       const windowStart = new Date(Math.floor(currentTime / windowMs) * windowMs).toISOString();
