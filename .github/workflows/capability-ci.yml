@@ -73,6 +73,44 @@ jobs:
       - name: Run backend tests
         run: npm test
 
+  phase2-postgres-integration:
+    name: Phase 2 isolated PostgreSQL pin-limit integration
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: quantum_ai_test
+          POSTGRES_USER: quantum_ai_test
+          POSTGRES_PASSWORD: quantum_ai_test_only
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U quantum_ai_test -d quantum_ai_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      QUANTUM_AI_ENV: test
+      DATABASE_URL: postgresql://quantum_ai_test:quantum_ai_test_only@localhost:5432/quantum_ai_test
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install PostgreSQL client
+        run: sudo apt-get update && sudo apt-get install -y postgresql-client
+      - name: Verify disposable test database boundary
+        run: |
+          set -euo pipefail
+          test "$GITHUB_ACTIONS" = "true"
+          test "$QUANTUM_AI_ENV" = "test"
+          test "$DATABASE_URL" = "postgresql://quantum_ai_test:quantum_ai_test_only@localhost:5432/quantum_ai_test"
+          test "$(psql "$DATABASE_URL" -Atqc 'select current_database()')" = "quantum_ai_test"
+          echo "Disposable PostgreSQL test database confirmed."
+      - name: Apply migrations and verify pin limit
+        run: bash backend/phase2/test/postgres-pin-limit.sh
+
   validate:
     name: Android unit tests and debug build
     runs-on: ubuntu-latest

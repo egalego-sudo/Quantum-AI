@@ -11,7 +11,12 @@ function fail(message, statusCode = 400) {
 }
 export function createSupabaseMemory({ url, serviceRoleKey, fetchImpl = fetch } = {}) {
   const baseUrl = String(url ?? "").replace(/\/+$/, "");
-  const configured = Boolean(baseUrl && serviceRoleKey);
+  let secureBase = false;
+  try {
+    const parsed = new URL(baseUrl);
+    secureBase = parsed.protocol === "https:" && !parsed.username && !parsed.password;
+  } catch {}
+  const configured = Boolean(secureBase && serviceRoleKey);
   async function request(path, { method = "GET", body, prefer } = {}) {
     if (!configured) fail("Cloud memory database is not configured.", 503);
     const headers = {
@@ -32,6 +37,7 @@ export function createSupabaseMemory({ url, serviceRoleKey, fetchImpl = fetch } 
       const error = new Error(String(payload?.message || payload?.details || "Cloud memory request failed.").slice(0, 240));
       error.statusCode = response.status === 401 || response.status === 403 ? 503 :
         response.status === 404 ? 404 : response.status === 409 ? 409 :
+        response.status === 429 ? 429 :
         response.status === 400 || response.status === 422 ? 400 : 502;
       throw error;
     }

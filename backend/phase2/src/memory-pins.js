@@ -42,7 +42,12 @@ export function createMemoryPins({
   url, serviceRoleKey, fetchImpl = fetch, retries = 2, backoffMs = 100, maxPinned = MAX_PINNED
 } = {}) {
   const base = String(url ?? "").replace(/\/+$/, "");
-  const configured = Boolean(base && serviceRoleKey);
+  let secureBase = false;
+  try {
+    const parsed = new URL(base);
+    secureBase = parsed.protocol === "https:" && !parsed.username && !parsed.password;
+  } catch {}
+  const configured = Boolean(secureBase && serviceRoleKey);
   async function once(path, { method = "GET", body, prefer } = {}) {
     const headers = {
       apikey: serviceRoleKey, authorization: "Bearer " + serviceRoleKey,

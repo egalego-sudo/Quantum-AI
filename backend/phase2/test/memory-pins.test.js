@@ -55,6 +55,18 @@ test("database-enforced pin-limit SQLSTATE maps to HTTP 429", async () => {
   assert.equal(calls[2].method, "PATCH");
 });
 
+test("pin client refuses non-HTTPS endpoints before making a request", async () => {
+  let calls = 0;
+  const pins = createMemoryPins({
+    url: "http://quantum-test.invalid",
+    serviceRoleKey: "test-only-not-a-real-secret",
+    fetchImpl: async () => { calls++; return jsonResponse([]); },
+    retries: 0
+  });
+  await assert.rejects(pins.get(USER_ID, ENTRY_ID), error => error.statusCode === 503);
+  assert.equal(calls, 0);
+});
+
 test("pin-limit migration is additive and uses a per-user transaction lock", async () => {
   const sql = await readFile(
     new URL("../migrations/004_memory_pin_limit.sql", import.meta.url),
