@@ -293,7 +293,7 @@ internal fun AstraApp(
             }
             Spacer(Modifier.height(14.dp))
             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).testTag("main_navigation"), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                listOf("Home", "AI Chat", "Benchmark", "App Builder", "Website Builder", "Quantum", "Cores", "Science Lab", "Calculator", "Science QA", "Offline AI", "Research", "Action", "Memory", "Voice", "Files", "Projects", "Account", "Updates", "System", "Settings").forEach { item ->
+                (listOf("Home", "AI Chat", "Benchmark", "App Builder", "Website Builder", "Quantum", "Cores", "Science Lab", "Calculator", "Science QA", "Offline AI", "Research", "Action", "Memory", "Voice", "Files", "Projects", "Account", "Updates", "System", "Settings") + if (BuildConfig.DEBUG) listOf("Phase 1") else emptyList()).forEach { item ->
                     val selected = page == item
                     Surface(
                         onClick = { page = item },
@@ -667,6 +667,7 @@ internal fun AstraApp(
             }
             "Science Lab" -> ScienceLabScreen()
             "Calculator" -> ExpressionCalculatorScreen()
+            "Phase 1" -> if (BuildConfig.DEBUG) Phase1Screen() else SimplePage("PHASE 1", "यह परीक्षण सुविधा केवल Debug build में उपलब्ध है।")
             "System" -> SystemStatusScreen(systemSnapshot(), systemRefreshing) {
                 systemRefreshing = true
                 activity.lifecycleScope.launch {
