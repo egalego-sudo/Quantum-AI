@@ -19,6 +19,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -78,7 +79,7 @@ internal fun Phase1Screen() {
                 OutlinedTextField(
                     value = token,
                     onValueChange = { token = it; error = ""; result = "" },
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth().testTag("phase1_test_token"),
                     label = { Text("64-character private TEST token") },
                     visualTransformation = PasswordVisualTransformation(),
                     singleLine = true
@@ -94,31 +95,31 @@ internal fun Phase1Screen() {
         Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF303030))) {
             Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("01 · EXACT MATH ENGINE", color = Color(0xFFE8C56A), fontWeight = FontWeight.Bold)
-                OutlinedTextField(mathExpression, { mathExpression = it }, Modifier.fillMaxWidth(), label = { Text("गणितीय expression") })
+                OutlinedTextField(mathExpression, { mathExpression = it }, Modifier.fillMaxWidth().testTag("phase1_math_expression"), label = { Text("गणितीय expression") })
                 Button(
                     enabled = ready && !busy && mathExpression.isNotBlank(),
                     onClick = { execute(JSONObject().put("capability", "math").put("operation", "evaluate").put("expression", mathExpression)) },
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth().testTag("phase1_run_math")
                 ) { Text(if (busy) "जाँच जारी है…" else "Math Agent चलाएँ") }
             }
         }
         Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF303030))) {
             Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("02 · PROPOSITIONAL LOGIC", color = Color(0xFFE8C56A), fontWeight = FontWeight.Bold)
-                OutlinedTextField(logicExpression, { logicExpression = it }, Modifier.fillMaxWidth(), label = { Text("Logic expression") })
+                OutlinedTextField(logicExpression, { logicExpression = it }, Modifier.fillMaxWidth().testTag("phase1_logic_expression"), label = { Text("Logic expression") })
                 Button(
                     enabled = ready && !busy && logicExpression.isNotBlank(),
                     onClick = { execute(JSONObject().put("capability", "logic").put("operation", "analyze").put("expression", logicExpression)) },
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth().testTag("phase1_run_logic")
                 ) { Text("Logic Agent चलाएँ") }
             }
         }
         Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF303030))) {
             Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("03 · DIMENSION-SAFE UNITS", color = Color(0xFFE8C56A), fontWeight = FontWeight.Bold)
-                OutlinedTextField(unitValue, { unitValue = it }, Modifier.fillMaxWidth(), label = { Text("मात्रा") }, singleLine = true)
-                OutlinedTextField(unitFrom, { unitFrom = it }, Modifier.fillMaxWidth(), label = { Text("From unit (जैसे km)") }, singleLine = true)
-                OutlinedTextField(unitTo, { unitTo = it }, Modifier.fillMaxWidth(), label = { Text("To unit (जैसे m)") }, singleLine = true)
+                OutlinedTextField(unitValue, { unitValue = it }, Modifier.fillMaxWidth().testTag("phase1_unit_value"), label = { Text("मात्रा") }, singleLine = true)
+                OutlinedTextField(unitFrom, { unitFrom = it }, Modifier.fillMaxWidth().testTag("phase1_unit_from"), label = { Text("From unit (जैसे km)") }, singleLine = true)
+                OutlinedTextField(unitTo, { unitTo = it }, Modifier.fillMaxWidth().testTag("phase1_unit_to"), label = { Text("To unit (जैसे m)") }, singleLine = true)
                 Button(
                     enabled = ready && !busy && unitValue.toDoubleOrNull()?.isFinite() == true && unitFrom.isNotBlank() && unitTo.isNotBlank(),
                     onClick = {
@@ -127,14 +128,14 @@ internal fun Phase1Screen() {
                         else execute(JSONObject().put("capability", "units").put("operation", "convert")
                             .put("value", amount).put("from", unitFrom.trim()).put("to", unitTo.trim()))
                     },
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth().testTag("phase1_run_units")
                 ) { Text("Units Agent चलाएँ") }
             }
         }
         if (error.isNotBlank()) Text(error, color = Color(0xFFFFB4AB), fontSize = 12.sp)
         if (result.isNotBlank()) {
             Text("Agent Engine response", color = Color(0xFFE8C56A), fontWeight = FontWeight.Bold)
-            SelectionContainer { Text(result, color = Color(0xFFECECEC), fontSize = 12.sp) }
+            SelectionContainer { Text(result, color = Color(0xFFECECEC), fontSize = 12.sp, modifier = Modifier.testTag("phase1_response")) }
         }
         Text("Creator by Bittu Pandit", color = Color(0xFFE8C56A), fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
     }
