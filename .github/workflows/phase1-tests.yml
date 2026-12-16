@@ -6,6 +6,10 @@ on:
       - phase-1-math-logic-units-integration
     paths:
       - "backend/phase1/**"
+      - "backend/server.js"
+      - "backend/server-fixture.mjs"
+      - "backend/agents/agent-engine.js"
+      - "backend/agents/agent-engine.test.js"
       - ".github/workflows/phase1-tests.yml"
   pull_request:
     paths:
@@ -19,6 +23,9 @@ permissions:
 jobs:
   phase1-tests:
     runs-on: ubuntu-latest
+    env:
+      QUANTUM_AI_ENV: test
+      QUANTUM_AI_PHASE1_ENABLED: "true"
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -31,6 +38,8 @@ jobs:
       - name: Verify test-environment boundary
         run: |
           test "$GITHUB_ACTIONS" = "true"
+          test "$QUANTUM_AI_ENV" = "test"
+          test "$QUANTUM_AI_PHASE1_ENABLED" = "true"
           test "$GITHUB_REF" = "refs/heads/phase-1-math-logic-units-integration" || test "$GITHUB_EVENT_NAME" = "pull_request" || test "$GITHUB_EVENT_NAME" = "workflow_dispatch"
           echo "CI sandbox confirmed; no production credentials or services are used."
       - name: Syntax-check Phase 1 modules
@@ -40,6 +49,7 @@ jobs:
           node --check phase1/src/logic.js
           node --check phase1/src/units.js
           node --check phase1/src/phase1-agents.js
+          node --check phase1/src/agent-engine-adapter.js
       - name: Run Phase 1 unit tests only
         working-directory: backend
-        run: node --test phase1/test/*.test.js
+        run: node --test phase1/test/*.test.js agents/agent-engine.test.js
