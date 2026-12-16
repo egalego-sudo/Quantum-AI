@@ -58,6 +58,9 @@ export function createMemoryPins({
     if (!response.ok) {
       const error = new Error("upstream");
       error.upstream = response.status;
+      // Preserve PostgreSQL's SQLSTATE so the database-enforced pin cap
+      // can be translated into the same public 429 response as the pre-check.
+      error.upstreamCode = String(payload?.code ?? "");
       throw error;
     }
     return payload;
@@ -74,6 +77,7 @@ export function createMemoryPins({
           await new Promise(resolve => setTimeout(resolve, backoffMs * 2 ** attempt));
           continue;
         }
+        if (error.upstreamCode === "54000") fail(429);
         if (error.upstream === 400 || error.upstream === 422) fail(400);
         if (error.upstream === 401 || error.upstream === 403) fail(503);
         if (error.upstream === 404) fail(404);
