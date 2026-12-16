@@ -46,7 +46,10 @@ export function createSupabaseAuth({
   if (configured) {
     let parsed;
     try { parsed = new URL(baseUrl); } catch { throw new Error("SUPABASE_URL must be a valid HTTPS URL."); }
-    if (parsed.protocol !== "https:") throw new Error("SUPABASE_URL must use HTTPS.");
+    if (parsed.protocol !== "https:" || parsed.username || parsed.password ||
+        (parsed.pathname !== "" && parsed.pathname !== "/") || parsed.search || parsed.hash) {
+      throw new Error("SUPABASE_URL must be an HTTPS project origin without credentials, path, query, or fragment.");
+    }
   }
 
   async function call(path, { method = "GET", body, accessToken, service = false, prefer } = {}) {
