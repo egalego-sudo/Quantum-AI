@@ -58,7 +58,7 @@ test("cloud memory removal scopes DELETE by validated authenticated user UUID", 
  });
  const removed = await memory.remove(USER, "22222222-2222-4222-8222-222222222222");
  assert.equal(removed, true);
- const params = new URL(captured).searchParams;
+ const params = new globalThis.URL(captured).searchParams;
  assert.equal(params.get("user_id"), "eq." + USER);
  assert.equal(params.get("id"), "eq.22222222-2222-4222-8222-222222222222");
 });
