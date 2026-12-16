@@ -36,6 +36,13 @@ test("cloud memory bounds content and result count and rejects malformed delete 
  await assert.rejects(memory.remove(USER,"not-an-id"),{statusCode:400});
 });
 
+test("cloud memory remove validates user UUID before making a request", async () => {
+ let calls = 0;
+ const memory = createSupabaseMemory({url:URL,serviceRoleKey:SERVICE,fetchImpl:async()=>{calls++;return response(200,[]);}});
+ await assert.rejects(memory.remove("bad-user-id","22222222-2222-4222-8222-222222222222"),{statusCode:401});
+ assert.equal(calls,0);
+});
+
 test("cloud memory is unavailable without database credentials",async()=>{
  const memory=createSupabaseMemory();
  assert.equal(memory.configured,false);
