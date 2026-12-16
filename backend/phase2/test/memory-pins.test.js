@@ -1,0 +1,69 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import { createMemoryPins } from "../src/memory-pins.js";
+
+const USER_ID = "11111111-1111-4111-8111-111111111111";
+const ENTRY_ID = "22222222-2222-4222-8222-222222222222";
+
+function jsonResponse(body, status = 200) {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { "content-type": "application/json" }
+  });
+}
+
+test("database-enforced pin-limit SQLSTATE maps to HTTP 429", async () => {
+  const calls = [];
+  const fetchImpl = async (url, options = {}) => {
+    const parsed = new URL(url);
+    calls.push({ url: parsed, method: options.method ?? "GET" });
+
+    if (options.method === "PATCH") {
+      return jsonResponse({
+        code: "54000",
+        message: "A user may pin at most 20 memory entries.",
+        details: "PIN_LIMIT_REACHED"
+      }, 400);
+    }
+
+    if (parsed.searchParams.get("select") === "id,pinned") {
+      return jsonResponse([{ id: ENTRY_ID, pinned: false }]);
+    }
+    if (parsed.searchParams.get("pinned") === "eq.true") {
+      return jsonResponse([]);
+    }
+    throw new Error("Unexpected fake PostgREST request.");
+  };
+
+  const pins = createMemoryPins({
+    url: "https://quantum-test.invalid",
+    serviceRoleKey: "test-only-not-a-real-secret",
+    fetchImpl,
+    retries: 0
+  });
+
+  await assert.rejects(
+    pins.pin(USER_ID, ENTRY_ID),
+    error => error.statusCode === 429 && error.message === "Pinned limit reached."
+  );
+
+  assert.equal(calls.length, 3);
+  assert.ok(calls.every(call =>
+    call.url.searchParams.get("user_id") === "eq." + USER_ID
+  ));
+  assert.equal(calls[2].method, "PATCH");
+});
+
+test("pin-limit migration is additive and uses a per-user transaction lock", async () => {
+  const sql = await readFile(
+    new URL("../migrations/004_memory_pin_limit.sql", import.meta.url),
+    "utf8"
+  );
+
+  assert.match(sql, /pg_advisory_xact_lock/);
+  assert.match(sql, /pinned_counts*>=s*20/);
+  assert.match(sql, /errcodes*=s*'54000'/i);
+  assert.match(sql, /before insert or update of pinned, user_id/i);
+  assert.doesNotMatch(sql, /\b(drop\s+table|truncate\s+|delete\s+from)\b/i);
+});
