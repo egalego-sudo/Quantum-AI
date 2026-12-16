@@ -45,7 +45,8 @@ export function createMemoryPins({
   let secureBase = false;
   try {
     const parsed = new URL(base);
-    secureBase = parsed.protocol === "https:" && !parsed.username && !parsed.password;
+    secureBase = parsed.protocol === "https:" && !parsed.username && !parsed.password &&
+      (parsed.pathname === "" || parsed.pathname === "/") && !parsed.search && !parsed.hash;
   } catch {}
   const configured = Boolean(secureBase && serviceRoleKey);
   async function once(path, { method = "GET", body, prefer } = {}) {
