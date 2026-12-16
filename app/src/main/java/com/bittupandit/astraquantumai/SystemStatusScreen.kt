@@ -100,6 +100,7 @@ private fun SystemSnapshotContent(
                 )
             }
         }
+        CapabilityVerificationGuidance(snapshot)
         Text(
             "ACTIVE: ${snapshot.verifiedActiveCount} / ${snapshot.appModules().size} ऐप मॉड्यूल · कोड होने मात्र से ACTIVE नहीं माना जाता।",
             color = white,
@@ -155,6 +156,57 @@ private fun EngineeringVerificationCard() {
             )
             Text(
                 EngineeringVerificationHistory.fullHistoryHindi(),
+                color = white,
+                fontSize = 10.sp
+            )
+        }
+    }
+}
+
+
+/**
+ * Explains what each registry signal proves. Configuration and endpoint
+ * reachability are deliberately not presented as a successful model test.
+ */
+@Composable
+private fun CapabilityVerificationGuidance(snapshot: SystemSnapshot) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = Color(0xFF303030))
+    ) {
+        Column(
+            Modifier.fillMaxWidth().padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Text(
+                "CAPABILITY VERIFICATION · प्रमाण के साथ स्थिति",
+                color = muted,
+                fontSize = 10.sp,
+                fontWeight = FontWeight.Bold
+            )
+            Text(
+                "यह Registry कॉन्फ़िगरेशन, ऐप की स्थानीय स्थिति और उपलब्ध runtime संकेत अलग-अलग दिखाती है। Provider का model identifier QUANTUM AI के अपने प्रशिक्षित weights होने का प्रमाण नहीं है।",
+                color = white,
+                fontSize = 11.sp
+            )
+            Text(
+                "Server configuration report: ${if (snapshot.serverReportFetched) "प्राप्त" else "अभी प्राप्त नहीं"}",
+                color = if (snapshot.serverReportFetched) statusColor(CapabilityStatus.ACTIVE) else statusColor(CapabilityStatus.NOT_TESTED),
+                fontSize = 11.sp,
+                fontWeight = FontWeight.SemiBold
+            )
+            Text(
+                "Backend health सफल होना केवल endpoint की पहुँच का प्रमाण है; इससे Text/Vision model inference अपने-आप सत्यापित नहीं होता।",
+                color = muted,
+                fontSize = 10.sp
+            )
+            Text(
+                "ACTIVE = दर्ज runtime प्रमाण · CODE_ONLY = कोड मौजूद, runtime प्रमाण नहीं · NOT_TESTED = जाँच नहीं हुई · NOT_CONFIGURED = सेटअप अनुपस्थित · ERROR = जाँच विफल।",
+                color = muted,
+                fontSize = 10.sp
+            )
+            Text(
+                "हर मॉड्यूल का अलग status और उपलब्ध विवरण नीचे दिए गए CHAT तथा APP समूहों में देखें। अपुष्ट क्षमता को PASS/ACTIVE नहीं माना जाएगा।",
                 color = white,
                 fontSize = 10.sp
             )
