@@ -399,7 +399,7 @@ internal fun AstraApp(
                                 )
                             )
                             Spacer(Modifier.height(8.dp))
-                            Button(enabled = prompt.isNotBlank(), onClick = { page = "AI Chat" }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = graphite, contentColor = Color.White), shape = RoundedCornerShape(13.dp)) {
+                            Button(enabled = prompt.isNotBlank(), onClick = { page = "AI Chat" }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = violet, contentColor = ink), shape = RoundedCornerShape(13.dp)) {
                                 Text("ASK QUANTUM AI  →", fontWeight = FontWeight.ExtraBold)
                             }
                         }
@@ -654,7 +654,7 @@ internal fun AstraApp(
                                     }
                                 }
                             },
-                            colors = ButtonDefaults.buttonColors(containerColor = white, contentColor = ink),
+                            colors = ButtonDefaults.buttonColors(containerColor = violet, contentColor = ink),
                             shape = CircleShape,
                             contentPadding = PaddingValues(horizontal = 8.dp),
                             modifier = Modifier.size(44.dp)
@@ -695,7 +695,7 @@ internal fun AstraApp(
                         scienceAnswer = withContext(Dispatchers.IO) { askBackend(backend, scientificPrompt) }
                         scienceBusy = false
                     }
-                }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = violet, contentColor = Color.White)) {
+                }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = violet, contentColor = ink)) {
                     Text(if (scienceBusy) "विश्लेषण जारी…" else "QUANTUM AI से वैज्ञानिक उत्तर लें")
                 }
                 OutlinedButton(enabled = scienceQuestion.isNotBlank() && !scienceResearchBusy, onClick = {
@@ -743,7 +743,7 @@ internal fun AstraApp(
                         researchResult = withContext(Dispatchers.IO) { askResearch(backend, query) }
                         researchBusy = false
                     }
-                }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = violet, contentColor = Color.White)) {
+                }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = violet, contentColor = ink)) {
                     Text(if (researchBusy) "गहन शोध जारी…" else "QUANTUM AI Deep Research + Source Check")
                 }
                 if (researchResult.isNotBlank()) {
@@ -766,7 +766,7 @@ internal fun AstraApp(
                     val q = URLEncoder.encode(prompt.trim(), "UTF-8")
                     runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.google.com/search?q=" + q))) }
                         .onFailure { Toast.makeText(context, "ब्राउज़र नहीं खुल पाया", Toast.LENGTH_SHORT).show() }
-                }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = white, contentColor = ink)) { Text("Google पर खोजें") }
+                }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = violet, contentColor = ink)) { Text("Google पर खोजें") }
                 OutlinedButton(enabled = prompt.isNotBlank(), onClick = {
                     val q = URLEncoder.encode(prompt.trim(), "UTF-8")
                     runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.bing.com/search?q=" + q))) }
@@ -786,7 +786,7 @@ internal fun AstraApp(
             }
             "Memory" -> SimplePage("ADVANCED PRIVATE MEMORY", "QUANTUM AI आपकी लिखी हुई यादें इसी फोन में सुरक्षित रखता है। Memory को AI चैट में भेजना अलग से आपकी अनुमति पर निर्भर है।") {
                 OutlinedTextField(memoryInput, { memoryInput = it }, Modifier.fillMaxWidth(), label = { Text("व्यक्तिगत तथ्य, पसंद या प्रोजेक्ट नोट") }, minLines = 2)
-                Button(enabled = memoryInput.isNotBlank(), onClick = { addMemory(memoryInput) }, colors = ButtonDefaults.buttonColors(containerColor = white, contentColor = ink)) { Text("Memory में सेव करें") }
+                Button(enabled = memoryInput.isNotBlank(), onClick = { addMemory(memoryInput) }, colors = ButtonDefaults.buttonColors(containerColor = violet, contentColor = ink)) { Text("Memory में सेव करें") }
                 HorizontalDivider(color = line)
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Column(Modifier.weight(1f)) {
@@ -840,7 +840,7 @@ internal fun AstraApp(
                         prefs.edit().putString("memories", memories).commit()
                         Toast.makeText(context, "Memory अपडेट हो गई", Toast.LENGTH_SHORT).show()
                     },
-                    colors = ButtonDefaults.buttonColors(containerColor = white, contentColor = ink)
+                    colors = ButtonDefaults.buttonColors(containerColor = violet, contentColor = ink)
                 ) { Text("Memory बदलाव सुरक्षित करें") }
                 Text("गोपनीयता: Personal Context डिफ़ॉल्ट रूप से चैट में शामिल नहीं होता। चालू करने पर सेव किए नोट, प्रोजेक्ट और हाल की चैट का संदर्भ भेजा जा सकता है। ऐप डेटा हटाने पर ये मिट सकते हैं।", color = muted, fontSize = 10.sp)
                 TextButton(onClick = {
@@ -851,12 +851,12 @@ internal fun AstraApp(
                 }) { Text("सभी Memory मिटाएँ और उपयोग बंद करें", color = muted) }
             }
             "Voice" -> SimplePage("VOICE ASSISTANT", "हिंदी में बोलें। Android speech service से offline recognition को प्राथमिकता दी जाती है; यह सुविधा आपके फोन में उपलब्ध भाषा-पैक और speech provider पर निर्भर है।") {
-                Button(onClick = onListen, colors = ButtonDefaults.buttonColors(containerColor = white, contentColor = ink)) { Text("🎙 बोलकर पूछें") }
+                Button(onClick = onListen, colors = ButtonDefaults.buttonColors(containerColor = violet, contentColor = ink)) { Text("🎙 बोलकर पूछें") }
                 SelectionContainer { Text("पहचाना गया: $speechText", color = white) }
                 Button(enabled = speechText.isNotBlank(), onClick = { onSpeak(speechText) }, colors = ButtonDefaults.buttonColors(containerColor = graphite, contentColor = white)) { Text("आवाज़ में सुनें") }
             }
             "Files" -> SimplePage("QUANTUM AI FILE INTELLIGENCE", "Text PDF और JPG/PNG/WEBP फोटो का विश्लेषण करें। यदि PDF स्कैन की हुई है और उसमें selectable text नहीं है, तो फोन पर OCR से टेक्स्ट पढ़ने का प्रयास होगा।") {
-                Button(onClick = onPickFile, colors = ButtonDefaults.buttonColors(containerColor = white, contentColor = ink)) { Text("फोन से फ़ाइल चुनें") }
+                Button(onClick = onPickFile, colors = ButtonDefaults.buttonColors(containerColor = violet, contentColor = ink)) { Text("फोन से फ़ाइल चुनें") }
                 Text("चुनी गई फ़ाइल: $pickedFile", color = white)
                 Text("प्रकार: $pickedMime", color = muted, fontSize = 12.sp)
                 Button(
@@ -901,7 +901,7 @@ internal fun AstraApp(
                             }
                         }
                     },
-                    colors = ButtonDefaults.buttonColors(containerColor = white, contentColor = ink)
+                    colors = ButtonDefaults.buttonColors(containerColor = violet, contentColor = ink)
                 ) { Text(if (fileBusy) "विश्लेषण…" else "AI से विश्लेषण") }
                 Text(
                     text = fileAnalysis.ifBlank { "PDF चुनने के बाद ‘AI से विश्लेषण’ दबाएँ। परिणाम और त्रुटियाँ यहीं दिखाई देंगी।" },
@@ -942,7 +942,7 @@ internal fun AstraApp(
                     enabled = quantumBackendName.isNotBlank() && !quantumHardwareBusy,
                     onClick = { confirmQuantumJob = true },
                     modifier = Modifier.fillMaxWidth(),
-                    colors = ButtonDefaults.buttonColors(containerColor = violet, contentColor = Color.White)
+                    colors = ButtonDefaults.buttonColors(containerColor = violet, contentColor = ink)
                 ) { Text("असली QPU पर 1-qubit demo भेजें") }
                 OutlinedTextField(
                     value = quantumJobId,
@@ -1013,7 +1013,7 @@ internal fun AstraApp(
                         }
                     },
                     modifier = Modifier.fillMaxWidth(),
-                    colors = ButtonDefaults.buttonColors(containerColor = white, contentColor = ink)
+                    colors = ButtonDefaults.buttonColors(containerColor = violet, contentColor = ink)
                 ) { Text(if (offlineBusy) "डाउनलोड जारी…" else if (offlineEngine.isModelInstalled) "मॉडल डाउनलोड हो चुका है" else "328 MiB मॉडल डाउनलोड करें") }
                 Text(offlineStatus, color = muted, fontSize = 12.sp)
                 OutlinedTextField(
@@ -1040,7 +1040,7 @@ internal fun AstraApp(
                         }
                     },
                     modifier = Modifier.fillMaxWidth(),
-                    colors = ButtonDefaults.buttonColors(containerColor = violet, contentColor = Color.White)
+                    colors = ButtonDefaults.buttonColors(containerColor = violet, contentColor = ink)
                 ) { Text(if (offlineBusy) "स्थानीय AI चल रहा है…" else "ऑफलाइन AI टेस्ट चलाएँ") }
                 if (offlineTestAnswer.isNotBlank()) {
                     SelectionContainer { Text(offlineTestAnswer, color = white, lineHeight = 21.sp) }
@@ -1115,7 +1115,7 @@ internal fun AstraApp(
                         }
                     },
                     modifier = Modifier.fillMaxWidth(),
-                    colors = ButtonDefaults.buttonColors(containerColor = violet, contentColor = Color.White)
+                    colors = ButtonDefaults.buttonColors(containerColor = violet, contentColor = ink)
                 ) { Text(if (actionBusy) "योजना बन रही है…" else "कार्य-योजना तैयार करें") }
                 if (actionPlan.isNotBlank()) {
                     Card(colors = CardDefaults.cardColors(containerColor = graphite), modifier = Modifier.fillMaxWidth()) {
@@ -1127,7 +1127,7 @@ internal fun AstraApp(
                                 enabled = !actionBusy && agentPlanId.isNotBlank() && agentPreviewStatus.startsWith("Backend Preview तैयार"),
                                 onClick = { confirmSaveActionPlan = true },
                                 modifier = Modifier.fillMaxWidth(),
-                                colors = ButtonDefaults.buttonColors(containerColor = white, contentColor = ink)
+                                colors = ButtonDefaults.buttonColors(containerColor = violet, contentColor = ink)
                             ) { Text("Preview की पुष्टि करके स्वीकृत कार्रवाई चलाएँ") }
                         }
                     }
@@ -1203,7 +1203,7 @@ internal fun AstraApp(
             }
             "Projects" -> SimplePage("PROJECT WORKSPACE", "अपने प्रोजेक्ट के नोट्स सेव करें। ये इसी फोन में रहेंगे और ऐप दोबारा खोलने पर वापस मिलेंगे।") {
                 OutlinedTextField(projectInput, { projectInput = it }, Modifier.fillMaxWidth().testTag("project_input"), label = { Text("नया प्रोजेक्ट या नोट लिखें") }, minLines = 3)
-                Button(enabled = projectInput.isNotBlank(), onClick = { addProject(projectInput) }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = white, contentColor = ink)) { Text("प्रोजेक्ट / नोट सेव करें") }
+                Button(enabled = projectInput.isNotBlank(), onClick = { addProject(projectInput) }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = violet, contentColor = ink)) { Text("प्रोजेक्ट / नोट सेव करें") }
                 Text("सेव की गई सामग्री", color = mint, fontWeight = FontWeight.Bold, fontSize = 12.sp)
                 SelectionContainer { Text(projects.ifBlank { "अभी कोई प्रोजेक्ट नोट नहीं।" }, color = white, lineHeight = 21.sp) }
                 Text("नोट फोन के निजी ऐप स्टोरेज में सेव हैं; ऐप डेटा हटाने या ऐप uninstall करने पर मिट सकते हैं।", color = muted, fontSize = 11.sp)
@@ -1257,7 +1257,7 @@ internal fun AstraApp(
                         status = "सुरक्षा token सेव नहीं हो पाया।"
                         Toast.makeText(context, "सुरक्षा सेटिंग सेव नहीं हुई", Toast.LENGTH_LONG).show()
                     }
-                }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = white, contentColor = ink)) { Text("सुरक्षा token सेव करें") }
+                }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = violet, contentColor = ink)) { Text("सुरक्षा token सेव करें") }
                 OutlinedButton(enabled = !healthBusy, onClick = {
                     healthBusy = true
                     status = "सर्वर जाँचा जा रहा है…"
