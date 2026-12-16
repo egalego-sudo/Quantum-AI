@@ -53,10 +53,10 @@ internal fun CosmicNebulaBackground(modifier: Modifier = Modifier) {
         val w = size.width
         val h = size.height
         val clouds = listOf(
-            Triple(Offset(w * .18f, h * .25f), size.minDimension * .62f, Color(0xFF5526A8)),
-            Triple(Offset(w * .86f, h * .42f), size.minDimension * .58f, Color(0xFF075D9B)),
-            Triple(Offset(w * .48f, h * .82f), size.minDimension * .66f, Color(0xFF7A236E)),
-            Triple(Offset(w * .06f, h * .88f), size.minDimension * .42f, Color(0xFF123F91))
+            Triple(Offset(w * .18f, h * .25f), size.minDimension * .62f, Color(0xFF6B4A0E)),
+            Triple(Offset(w * .86f, h * .42f), size.minDimension * .58f, Color(0xFF8A681B)),
+            Triple(Offset(w * .48f, h * .82f), size.minDimension * .66f, Color(0xFF4B3510)),
+            Triple(Offset(w * .06f, h * .88f), size.minDimension * .42f, Color(0xFF33270F))
         )
         clouds.forEach { (center, radius, tint) ->
             drawCircle(
@@ -72,7 +72,7 @@ internal fun CosmicNebulaBackground(modifier: Modifier = Modifier) {
                 center = center
             )
         }
-        drawLine(Color(0xFF8A68D8).copy(alpha = .10f), Offset(w * .02f, h * .58f), Offset(w * .98f, h * .20f), strokeWidth = size.minDimension * .11f)
+        drawLine(Color(0xFFD4AF37).copy(alpha = .10f), Offset(w * .02f, h * .58f), Offset(w * .98f, h * .20f), strokeWidth = size.minDimension * .11f)
         val stars = listOf(
             .04f to .08f, .18f to .16f, .31f to .06f, .47f to .13f, .68f to .07f, .86f to .18f, .95f to .09f,
             .09f to .32f, .25f to .27f, .42f to .36f, .59f to .29f, .78f to .34f, .91f to .43f,
@@ -83,14 +83,14 @@ internal fun CosmicNebulaBackground(modifier: Modifier = Modifier) {
         stars.forEachIndexed { index, point ->
             val center = Offset(w * point.first, h * point.second)
             val radius = if (index % 5 == 0) 2.0.dp.toPx() else 1.05.dp.toPx()
-            drawCircle(if (index % 4 == 0) Color(0xFF9DF7F0).copy(alpha = .95f) else Color.White.copy(alpha = .82f), radius, center)
-            if (index % 5 == 0) drawCircle(Color(0xFF9DF7F0).copy(alpha = .22f), radius * 3.6f, center)
+            drawCircle(if (index % 4 == 0) Color(0xFFFFF1B8).copy(alpha = .95f) else Color.White.copy(alpha = .82f), radius, center)
+            if (index % 5 == 0) drawCircle(Color(0xFFFFF1B8).copy(alpha = .22f), radius * 3.6f, center)
         }
         val planet = Offset(w * .84f, h * .28f)
         val pr = size.minDimension * .105f
-        drawCircle(Brush.radialGradient(listOf(Color(0xFFB9A5FF).copy(alpha = .78f), Color(0xFF5436A0).copy(alpha = .50f), Color.Transparent), planet, pr * 2.1f), pr * 2.1f, planet)
-        drawCircle(Brush.radialGradient(listOf(Color(0xFF6D58B8), Color(0xFF18234D), Color(0xFF070D20)), planet, pr), pr, planet)
-        drawCircle(Color(0xFFB5A6FF).copy(alpha = .55f), pr * 1.12f, planet, style = Stroke(width = 1.dp.toPx()))
+        drawCircle(Brush.radialGradient(listOf(Color(0xFFFFE9A0).copy(alpha = .78f), Color(0xFF9A741F).copy(alpha = .50f), Color.Transparent), planet, pr * 2.1f), pr * 2.1f, planet)
+        drawCircle(Brush.radialGradient(listOf(Color(0xFFD4AF37), Color(0xFF30250E), Color(0xFF09090B)), planet, pr), pr, planet)
+        drawCircle(Color(0xFFFFE7A0).copy(alpha = .55f), pr * 1.12f, planet, style = Stroke(width = 1.dp.toPx()))
     }
 }
 
@@ -101,17 +101,17 @@ internal fun HomeCosmicArtwork(modifier: Modifier = Modifier) {
         val h = size.height
         val earth = Offset(w * .72f, h * .84f)
         val er = h * .48f
-        drawCircle(Color(0xFF438BFF).copy(alpha = .24f), er * 1.55f, earth)
-        drawCircle(Brush.radialGradient(listOf(Color(0xFF73D9FF), Color(0xFF1762C8), Color(0xFF071A49)), earth, er), er, earth)
-        drawArc(Color(0xFF54E7A0).copy(alpha = .95f), 195f, 115f, false, Offset(earth.x-er, earth.y-er), androidx.compose.ui.geometry.Size(er*2, er*2), style = Stroke(width = er*.20f))
-        drawArc(Color(0xFFB8A2FF).copy(alpha = .75f), 205f, 125f, false, Offset(earth.x-er*1.15f, earth.y-er*1.10f), androidx.compose.ui.geometry.Size(er*2.3f, er*2.2f), style = Stroke(width = 2.dp.toPx()))
+        drawCircle(Color(0xFF9B741B).copy(alpha = .24f), er * 1.55f, earth)
+        drawCircle(Brush.radialGradient(listOf(Color(0xFFFFF0B0), Color(0xFFB8860B), Color(0xFF17130A)), earth, er), er, earth)
+        drawArc(Color(0xFFFFD86B).copy(alpha = .95f), 195f, 115f, false, Offset(earth.x-er, earth.y-er), androidx.compose.ui.geometry.Size(er*2, er*2), style = Stroke(width = er*.20f))
+        drawArc(Color(0xFFE6C45C).copy(alpha = .75f), 205f, 125f, false, Offset(earth.x-er*1.15f, earth.y-er*1.10f), androidx.compose.ui.geometry.Size(er*2.3f, er*2.2f), style = Stroke(width = 2.dp.toPx()))
         for (i in 0..45) {
             val x = (i * 43f % w)
             val y = (i * 29f % h)
-            drawCircle(if (i%5==0) Color(0xFFB6F7FF) else Color.White.copy(alpha=.7f), if (i%5==0) 1.8.dp.toPx() else 1.dp.toPx(), Offset(x,y))
+            drawCircle(if (i%5==0) Color(0xFFFFF4CC) else Color.White.copy(alpha=.7f), if (i%5==0) 1.8.dp.toPx() else 1.dp.toPx(), Offset(x,y))
         }
-        drawCircle(Color(0xFFB49CFF).copy(alpha=.55f), h*.10f, Offset(w*.82f,h*.20f))
-        drawCircle(Color(0xFFB49CFF).copy(alpha=.8f), h*.075f, Offset(w*.82f,h*.20f))
+        drawCircle(Color(0xFFFFE8A3).copy(alpha=.55f), h*.10f, Offset(w*.82f,h*.20f))
+        drawCircle(Color(0xFFFFE8A3).copy(alpha=.8f), h*.075f, Offset(w*.82f,h*.20f))
     }
 }
 
@@ -157,7 +157,7 @@ internal fun QuantumArtwork(modifier: Modifier = Modifier, variant: Int = 0) {
             else -> {
                 drawCircle(white, radius = radius * .42f, center = center)
                 drawCircle(mint, radius = radius * .72f, center = center, style = Stroke(width = thin))
-                drawOval(Color(0xFFE8E8E8), topLeft = Offset(center.x - radius * 1.4f, center.y - radius * .55f), size = androidx.compose.ui.geometry.Size(radius * 2.8f, radius * 1.1f), style = Stroke(width = thin))
+                drawOval(Color(0xFFFFF8E5), topLeft = Offset(center.x - radius * 1.4f, center.y - radius * .55f), size = androidx.compose.ui.geometry.Size(radius * 2.8f, radius * 1.1f), style = Stroke(width = thin))
                 drawOval(violet, topLeft = Offset(center.x - radius * 1.4f, center.y - radius * .55f), size = androidx.compose.ui.geometry.Size(radius * 2.8f, radius * 1.1f), style = Stroke(width = thin), alpha = .8f)
                 drawCircle(white, radius = radius * .12f, center = Offset(center.x + radius * 1.15f, center.y - radius * .35f))
                 drawCircle(mint, radius = radius * .09f, center = Offset(center.x - radius * .95f, center.y + radius * .7f))

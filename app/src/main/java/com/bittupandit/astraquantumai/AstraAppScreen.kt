@@ -275,7 +275,7 @@ internal fun AstraApp(
 
     Box(Modifier.fillMaxSize().background(ink)) {
         Column(Modifier.fillMaxSize()) {
-        Column(Modifier.fillMaxWidth().background(Color(0xFF2F2F2F)).padding(horizontal = 20.dp, vertical = 16.dp)) {
+        Column(Modifier.fillMaxWidth().background(charcoal).padding(horizontal = 20.dp, vertical = 16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(38.dp).clip(RoundedCornerShape(12.dp)).background(white), contentAlignment = Alignment.Center) {
                     Text("✦", color = ink, fontWeight = FontWeight.Black, fontSize = 24.sp)
@@ -286,7 +286,7 @@ internal fun AstraApp(
                     Text("AI", color = muted, fontSize = 10.sp, letterSpacing = 2.sp)
                     Text("Creator by Bittu Pandit", color = mint, fontSize = 9.sp, fontWeight = FontWeight.SemiBold)
                 }
-                Surface(color = Color(0xFF383838), shape = CircleShape) {
+                Surface(color = charcoal, shape = CircleShape) {
                     Text("✦ GROQ", color = mint, fontSize = 9.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp))
                 }
             }
@@ -318,7 +318,7 @@ internal fun AstraApp(
                     Triple("04 · ACTION CORE", "योजना • कार्य-सूची • अनुमति", "Action" to "समीक्षा योग्य योजना और अनुमति-आधारित स्थानीय checkpoint"),
                     Triple("05 · QUANTUM LEARNING CORE", "क्वांटम सिद्धांत • गणित • सिमुलेशन", "Quantum" to "क्लासिकल product-state simulator; IBM connector अलग")
                 )
-                val coreTints = listOf(Color(0xFF383838), Color(0xFF414141), Color(0xFF343434), Color(0xFF454545), Color(0xFF3B3B3B))
+                val coreTints = listOf(charcoal, graphite, charcoal, graphite, graphite)
                 coreCards.forEachIndexed { index, core ->
                     Card(
                         onClick = { page = core.third.first },
@@ -337,7 +337,7 @@ internal fun AstraApp(
                 Text("ईमानदार क्षमता स्थिति", color = mint, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                 Text("• इमेज समझना अभी ऑनलाइन Vision पर निर्भर है; Offline Vision उपलब्ध नहीं।\n• आवाज़ की पहचान फोन के speech provider पर निर्भर है।\n• स्रोत जुटाना और AI रिपोर्ट बनाना उपलब्ध है, पर स्वतः निर्णायक सत्यापन नहीं।\n• Action Core अभी सुरक्षित planning/workspace स्तर पर है; कोई संदेश, भुगतान या फोन-सेटिंग बिना स्पष्ट अनुमति नहीं की जाती।\n• Quantum Learning अभी शैक्षिक classical simulation है; वास्तविक QPU के लिए IBM credentials और अलग पुष्टि चाहिए।", color = muted, fontSize = 11.sp, lineHeight = 18.sp)
                 Spacer(Modifier.height(8.dp))
-                Text("QUANTUM AI INTELLIGENCE LAYER", color = Color(0xFFD6D6D6), fontSize = 14.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
+                Text("QUANTUM AI INTELLIGENCE LAYER", color = mint, fontSize = 14.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
                 val intelligenceCards = listOf(
                     "EVIDENCE INTELLIGENCE" to "रिपोर्ट में समर्थित तथ्य, स्रोत-संदर्भ, संभावित विरोधाभास और अनिश्चितता अलग दिखाने का नियम। स्रोत-जाँच अभी सीमित Wikipedia/Crossref डेटा पर आधारित है।",
                     "LONG-TERM PERSONAL INTELLIGENCE" to "आपकी अनुमति पर Saved Memory, Projects और हाल की बातचीत का संदर्भ AI को दिया जाता है; इससे पिछला काम आगे बढ़ाने में मदद मिलती है।",
@@ -346,10 +346,10 @@ internal fun AstraApp(
                     "MULTIMODAL INTELLIGENCE" to "Voice-to-text, image + prompt, और PDF text analysis उपलब्ध हैं; एक ही संयुक्त multi-file multimodal session अभी सीमित है।"
                 )
                 intelligenceCards.forEach { item ->
-                    Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF303030)), shape = RoundedCornerShape(15.dp), modifier = Modifier.fillMaxWidth()) {
+                    Card(colors = CardDefaults.cardColors(containerColor = charcoal), shape = RoundedCornerShape(15.dp), modifier = Modifier.fillMaxWidth()) {
                         Column(Modifier.padding(13.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                             Text(item.first, color = mint, fontSize = 11.sp, fontWeight = FontWeight.Black, letterSpacing = .6.sp)
-                            Text(item.second, color = Color(0xFFE1E7FF), fontSize = 11.sp, lineHeight = 17.sp)
+                            Text(item.second, color = white, fontSize = 11.sp, lineHeight = 17.sp)
                         }
                     }
                 }
@@ -363,25 +363,25 @@ internal fun AstraApp(
                         Spacer(Modifier.width(11.dp))
                         Column(Modifier.weight(1f)) {
                             Text("QUANTUM", color = white, fontSize = 20.sp, fontWeight = FontWeight.Black, letterSpacing = 3.sp)
-                            Text("AI", color = Color(0xFFFFD86B), fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 2.sp)
+                            Text("AI", color = mint, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 2.sp)
                         }
-                        Surface(color = Color(0xAA152448), shape = CircleShape) {
+                        Surface(color = Color(0xCC17130A), shape = CircleShape) {
                             Text("✦ AI", color = mint, fontSize = 10.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp))
                         }
                     }
                     Spacer(Modifier.height(14.dp))
-                    Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF2F2F2F)), shape = RoundedCornerShape(24.dp), modifier = Modifier.fillMaxWidth()) {
+                    Card(colors = CardDefaults.cardColors(containerColor = charcoal), shape = RoundedCornerShape(24.dp), modifier = Modifier.fillMaxWidth()) {
                         Box(Modifier.fillMaxWidth().height(194.dp)) {
-                            Box(Modifier.fillMaxSize().background(Color(0xFF303030)))
+                            Box(Modifier.fillMaxSize().background(charcoal))
                             Column(Modifier.align(Alignment.TopStart).padding(16.dp)) {
                                 Text("WELCOME TO", color = mint, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
                                 Text("YOUR UNIVERSE", color = white, fontSize = 22.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
-                                Text("Explore beyond limits", color = Color(0xFFE1E7FF), fontSize = 11.sp)
+                                Text("Explore beyond limits", color = white, fontSize = 11.sp)
                             }
                         }
                     }
                     Spacer(Modifier.height(14.dp))
-                    Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF2F2F2F)), shape = RoundedCornerShape(20.dp), modifier = Modifier.fillMaxWidth()) {
+                    Card(colors = CardDefaults.cardColors(containerColor = charcoal), shape = RoundedCornerShape(20.dp), modifier = Modifier.fillMaxWidth()) {
                         Column(Modifier.padding(12.dp)) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Text("⌕", color = white, fontSize = 25.sp, fontWeight = FontWeight.Bold)
@@ -397,11 +397,11 @@ internal fun AstraApp(
                                 colors = OutlinedTextFieldDefaults.colors(
                                     focusedTextColor = white, unfocusedTextColor = white,
                                     focusedBorderColor = mint, unfocusedBorderColor = line,
-                                    cursorColor = mint, focusedContainerColor = Color(0xFF303030), unfocusedContainerColor = Color(0x66101834)
+                                    cursorColor = mint, focusedContainerColor = charcoal, unfocusedContainerColor = Color(0x6617130A)
                                 )
                             )
                             Spacer(Modifier.height(8.dp))
-                            Button(enabled = prompt.isNotBlank(), onClick = { page = "AI Chat" }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF4A4A4A), contentColor = Color.White), shape = RoundedCornerShape(13.dp)) {
+                            Button(enabled = prompt.isNotBlank(), onClick = { page = "AI Chat" }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = graphite, contentColor = Color.White), shape = RoundedCornerShape(13.dp)) {
                                 Text("ASK QUANTUM AI  →", fontWeight = FontWeight.ExtraBold)
                             }
                         }
@@ -423,7 +423,7 @@ internal fun AstraApp(
                                 Card(
                                     onClick = { page = item.third },
                                     modifier = Modifier.weight(1f).height(88.dp),
-                                    colors = CardDefaults.cardColors(containerColor = Color(0xFF383838)),
+                                    colors = CardDefaults.cardColors(containerColor = charcoal),
                                     shape = RoundedCornerShape(16.dp)
                                 ) {
                                     Column(Modifier.fillMaxSize().padding(12.dp), verticalArrangement = Arrangement.Center) {
@@ -436,7 +436,7 @@ internal fun AstraApp(
                         }
                         Spacer(Modifier.height(8.dp))
                     }
-                    Text("EXPLORE QUANTUM AI", color = Color(0xFFFFD86B), fontSize = 11.sp, fontWeight = FontWeight.Black, letterSpacing = 2.sp)
+                    Text("EXPLORE QUANTUM AI", color = mint, fontSize = 11.sp, fontWeight = FontWeight.Black, letterSpacing = 2.sp)
                     Spacer(Modifier.height(10.dp))
                     val modules = listOf(
                         AstraModule("Smart Search", "Find anything", "⌕"),
@@ -446,7 +446,7 @@ internal fun AstraApp(
                         AstraModule("Quantum Lab", "Quantum learning", "⚛"),
                         AstraModule("More Tools", "Your AI workspace", "✦")
                     )
-                    val tileColors = listOf(Color(0xFF303030), Color(0xFF383838), Color(0xFF414141), Color(0xFF343434), Color(0xFF454545), Color(0xFF3A3A3A))
+                    val tileColors = listOf(charcoal, charcoal, graphite, charcoal, graphite, graphite)
                     modules.chunked(2).forEachIndexed { rowIndex, pair ->
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             pair.forEachIndexed { colIndex, module ->
@@ -512,12 +512,12 @@ internal fun AstraApp(
                             val isAi = item.from == "QUANTUM AI" || item.from == "ASTRA"
                             Row(Modifier.fillMaxWidth().testTag("chat_message_${item.text}"), horizontalArrangement = if (isAi) Arrangement.Start else Arrangement.End) {
                                 if (isAi) {
-                                    Box(Modifier.size(30.dp).clip(CircleShape).background(Color(0xFF444444)), contentAlignment = Alignment.Center) {
+                                    Box(Modifier.size(30.dp).clip(CircleShape).background(charcoal), contentAlignment = Alignment.Center) {
                                         Text("Q", color = white, fontWeight = FontWeight.Bold, fontSize = 14.sp)
                                     }
                                     Spacer(Modifier.width(10.dp))
                                 }
-                                Column(Modifier.widthIn(max = 310.dp).clip(RoundedCornerShape(if (isAi) 8.dp else 20.dp)).background(if (isAi) Color(0xAA182747) else Color(0xCC123A52)).padding(horizontal = 14.dp, vertical = 11.dp)) {
+                                Column(Modifier.widthIn(max = 310.dp).clip(RoundedCornerShape(if (isAi) 8.dp else 20.dp)).background(if (isAi) Color(0xCC211B0D) else Color(0xCC2B2413)).padding(horizontal = 14.dp, vertical = 11.dp)) {
                                     if (isAi) Text("QUANTUM AI", color = muted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
                                     AndroidView(
                                         modifier = Modifier.fillMaxWidth().wrapContentHeight(),
@@ -557,7 +557,7 @@ internal fun AstraApp(
                             colors = OutlinedTextFieldDefaults.colors(
                                 focusedTextColor = white, unfocusedTextColor = white,
                                 focusedBorderColor = mint, unfocusedBorderColor = line,
-                                focusedContainerColor = Color(0xCC101A34), unfocusedContainerColor = Color(0xCC101A34),
+                                focusedContainerColor = Color(0xCC17130A), unfocusedContainerColor = Color(0xCC17130A),
                                 cursorColor = mint
                             )
                         )
@@ -726,7 +726,7 @@ internal fun AstraApp(
                     "07 · STRATEGIC PLANNING" to "लक्ष्य को जाँचने योग्य चरणों और सफलता-मापदंडों में बाँटना।"
                 )
                 modules.forEach { item ->
-                    Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF303030)), shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth()) {
+                    Card(colors = CardDefaults.cardColors(containerColor = charcoal), shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth()) {
                         Column(Modifier.padding(13.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                             Text(item.first, color = mint, fontSize = 11.sp, fontWeight = FontWeight.Black)
                             Text(item.second, color = white, fontSize = 12.sp, lineHeight = 18.sp)
@@ -1277,7 +1277,7 @@ internal fun AstraApp(
             }
         }
         if (page != "Home") {
-            Text("Creator by Bittu Pandit", color = mint, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.fillMaxWidth().background(Color(0xFF2F2F2F)).padding(12.dp))
+            Text("Creator by Bittu Pandit", color = mint, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.fillMaxWidth().background(charcoal).padding(12.dp))
         }
         }
         if (showSplash) SplashScreen(Modifier.fillMaxSize())
