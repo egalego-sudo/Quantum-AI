@@ -103,6 +103,8 @@ internal data class RuntimeFacts(
     val backendUrl: String = "",
     val tokenConfigured: Boolean = false,
     val backendReachable: Boolean? = null,
+    /** True only after this app session receives a successful non-vision text inference response. */
+    val onlineInferenceVerified: Boolean = false,
     val backendReport: BackendSystemReport = BackendSystemReport.NONE,
     val offlineModelInstalled: Boolean = false,
     val offlineEngineReady: Boolean = false,
@@ -205,7 +207,7 @@ internal object SystemRegistry {
         val onlineStatus: CapabilityStatus = when {
             !facts.tokenConfigured -> CapabilityStatus.NOT_CONFIGURED
             serverTextStatus == CapabilityStatus.NOT_CONFIGURED.name -> CapabilityStatus.NOT_CONFIGURED
-            facts.backendReachable == true -> CapabilityStatus.ACTIVE
+            facts.onlineInferenceVerified -> CapabilityStatus.ACTIVE
             facts.backendReachable == false -> CapabilityStatus.ERROR
             else -> CapabilityStatus.NOT_TESTED
         }

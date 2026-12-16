@@ -9,6 +9,7 @@ import org.junit.Test
 class SystemKnowledgeTest {
     private fun facts(
         backendReachable: Boolean? = true,
+        onlineInferenceVerified: Boolean = false,
         tokenConfigured: Boolean = true,
         offlineInstalled: Boolean = false,
         offlineReady: Boolean = false,
@@ -24,6 +25,7 @@ class SystemKnowledgeTest {
         backendUrl = "https://astraquantum-ai.onrender.com",
         tokenConfigured = tokenConfigured,
         backendReachable = backendReachable,
+        onlineInferenceVerified = onlineInferenceVerified,
         backendReport = backendReport,
         offlineModelInstalled = offlineInstalled,
         offlineEngineReady = offlineReady,
@@ -40,13 +42,14 @@ class SystemKnowledgeTest {
 
     private fun snapshot(
         backendReachable: Boolean? = true,
+        onlineInferenceVerified: Boolean = false,
         tokenConfigured: Boolean = true,
         offlineInstalled: Boolean = false,
         offlineReady: Boolean = false,
         memoryCount: Int = 0,
         backendReport: BackendSystemReport = BackendSystemReport.NONE
     ): SystemSnapshot = SystemRegistry.build(
-        facts(backendReachable, tokenConfigured, offlineInstalled, offlineReady, memoryCount, backendReport)
+        facts(backendReachable, onlineInferenceVerified, tokenConfigured, offlineInstalled, offlineReady, memoryCount, backendReport)
     )
 
     @Test
@@ -138,6 +141,27 @@ class SystemKnowledgeTest {
         val answer = SystemAwareness.answer(SelfQuestion.BACKEND, snap, AnswerLanguage.HINDI)
         assertTrue(answer.contains("अभी सत्यापित नहीं"))
         assertFalse(answer.contains("उपलब्ध (अंतिम सत्यापित health जाँच सफल)"))
+    }
+
+
+    @Test
+    fun backendHealthAndConfigurationDoNotProveTextInference() {
+        val configured = BackendSystemReport(
+            provider = "groq",
+            chatModel = "openai/gpt-oss-20b",
+            visionModel = "",
+            capabilityStatus = mapOf("text_chat" to "ACTIVE"),
+            fetched = true
+        )
+        val snap = snapshot(backendReachable = true, backendReport = configured)
+        assertEquals(CapabilityStatus.NOT_TESTED, snap.module("chat.online_ai")?.status)
+        assertEquals(CapabilityStatus.ACTIVE, snap.module("app.backend")?.status)
+    }
+
+    @Test
+    fun onlySuccessfulTextInferenceActivatesOnlineChat() {
+        val snap = snapshot(backendReachable = true, onlineInferenceVerified = true)
+        assertEquals(CapabilityStatus.ACTIVE, snap.module("chat.online_ai")?.status)
     }
 
     @Test

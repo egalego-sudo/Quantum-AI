@@ -101,6 +101,7 @@ internal fun AstraApp(
     var busy by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf("GROQ AI · READY") }
     var backendReachable by remember { mutableStateOf<Boolean?>(null) }
+    var onlineInferenceVerified by remember { mutableStateOf(false) }
     var backendSystemReport by remember { mutableStateOf(BackendSystemReport.NONE) }
     var systemRefreshing by remember { mutableStateOf(false) }
     var backend by remember { mutableStateOf(TRUSTED_BACKEND_URL) }
@@ -189,6 +190,7 @@ internal fun AstraApp(
                 backendUrl = backend,
                 tokenConfigured = AppSecurity.accessToken.isNotBlank(),
                 backendReachable = backendReachable,
+                onlineInferenceVerified = onlineInferenceVerified,
                 backendReport = backendSystemReport,
                 offlineModelInstalled = offlineEngine.isModelInstalled,
                 offlineEngineReady = offlineEngine.isReady,
@@ -639,6 +641,9 @@ internal fun AstraApp(
                                         }
                                     }
                                     chat = chat + ChatLine("QUANTUM AI", answer)
+                                    if (imageUri == null) {
+                                        onlineInferenceVerified = answer.startsWith("ONLINE · GROQ")
+                                    }
                                     if (answer.startsWith("ONLINE · GROQ")) {
                                         backendReachable = true
                                     } else if (answer.startsWith("ON-DEVICE") || answer.contains("सर्वर से कनेक्शन नहीं")) {
