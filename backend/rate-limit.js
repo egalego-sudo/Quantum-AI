@@ -125,12 +125,16 @@ export function createSupabaseRateLimitStore({
   serviceRoleKey,
   windowMs = 60_000,
   fetchImpl = fetch,
-  timeoutMs = 3_000
+  timeoutMs = 3_000,
+  allowInsecureLocalhost = false
 } = {}) {
   if (!url || !serviceRoleKey) return null;
   let parsed;
   try { parsed = new URL(String(url)); } catch { return null; }
-  if (parsed.protocol !== "https:" || parsed.username || parsed.password ||
+  const loopback = ["127.0.0.1", "localhost", "[::1]"].includes(parsed.hostname);
+  const secureTransport = parsed.protocol === "https:" ||
+    (allowInsecureLocalhost === true && parsed.protocol === "http:" && loopback);
+  if (!secureTransport || parsed.username || parsed.password ||
       (parsed.pathname !== "" && parsed.pathname !== "/") || parsed.search || parsed.hash) return null;
   const endpoint = parsed.origin + "/rest/v1/rpc/quantum_rate_limit_hit";
   return {
@@ -169,7 +173,8 @@ export function createRateLimitStoreFromEnv(env = process.env, options = {}) {
   const store = createSupabaseRateLimitStore({
     url: env.SUPABASE_URL,
     serviceRoleKey: env.SUPABASE_SERVICE_ROLE_KEY,
-    windowMs: options.windowMs || 60_000
+    windowMs: options.windowMs || 60_000,
+    allowInsecureLocalhost: env.NODE_ENV === "test" && env.RATE_LIMIT_ALLOW_INSECURE_LOCALHOST === "true"
   });
   if (!store) {
     console.warn("RATE_LIMIT_STORE=supabase needs SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY; using the per-process limiter.");
