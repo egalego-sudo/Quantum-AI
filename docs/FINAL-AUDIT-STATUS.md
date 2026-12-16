@@ -270,3 +270,25 @@ This section supersedes the pending-CI statements in the earlier arXiv parser an
 **PR #45 configured CI gate:** PASS (both workflows successful; backend 54/54; Android unit tests, lint and debug build successful).  
 **Whole-project/device/production acceptance:** INCOMPLETE.  
 **Release/merge/deploy:** NOT PERFORMED; PR remains Draft and unmerged.
+
+
+## Superseding repository verification snapshot (2026-12-16)
+
+This dated section supersedes older statements in this document about the latest build/release and PR #40 merge state. It does not close physical-device, live-provider, offline-model or independent-security gates.
+
+- GitHub reports PR #40 as **merged** with merge commit `225d4c5bcf9c692d0ebee317e1d7aff79bd44d59`.
+- Capability CI run [44218716652](https://github.com/egalego-sudo/Quantum-AI/actions/runs/44218716652), workflow run #104, completed successfully on commit `9e6cd0903f1c5acad80c0eb39689c8884c55f7de`. Its job passed backend dependency installation, `npm audit --audit-level=high` (0 high-severity vulnerabilities), backend tests (**51/51 passed**), build-inventory validation, Android navigation validation, native patch-parser smoke tests, Android unit tests, Android lint and Debug APK build.
+- Current `main` HEAD at this snapshot is `75be83b254c327e4b1866ce4bf6c6653e0ee5871`.
+- Android Build workflow run [49690917580](https://github.com/egalego-sudo/Quantum-AI/actions/runs/49690917580), run #519, completed successfully on that HEAD. Backend tests, Android JVM unit tests, Debug APK build, signed release APK build, APK hash generation and signing-continuity checks passed; the signed APK workflow artifact was uploaded.
+- The immediately preceding Android Build #518 failed on commit `378035db20fd212cf784b2d6b8bda60ae97ebedf`; Build #519 on the subsequent commit passed. Builds #511–#517 in the rapid UI-change sequence were cancelled; they are not PASS results.
+- The publish-release job and multi-base delta steps in run #519 were skipped. Therefore run #519 is a successful signed-build artifact, **not a newly published GitHub Release**.
+- Latest published signed GitHub Release at this snapshot is [Build 510](https://github.com/egalego-sudo/Quantum-AI/releases/tag/astra-build-510). Its listed APK asset digest is `sha256:0ce233a547b40a13221ed18e39c8e5071f0e0cb20ec8dfd9a501f80e060d5e0c`. This snapshot reads GitHub's asset digest metadata; it does not claim a new independent download-and-rehash of the APK bytes.
+
+### Still not proven by these repository checks
+
+- The current user's physical phone has installed Build 510 or the Build #519 artifact, or that an in-place update completed successfully.
+- A fresh authenticated live Groq text, vision, research or PDF request succeeded in this verification pass.
+- Voice, offline model inference in airplane mode, biometric/app-lock lifecycle, cloud account/memory, or each feature module has passed device acceptance.
+- Full historical APK/delta archival, independent penetration testing, coverage-guided native fuzzing and a complete secret-history scan are complete.
+
+**Reporting rule:** historical CI PASS, published-release metadata and current-session module ACTIVE are separate evidence categories. Never promote one category into another.

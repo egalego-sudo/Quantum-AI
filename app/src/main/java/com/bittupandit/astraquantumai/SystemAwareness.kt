@@ -173,7 +173,8 @@ internal object SystemAwareness {
                     "${if (active.isEmpty()) "कोई ऐप मॉड्यूल ACTIVE नहीं" else active.joinToString("\n")}\n\n" +
                     "✅ वर्तमान चैट: ${snapshot.chatModel.ifBlank { "मॉडल अज्ञात" }} · provider ${snapshot.provider}; backend ${backendTextHindi(snapshot)}.\n" +
                     "⚠️ अपुष्ट (आंशिक/केवल कोड): ${inactiveGrouped(snapshot, AnswerLanguage.HINDI).joinToString("; ")}\n" +
-                    "⛔ अनुपलब्ध: जो मॉड्यूल NOT_CONFIGURED या ERROR हैं।\n" +
+                    "⛔ अनुपलब्ध: जो मॉड्यूल NOT_CONFIGURED या ERROR हैं।\n\n" +
+                    EngineeringVerificationHistory.summaryHindi() + "\n\n" +
                     "सीमा: पूरे ऐप की क्षमताएँ इस चैट से ज़्यादा हैं, पर केवल सत्यापित स्थिति ही बताई जाती है।"
         }
     }
@@ -243,7 +244,8 @@ internal object SystemAwareness {
                     "${if (active.isEmpty()) "no app module is ACTIVE" else active.joinToString("\n")}\n\n" +
                     "✅ Current chat: ${snapshot.chatModel.ifBlank { "model unknown" }} · provider ${snapshot.provider}; backend ${backendTextEnglish(snapshot)}.\n" +
                     "⚠️ Unverified (partial / code only): ${inactiveGrouped(snapshot, AnswerLanguage.ENGLISH).joinToString("; ")}\n" +
-                    "⛔ Unavailable: modules in NOT_CONFIGURED or ERROR.\n" +
+                    "⛔ Unavailable: modules in NOT_CONFIGURED or ERROR.\n\n" +
+                    EngineeringVerificationHistory.summaryEnglish() + "\n\n" +
                     "Limit: the complete app offers more than this chat, but only verified states are reported."
         }
     }

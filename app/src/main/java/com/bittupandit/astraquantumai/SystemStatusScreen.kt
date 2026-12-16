@@ -108,6 +108,7 @@ private fun SystemSnapshotContent(
         )
         ModuleGroup("वर्तमान चैट मोड (CHAT)", snapshot.chatModules())
         ModuleGroup("पूरा QUANTUM AI ऐप (APP)", snapshot.appModules())
+        EngineeringVerificationCard()
         Button(
             enabled = !refreshing,
             onClick = onRefresh,
@@ -131,6 +132,32 @@ private fun ModuleGroup(title: String, modules: List<SystemModule>) {
                 }
                 Text(module.noteHi, color = muted, fontSize = 10.sp)
             }
+        }
+    }
+}
+
+
+@Composable
+private fun EngineeringVerificationCard() {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = Color(0xFF303030))
+    ) {
+        Column(
+            Modifier.fillMaxWidth().padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(7.dp)
+        ) {
+            Text(
+                "ENGINEERING VERIFICATION HISTORY",
+                color = muted,
+                fontSize = 10.sp,
+                fontWeight = FontWeight.Bold
+            )
+            Text(
+                EngineeringVerificationHistory.summaryHindi(),
+                color = white,
+                fontSize = 10.sp
+            )
         }
     }
 }
