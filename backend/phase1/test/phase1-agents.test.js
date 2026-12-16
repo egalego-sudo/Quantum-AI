@@ -13,3 +13,5 @@ test("runRequest records execution",async()=>{const result=await runRequest("cal
 test("rejects malformed dependency declarations",async()=>{await assert.rejects(()=>executePlan({tasks:[{id:"a",type:"x",dependsOn:"missing"}]}),/dependencies/);});
 test("normalizes invalid plan and history limits safely",()=>{assert.equal(createPlan("calculate",{maxTasks:NaN}).tasks.length,3);const h=new RunHistory({maxEntries:NaN});h.add({id:"a"});assert.equal(h.list().length,1);});
 test("aborts a running handler promptly",async()=>{const controller=new AbortController();const p={tasks:[{id:"a",type:"wait",dependsOn:[]}]};const running=executePlan(p,{handlers:{wait:()=>new Promise(resolve=>setTimeout(resolve,1000))},signal:controller.signal});setTimeout(()=>controller.abort(),5);await assert.rejects(running,/aborted/);});
+
+test("does not execute inherited object properties as task handlers",async()=>{const plan={tasks:[{id:"a",type:"toString",dependsOn:[]}]};const result=await executePlan(plan,{handlers:{}});assert.equal(result.results.a.status,"failed");assert.match(result.results.a.error,/No handler registered/);});
