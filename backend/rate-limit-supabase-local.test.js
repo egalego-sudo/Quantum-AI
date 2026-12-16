@@ -31,7 +31,7 @@ test("Supabase store sends the documented RPC request and reads the count", asyn
 test("Supabase store rejects a bad service-role key instead of trusting a count", async t => {
   const fake = await startFakeSupabase({ serviceRoleKey: "right-key" });
   t.after(() => fake.close());
-  const store = createSupabaseRateLimitStore({ url: fake.url, serviceRoleKey: "wrong-key" });
+  const store = createSupabaseRateLimitStore({ url: fake.url, serviceRoleKey: "wrong-key", allowInsecureLocalhost: true });
   await assert.rejects(() => store.hit("k", Date.now()), /HTTP 401/);
 });
 
