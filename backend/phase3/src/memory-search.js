@@ -10,7 +10,8 @@ function fail(statusCode, message) {
 function secureBaseUrl(value) {
   try {
     const url = new URL(String(value ?? "").replace(/\/+$/, ""));
-    if (url.protocol !== "https:" || url.username || url.password) return "";
+    if (url.protocol !== "https:" || url.username || url.password ||
+        (url.pathname !== "" && url.pathname !== "/") || url.search || url.hash) return "";
     return url.toString().replace(/\/+$/, "");
   } catch {
     return "";
