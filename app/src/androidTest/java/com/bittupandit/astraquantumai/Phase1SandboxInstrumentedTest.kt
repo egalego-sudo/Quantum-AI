@@ -49,21 +49,21 @@ class Phase1SandboxInstrumentedTest {
             composeRule.onAllNodesWithText("\"value\": \"14\"", substring = true)
                 .fetchSemanticsNodes().isNotEmpty()
         }
-        composeRule.onNodeWithTag("phase1_response").assertTextContains("\"value\": \"14\"")
+        composeRule.onNodeWithTag("phase1_response").assertTextContains("\"value\": \"14\"", substring = true)
 
         composeRule.onNodeWithTag("phase1_run_logic").performScrollTo().performClick()
         composeRule.waitUntil(timeoutMillis = 15_000) {
             composeRule.onAllNodesWithText("\"tautology\": true", substring = true)
                 .fetchSemanticsNodes().isNotEmpty()
         }
-        composeRule.onNodeWithTag("phase1_response").assertTextContains("\"tautology\": true")
+        composeRule.onNodeWithTag("phase1_response").assertTextContains("\"tautology\": true", substring = true)
 
         composeRule.onNodeWithTag("phase1_run_units").performScrollTo().performClick()
         composeRule.waitUntil(timeoutMillis = 15_000) {
             composeRule.onAllNodesWithText("\"value\": 5000", substring = true)
                 .fetchSemanticsNodes().isNotEmpty()
         }
-        composeRule.onNodeWithTag("phase1_response").assertTextContains("\"unit\": \"m\"")
-        composeRule.onNodeWithTag("phase1_response").assertTextContains("5000")
+        composeRule.onNodeWithTag("phase1_response").assertTextContains("\"unit\": \"m\"", substring = true)
+        composeRule.onNodeWithTag("phase1_response").assertTextContains("5000", substring = true)
     }
 }
