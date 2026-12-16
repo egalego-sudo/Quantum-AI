@@ -88,7 +88,7 @@ export function evaluateMath(source, variables={}) {
   const ast=typeof source==="string"?parseMath(source):source;
   function visit(n){
     if(n.type==="number")return n.value;
-    if(n.type==="variable"){const v=variables[n.name];if(v===undefined)throw new ReferenceError("Unknown variable: "+n.name);return v instanceof Fraction?v:Fraction.parse(v);}
+    if(n.type==="variable"){if(!Object.hasOwn(variables,n.name))throw new ReferenceError("Unknown variable: "+n.name);const v=variables[n.name];if(v===undefined)throw new ReferenceError("Unknown variable: "+n.name);return v instanceof Fraction?v:Fraction.parse(v);}
     if(n.type==="unary"){const v=visit(n.arg);return n.op==="-"?v.neg():v;}
     return applyBinary(n.op,visit(n.left),visit(n.right));
   }
