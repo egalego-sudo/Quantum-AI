@@ -1,0 +1,45 @@
+name: QUANTUM AI Phase 1 Module Tests
+
+on:
+  push:
+    branches:
+      - phase-1-math-logic-units-integration
+    paths:
+      - "backend/phase1/**"
+      - ".github/workflows/phase1-tests.yml"
+  pull_request:
+    paths:
+      - "backend/phase1/**"
+      - ".github/workflows/phase1-tests.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  phase1-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20.16.0"
+      - name: Verify test-environment boundary
+        run: |
+          test "$GITHUB_ACTIONS" = "true"
+          test "$GITHUB_REF" = "refs/heads/phase-1-math-logic-units-integration" || test "$GITHUB_EVENT_NAME" = "pull_request" || test "$GITHUB_EVENT_NAME" = "workflow_dispatch"
+          echo "CI sandbox confirmed; no production credentials or services are used."
+      - name: Syntax-check Phase 1 modules
+        working-directory: backend
+        run: |
+          node --check phase1/src/math-engine.js
+          node --check phase1/src/logic.js
+          node --check phase1/src/units.js
+          node --check phase1/src/phase1-agents.js
+      - name: Run Phase 1 unit tests only
+        working-directory: backend
+        run: node --test phase1/test/*.test.js
