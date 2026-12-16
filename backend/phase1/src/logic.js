@@ -16,7 +16,7 @@ export function parseLogic(input){
 }
 export function evaluateLogic(expression, assignment={}){
  const ast=typeof expression==="string"?parseLogic(expression):expression;
- function run(n){if(n.type==="constant")return n.value;if(n.type==="variable"){if(!(n.name in assignment))throw new ReferenceError("Missing truth value for "+n.name);if(typeof assignment[n.name]!=="boolean")throw new TypeError("Truth values must be boolean");return assignment[n.name];}if(n.type==="not")return !run(n.arg);const a=run(n.left),b=run(n.right);switch(n.op){case"and":return a&&b;case"or":return a||b;case"xor":return a!==b;case"implies":return !a||b;case"iff":return a===b;default:throw new Error("Unknown logic operator");}}
+ function run(n){if(n.type==="constant")return n.value;if(n.type==="variable"){if(!Object.hasOwn(assignment,n.name))throw new ReferenceError("Missing truth value for "+n.name);if(typeof assignment[n.name]!=="boolean")throw new TypeError("Truth values must be boolean");return assignment[n.name];}if(n.type==="not")return !run(n.arg);const a=run(n.left),b=run(n.right);switch(n.op){case"and":return a&&b;case"or":return a||b;case"xor":return a!==b;case"implies":return !a||b;case"iff":return a===b;default:throw new Error("Unknown logic operator");}}
  return run(ast);
 }
 export function variablesIn(expression){const ast=typeof expression==="string"?parseLogic(expression):expression;const set=new Set();(function walk(n){if(n.type==="variable")set.add(n.name);if(n.arg)walk(n.arg);if(n.left){walk(n.left);walk(n.right);}})(ast);return [...set].sort();}
