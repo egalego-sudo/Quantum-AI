@@ -13,6 +13,13 @@ function jsonResponse(body, status = 200) {
   });
 }
 
+test("memory pins rejects HTTPS URLs with paths, queries, or fragments", () => {
+  for (const url of ["https://quantum-test.invalid/path", "https://quantum-test.invalid?x=1", "https://quantum-test.invalid#fragment", "https://user:pass@quantum-test.invalid"]) {
+    const client = createMemoryPins({ url, serviceRoleKey: "test-only", fetchImpl: async () => { throw new Error("must not fetch"); } });
+    assert.equal(client.configured, false);
+  }
+});
+
 test("database-enforced pin-limit SQLSTATE maps to HTTP 429", async () => {
   const calls = [];
   const fetchImpl = async (url, options = {}) => {
