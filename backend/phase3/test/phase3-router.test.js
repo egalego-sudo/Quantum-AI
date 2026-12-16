@@ -23,6 +23,8 @@ test("provider resolution keeps local/free chain order and reports skipped provi
   });
   assert.deepEqual(resolved.chain.map(item => item.provider), ["ollama", "groq", "openrouter"]);
   assert.equal(resolved.skipped.length, 0);
+  assert.equal("key" in resolved.chain[1], false);
+  assert.equal(JSON.stringify(resolved).includes("groq-test-key"), false);
 });
 
 test("successful provider call sends its key and returns usage only when supplied", async () => {

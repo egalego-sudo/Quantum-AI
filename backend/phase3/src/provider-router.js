@@ -3,6 +3,7 @@ const MAX_BYTES = 100000;
 const ROLES = new Set(["system", "user", "assistant"]);
 const RETRYABLE = new Set([408, 429, 500, 502, 503, 504]);
 const FALLBACK = new Set([401, 403, 404, 408, 429, 500, 502, 503, 504]);
+const PROVIDER_CREDENTIALS = new WeakMap();
 
 const PROVIDERS = Object.freeze({
   ollama: {
@@ -121,7 +122,9 @@ export function resolveChain(env = {}) {
       skipped.push({ provider: name, reason: "Provider model configuration is invalid." });
       continue;
     }
-    chain.push({ provider: name, name, url, key, model, local: spec.local });
+    const entry = Object.freeze({ provider: name, name, url, model, local: spec.local });
+    PROVIDER_CREDENTIALS.set(entry, key);
+    chain.push(entry);
   }
   return { chain, skipped };
 }
@@ -181,7 +184,8 @@ export function createProviderRouter({
       let moveToNextProvider = false;
       for (let attempt = 0; attempt <= safeRetries; attempt++) {
         const headers = { "content-type": "application/json", accept: "application/json" };
-        if (provider.key) headers.authorization = "Bearer " + provider.key;
+        const credential = PROVIDER_CREDENTIALS.get(provider);
+        if (credential) headers.authorization = "Bearer " + credential;
         const body = provider.local
           ? {
               model: provider.model,
