@@ -667,7 +667,7 @@ internal fun AstraApp(
             }
             "Science Lab" -> ScienceLabScreen()
             "Calculator" -> ExpressionCalculatorScreen()
-            "Phase 1" -> if (BuildConfig.DEBUG) Phase1Screen() else SimplePage("PHASE 1", "यह परीक्षण सुविधा केवल Debug build में उपलब्ध है।")
+            "Phase 1" -> Phase1Screen()
             "System" -> SystemStatusScreen(systemSnapshot(), systemRefreshing) {
                 systemRefreshing = true
                 activity.lifecycleScope.launch {
