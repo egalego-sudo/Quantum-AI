@@ -13,10 +13,10 @@ function jsonResponse(body, status = 200) {
   });
 }
 
-test("memory pins rejects HTTPS URLs with paths, queries, or fragments", () => {
+test("memory pins rejects HTTPS URLs with paths, queries, or fragments", async () => {
   for (const url of ["https://quantum-test.invalid/path", "https://quantum-test.invalid?x=1", "https://quantum-test.invalid#fragment", "https://user:pass@quantum-test.invalid"]) {
     const client = createMemoryPins({ url, serviceRoleKey: "test-only", fetchImpl: async () => { throw new Error("must not fetch"); } });
-    assert.equal(client.configured, false);
+    await assert.rejects(client.get(USER_ID, ENTRY_ID), error => error.statusCode === 503);
   }
 });
 
