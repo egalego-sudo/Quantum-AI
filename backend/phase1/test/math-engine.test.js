@@ -7,6 +7,10 @@ test("Fraction rejects zero denominator and division by zero",()=>{assert.throws
 test("decimal parsing is exact",()=>{assert.equal(Fraction.parse("0.125").toString(),"1/8");});
 test("parser evaluates precedence and parentheses",()=>{assert.equal(evaluateMath("2+3*4").toString(),"14");assert.equal(evaluateMath("(2+3)*4").toString(),"20");});
 test("implicit multiplication and variables",()=>{assert.equal(evaluateMath("2x+1",{x:3}).toString(),"7");});
-test("integer powers and unary operators",()=>{assert.equal(evaluateMath("-2^2").toString(),"4");assert.equal(evaluateMath("2^3").toString(),"8");});
+test("integer powers and unary operators",()=>{assert.equal(evaluateMath("-2^2").toString(),"-4");assert.equal(evaluateMath("2^3").toString(),"8");});
 test("rejects unknown variable and malformed expression",()=>{assert.throws(()=>evaluateMath("x+1"));assert.throws(()=>parseMath("1+"));});
 test("symbolic derivative of polynomial",()=>{assert.equal(formatMath(differentiateMath("x^3","x")),"(3 * (x ^ 2))");});
+
+test("unary minus follows exponent precedence and negative exponents work",()=>{assert.equal(evaluateMath("-(2^2)").toString(),"-4");assert.equal(evaluateMath("2^-2").toString(),"1/4");});
+test("symbolic derivatives simplify identity factors",()=>{assert.equal(formatMath(differentiateMath("x^3")),"(3 * (x ^ 2))");assert.equal(formatMath(differentiateMath("x*x")),"(x + x)");assert.equal(formatMath(differentiateMath("7")),"0");});
+test("exact power rejects unsafe exponent values",()=>{assert.throws(()=>evaluateMath("2^9007199254740992"),/safe integer/);});
