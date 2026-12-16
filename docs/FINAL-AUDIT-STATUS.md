@@ -292,3 +292,31 @@ This dated section supersedes older statements in this document about the latest
 - Full historical APK/delta archival, independent penetration testing, coverage-guided native fuzzing and a complete secret-history scan are complete.
 
 **Reporting rule:** historical CI PASS, published-release metadata and current-session module ACTIVE are separate evidence categories. Never promote one category into another.
+
+
+## Superseding full in-app engineering history snapshot (2026-12-16)
+
+The Android System Registry now displays a consolidated historical engineering ledger, separate from live runtime module status. It covers the merged implementation milestones found in repository PR history, the language/Hindi/reasoning/research/science/app foundations, and the available test evidence.
+
+### Language and answer-quality milestones
+- PR #21/#22: source-attributed knowledge base; Hindi retrieval; corpus expanded from 7 to 22 Hindi/English records with retrieval/provenance tests.
+- PR #26/#27: Hindi/English research query expansion, relevance filtering, unrelated-source rejection and factual-accuracy safeguards.
+- PR #35/#39/#60/#62/#76: Hindi follow-up continuity, scientific self-checks, complete-answer handling, logic/fallacy/contradiction checks, domain-specific education checklists and universal reasoning workflow.
+- PR #65/#77/#78: language-aware engineering guidance for Python, JavaScript/TypeScript, Java/Kotlin, C/C++, C#, Go, Rust, PHP, Swift, SQL, HTML/CSS, Verilog/SystemVerilog and Bash; progressive learning; broader engineering, AI and science workflows.
+- PR #100: runtime self-awareness and secret-free Hindi/English system knowledge.
+
+### Benchmark governance (do not overstate)
+- PR #8/#50/#53/#85 are merged benchmark/evaluation foundations. PR #85 defines a 20-dimension contract; contract tests do not represent a live model-quality score.
+- PR #69 is a merged 24-task Hindi/English draft outside the approved dataset manifest.
+- PR #86 remains OPEN/DRAFT: 74 tasks / 37 matched pairs, validator 13/13 passed and emulator CI passed; independent bilingual human review and formal approval remain required.
+- PR #51 is CLOSED/UNMERGED and superseded; do not count its branch as merged production code. Mainline evaluation work is recorded in later PRs #50/#53.
+
+### Additional recorded test evidence
+- PR #100: Android 125 passed; backend 329 passed / 1 skipped out of 330; assembleDebug successful.
+- PR #87: 141 Python tests and Agent Engine 14/14 passed on the recorded code head. Corpus-readiness tooling is not real pretraining.
+- PR #96: backend 325 passed / 1 skipped out of 326; Android 113 passed; website 22 passed; signing self-test 15/15; emulator instrumentation 8/8; Agent Engine 14/14.
+- Capability CI #104: backend 51/51; npm audit 0 high-severity vulnerabilities; inventory/navigation/native parser checks; Android unit tests, lint and Debug APK build passed.
+- Android Build #520 (run ID 49693409265, commit 0e1bf54a0770995ce94d6b89389b9ed76efcc50e): backend/JVM tests, Debug APK, signed APK, SHA-256, signing-continuity and artifact upload steps passed. Signed APK SHA-256: daa15185d3cba25c466d3ac236ca85e34fefafa27aafce85982b3498d3748e94; downloaded APK archive integrity check passed.
+- Build #520 public-release job was SKIPPED. Latest published release remains Build 510.
+
+This ledger is historical evidence, not a claim that every capability is currently active on the user's handset. Physical install/update, live provider quality, voice, offline inference, app-lock lifecycle, cloud memory and device acceptance remain separate gates.

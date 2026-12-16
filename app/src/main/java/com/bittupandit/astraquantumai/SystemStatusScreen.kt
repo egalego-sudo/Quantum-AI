@@ -154,7 +154,7 @@ private fun EngineeringVerificationCard() {
                 fontWeight = FontWeight.Bold
             )
             Text(
-                EngineeringVerificationHistory.summaryHindi(),
+                EngineeringVerificationHistory.fullHistoryHindi(),
                 color = white,
                 fontSize = 10.sp
             )
