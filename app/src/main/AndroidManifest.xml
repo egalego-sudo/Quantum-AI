@@ -17,8 +17,8 @@
     </queries>
     <application
         android:allowBackup="false"
-        android:icon="@mipmap/ic_launcher"
-        android:roundIcon="@mipmap/ic_launcher_round"
+        android:icon="@drawable/quantum_launcher_icon"
+        android:roundIcon="@drawable/quantum_launcher_icon"
         android:label="Quantum AI"
         android:supportsRtl="true"
         android:usesCleartextTraffic="false"
