@@ -1,3 +1,8 @@
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+function requireUserId(value) {
+  if (typeof value !== "string" || !UUID.test(value)) fail("Authenticated user is required.", 401);
+  return value;
+}
 function safeText(value, max) {
   return String(value ?? "").trim().slice(0, max);
 }
@@ -14,7 +19,8 @@ export function createSupabaseMemory({ url, serviceRoleKey, fetchImpl = fetch } 
   let secureBase = false;
   try {
     const parsed = new URL(baseUrl);
-    secureBase = parsed.protocol === "https:" && !parsed.username && !parsed.password;
+    secureBase = parsed.protocol === "https:" && !parsed.username && !parsed.password &&
+      (parsed.pathname === "" || parsed.pathname === "/") && !parsed.search && !parsed.hash;
   } catch {}
   const configured = Boolean(secureBase && serviceRoleKey);
   async function request(path, { method = "GET", body, prefer } = {}) {
@@ -48,7 +54,8 @@ export function createSupabaseMemory({ url, serviceRoleKey, fetchImpl = fetch } 
     async save(userId, { key, value, namespace = "default", tags = [], consent } = {}) {
       if (consent !== true) fail("Explicit memory opt-in is required.", 403);
       const entryKey = safeText(key, 160), entryNamespace = safeText(namespace, 80);
-      if (!userId || !entryKey || !entryNamespace) fail("User, memory key and namespace are required.");
+      requireUserId(userId);
+      if (!entryKey || !entryNamespace) fail("Memory key and namespace are required.");
       const encoded = JSON.stringify(value);
       if (encoded === undefined || Buffer.byteLength(encoded, "utf8") > 32 * 1024) {
         fail("Memory content must be valid JSON and no larger than 32 KiB.");
@@ -63,7 +70,7 @@ export function createSupabaseMemory({ url, serviceRoleKey, fetchImpl = fetch } 
       return Array.isArray(rows) ? rows[0] ?? null : null;
     },
     async search(userId, { namespace, query = "", limit = 10 } = {}) {
-      if (!userId) fail("Authenticated user is required.", 401);
+      requireUserId(userId);
       const safeLimit = Number.isFinite(Number(limit)) ? Math.max(1, Math.min(20, Math.floor(Number(limit)))) : 10;
       const params = new URLSearchParams({
         user_id: "eq." + userId,
