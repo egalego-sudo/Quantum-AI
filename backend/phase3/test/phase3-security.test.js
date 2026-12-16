@@ -40,6 +40,15 @@ test("memory search paginates with a hard user scope and optional namespace", as
   assert.ok(calls.every(url => url.searchParams.get("namespace") === "eq.work"));
 });
 
+test("memory search rejects HTTPS URLs with embedded paths, query, or fragment", async () => {
+  let calls = 0;
+  const fetchImpl = async () => { calls++; return response([]); };
+  for (const url of ["https://quantum-test.invalid/attacker", "https://quantum-test.invalid?x=1", "https://quantum-test.invalid#fragment", "https://user:pass@quantum-test.invalid"]) {
+    await assert.rejects(searchAll({ url, serviceRoleKey: "test", fetchImpl }, USER_A), error => error.statusCode === 503);
+  }
+  assert.equal(calls, 0);
+});
+
 test("memory search rejects invalid identity and non-HTTPS endpoints before fetch", async () => {
   let calls = 0;
   const fetchImpl = async () => { calls++; return response([]); };
