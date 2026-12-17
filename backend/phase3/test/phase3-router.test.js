@@ -136,3 +136,18 @@ test("request validation rejects unsafe shape, role, size and token settings", (
 test("provider errors and bearer tokens are redacted", () => {
   assert.equal(redact("Bearer abc.def token gsk_1234567890"), "Bearer [REDACTED] token [REDACTED]");
 });
+
+test("provider diagnostics redact configured credentials even when keys use custom formats", async () => {
+  const secret = "custom-provider-secret-value";
+  const router = createProviderRouter({
+    env: { GROQ_API_KEY: secret },
+    retries: 0,
+    fetchImpl: async () => json({ message: "upstream echoed " + secret }, 502)
+  });
+  await assert.rejects(router.route(request), error => {
+    const serialized = JSON.stringify({ message: error.message, attempts: error.attempts });
+    assert.equal(serialized.includes(secret), false);
+    assert.equal(serialized.includes("[REDACTED]"), true);
+    return error.statusCode === 502;
+  });
+});
