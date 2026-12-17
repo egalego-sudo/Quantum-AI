@@ -15,9 +15,9 @@ function plainObject(value, label) {
 
 function withoutClientIdentity(value) {
   const input = plainObject(value ?? {}, "options");
-  const output = {};
+  const output = Object.create(null);
   for (const [key, item] of Object.entries(input)) {
-    if (key === "user_id" || key === "userId") continue;
+    if (key === "user_id" || key === "userId" || key === "__proto__" || key === "constructor" || key === "prototype") continue;
     output[key] = item;
   }
   return output;
