@@ -53,7 +53,24 @@ function normalizeChoice(value) {
 export function gradeChoice(response, expected) {
   const actual = normalizeChoice(response);
   const target = normalizeChoice(expected);
-  const passed = Boolean(target) && (" " + actual + " ").includes(" " + target + " ");
+  let passed = false;
+  if (target) {
+    const padded = " " + actual + " ";
+    const needle = " " + target + " ";
+    let offset = padded.indexOf(needle);
+    while (offset >= 0) {
+      const before = padded.slice(0, offset).trimEnd();
+      const after = padded.slice(offset + needle.length);
+      const negatedBefore = /(?:^|\\s)(?:not|no|never|isnt|incorrect|wrong)\\s*$/u.test(before);
+      const negatedAfter = /^\\s*(?:is|was|seems)\\s+(?:not|incorrect|wrong|false)\\b/u.test(after) ||
+        /^\\s*(?:not\\s+correct|incorrect|wrong)\\b/u.test(after);
+      if (!negatedBefore && !negatedAfter) {
+        passed = true;
+        break;
+      }
+      offset = padded.indexOf(needle, offset + 1);
+    }
+  }
   return { passed, score: passed ? 1 : 0, expected: target };
 }
 
