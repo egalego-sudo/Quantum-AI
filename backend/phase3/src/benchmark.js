@@ -61,9 +61,9 @@ export function gradeChoice(response, expected) {
     while (offset >= 0) {
       const before = padded.slice(0, offset).trimEnd();
       const after = padded.slice(offset + needle.length);
-      const negatedBefore = /(?:^|\\s)(?:not|no|never|isnt|incorrect|wrong)\\s*$/u.test(before);
-      const negatedAfter = /^\\s*(?:is|was|seems)\\s+(?:not|incorrect|wrong|false)\\b/u.test(after) ||
-        /^\\s*(?:not\\s+correct|incorrect|wrong)\\b/u.test(after);
+      const negatedBefore = /(?:^|\s)(?:not|no|never|isnt|incorrect|wrong)\s*$/u.test(before);
+      const negatedAfter = /^\s*(?:is|was|seems)\s+(?:not|incorrect|wrong|false)\b/u.test(after) ||
+        /^\s*(?:not\s+correct|incorrect|wrong)\b/u.test(after);
       if (!negatedBefore && !negatedAfter) {
         passed = true;
         break;
