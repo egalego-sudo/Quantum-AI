@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { mkdtemp, readFile, writeFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { CASES, gradeNumeric, gradeChoice, runBenchmark, saveRun, listRuns } from "../src/benchmark.js";
@@ -68,4 +68,24 @@ test("historical benchmark runs are preserved and duplicate IDs cannot overwrite
   assert.equal(listed.length, 1);
   assert.equal(listed[0].id, run.id);
   assert.equal("response" in listed[0].results[0], false);
+});
+
+test("listing legacy benchmark files redacts arbitrary historical response fields", async t => {
+  const directory = await mkdtemp(join(tmpdir(), "quantum-benchmark-legacy-"));
+  t.after(() => rm(directory, { recursive: true, force: true }));
+  const id = "fedcba9876543210";
+  await writeFile(join(directory, id + ".json"), JSON.stringify({
+    id,
+    createdAt: "2026-12-16T00:00:00.000Z",
+    results: [{ id: "legacy-1", status: "error", response: "private legacy response", error: "Bearer secret-token" }],
+    summary: { total: 1, scored: 0, passed: 0, failed: 0, errors: 1, score: null },
+    rawPrompt: "private prompt"
+  }));
+  const listed = await listRuns(directory);
+  assert.equal(listed.length, 1);
+  const serialized = JSON.stringify(listed[0]);
+  assert.equal(serialized.includes("private legacy response"), false);
+  assert.equal(serialized.includes("secret-token"), false);
+  assert.equal(serialized.includes("private prompt"), false);
+  assert.equal(listed[0].results[0].error, "PROVIDER_ERROR");
 });
