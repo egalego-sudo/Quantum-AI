@@ -9,3 +9,5 @@ test("equivalence and entailment",()=>{assert.equal(equivalent("p -> q","not p o
 test("requires assignments and rejects malformed expressions",()=>{assert.throws(()=>evaluateLogic("p"));assert.throws(()=>parseLogic("p and"));});
 
 test("inherited object properties are not accepted as truth assignments",()=>{assert.throws(()=>evaluateLogic("constructor",{}),/Missing truth value/);assert.throws(()=>evaluateLogic("toString",{}),/Missing truth value/);assert.throws(()=>evaluateLogic("hasOwnProperty",{}),/Missing truth value/);});
+
+test("parses boolean constants and preserves identifiers beginning with operator words",()=>{assert.equal(evaluateLogic("true"),true);assert.equal(evaluateLogic("false"),false);assert.equal(evaluateLogic("notable",{notable:true}),true);assert.equal(evaluateLogic("android",{android:false}),false);assert.equal(evaluateLogic("trueValue",{trueValue:true}),true);});
