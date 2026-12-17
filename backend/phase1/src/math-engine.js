@@ -112,7 +112,7 @@ function simplify(n){
     if(op==="+"){if(isZero(left))return right;if(isZero(right))return left;}
     if(op==="-"){if(isZero(right))return left;if(isZero(left))return {type:"unary",op:"-",arg:right};}
     if(op==="*"||op==="implicit"){if(isZero(left)||isZero(right))return {type:"number",value:new Fraction(0n)};if(isOne(left))return right;if(isOne(right))return left;}
-    if(op==="/"){if(isZero(left))return {type:"number",value:new Fraction(0n)};if(isOne(right))return left;}
+    if(op==="/"){if(isOne(right))return left;}
     if(op==="^"){if(isZero(right))return {type:"number",value:new Fraction(1n)};if(isOne(right))return left;}
     return {type:"binary",op,left,right};
   }
