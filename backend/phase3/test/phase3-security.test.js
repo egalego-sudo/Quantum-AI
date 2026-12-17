@@ -115,3 +115,22 @@ test("Phase 2 pin migrations contain no destructive row operations", async () =>
   assert.equal(lintSql(first).ok, true);
   assert.equal(lintSql(second).ok, true);
 });
+
+
+test("memory service discards prototype-polluting client option keys", async () => {
+ let captured;
+ const service = createMemoryService({
+  auth: { authenticate: async () => ({ id: USER_A }) },
+  memory: {
+   save: async (_userId, body) => { captured = body; return true; },
+   search: async () => [], remove: async () => true
+  }
+ });
+ const malicious = JSON.parse('{"key":"safe","__proto__":{"polluted":true},"constructor":{"prototype":{"polluted":true}},"prototype":{"polluted":true}}');
+ await service.save("valid", malicious);
+ assert.equal(Object.getPrototypeOf(captured), null);
+ assert.equal(Object.hasOwn(captured, "__proto__"), false);
+ assert.equal(Object.hasOwn(captured, "constructor"), false);
+ assert.equal(Object.hasOwn(captured, "prototype"), false);
+ assert.equal({}.polluted, undefined);
+});
