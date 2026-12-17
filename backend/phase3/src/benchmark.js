@@ -96,7 +96,8 @@ export async function runBenchmark(router, { cases = CASES, now = () => new Date
         passed: false,
         score: null,
         responseHash: null,
-        error: String(error?.statusCode || "PROVIDER_ERROR") + ": " + String(error?.message || "Provider request failed.").slice(0, 180)
+        // Never persist provider-supplied exception text: it may contain credentials or prompts.
+        error: "PROVIDER_ERROR"
       });
     }
   }
@@ -118,15 +119,57 @@ export async function runBenchmark(router, { cases = CASES, now = () => new Date
   };
 }
 
+function sanitizeResult(item) {
+  if (!item || typeof item !== "object" || Array.isArray(item)) {
+    throw new TypeError("Benchmark result entries must be objects.");
+  }
+  const result = {};
+  if (typeof item.id === "string") result.id = item.id.slice(0, 80);
+  if (typeof item.category === "string") result.category = item.category.slice(0, 40);
+  if (item.status === "scored" || item.status === "error") result.status = item.status;
+  if (typeof item.passed === "boolean") result.passed = item.passed;
+  if (item.score === null || (typeof item.score === "number" && Number.isFinite(item.score))) result.score = item.score;
+  if (typeof item.responseHash === "string" && /^[a-f0-9]{64}$/i.test(item.responseHash)) {
+    result.responseHash = item.responseHash.toLowerCase();
+  }
+  if (typeof item.provider === "string" && /^[a-z0-9._-]{1,40}$/i.test(item.provider)) {
+    result.provider = item.provider;
+  }
+  // Do not copy arbitrary fields or exception text into persistent benchmark records.
+  if (item.status === "error") result.error = "PROVIDER_ERROR";
+  return result;
+}
+
+function sanitizeRun(run, id) {
+  const safe = {
+    id,
+    results: run.results.map(sanitizeResult)
+  };
+  if (typeof run.createdAt === "string" && run.createdAt.length <= 64) safe.createdAt = run.createdAt;
+  if (run.summary && typeof run.summary === "object" && !Array.isArray(run.summary)) {
+    const summary = {};
+    for (const key of ["total", "scored", "passed", "failed", "errors"]) {
+      if (Number.isSafeInteger(run.summary[key]) && run.summary[key] >= 0) summary[key] = run.summary[key];
+    }
+    if (run.summary.score === null ||
+        (typeof run.summary.score === "number" && Number.isFinite(run.summary.score))) {
+      summary.score = run.summary.score;
+    }
+    safe.summary = summary;
+  }
+  return safe;
+}
+
 export async function saveRun(run, directory) {
   if (!run || typeof run !== "object" || !Array.isArray(run.results)) {
     throw new TypeError("A benchmark run is required.");
   }
   const id = String(run.id || randomUUID());
   if (!/^[0-9a-f-]{16,64}$/i.test(id)) throw new TypeError("Benchmark run ID is invalid.");
+  const safeRun = sanitizeRun(run, id);
   await mkdir(directory, { recursive: true });
   const file = join(directory, id + ".json");
-  await writeFile(file, JSON.stringify({ ...run, id }, null, 2) + "\n", { encoding: "utf8", flag: "wx" });
+  await writeFile(file, JSON.stringify(safeRun, null, 2) + "\n", { encoding: "utf8", flag: "wx" });
   return file;
 }
 
