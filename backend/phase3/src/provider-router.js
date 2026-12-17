@@ -35,6 +35,13 @@ export function redact(value) {
     .replace(/\b(?:gsk_[A-Za-z0-9_-]{8,}|sk-or-v1-[A-Za-z0-9_-]{8,}|sk-[A-Za-z0-9_-]{8,})\b/g, "[REDACTED]");
 }
 
+function redactProviderMessage(value, provider) {
+  let safe = redact(value);
+  const credential = PROVIDER_CREDENTIALS.get(provider);
+  if (credential) safe = safe.split(credential).join("[REDACTED]");
+  return safe;
+}
+
 function routerError(statusCode, message) {
   const error = new Error(redact(message));
   error.statusCode = statusCode;
@@ -210,7 +217,7 @@ export function createProviderRouter({
           const payload = await response.json().catch(() => null);
           if (!response.ok) {
             const status = Number(response.status) || 502;
-            const message = redact(payload?.error?.message || payload?.message || ("Provider returned HTTP " + status + "."));
+            const message = redactProviderMessage(payload?.error?.message || payload?.message || ("Provider returned HTTP " + status + "."), provider);
             attempts.push({ provider: provider.provider, attempt: attempt + 1, status, error: message });
             lastError = routerError(status, message);
             if (RETRYABLE.has(status) && attempt < safeRetries) {
@@ -247,7 +254,7 @@ export function createProviderRouter({
         } catch (error) {
           if (error === lastError && error.statusCode && !FALLBACK.has(error.statusCode)) throw error;
           if (error.statusCode && !FALLBACK.has(error.statusCode)) throw error;
-          const message = redact(error?.message || "Provider request failed.");
+          const message = redactProviderMessage(error?.message || "Provider request failed.", provider);
           lastError = error.statusCode ? error : routerError(503, message);
           if (!attempts.some(item => item.provider === provider.provider && item.attempt === attempt + 1)) {
             attempts.push({ provider: provider.provider, attempt: attempt + 1, error: message });
