@@ -16,9 +16,12 @@ test("numeric grader accepts exact numbers and fractions but rejects wrong answe
   assert.equal(gradeNumeric("The answer is 15.", 14).passed, false);
 });
 
-test("choice grader normalizes punctuation and Unicode", () => {
+test("choice grader normalizes punctuation and Unicode without accepting negated answers", () => {
   assert.equal(gradeChoice("उत्तर: सुप्रभात।", "सुप्रभात").passed, true);
   assert.equal(gradeChoice("The answer is a child.", "children").passed, false);
+  assert.equal(gradeChoice("Not true; the answer is false.", "true").passed, false);
+  assert.equal(gradeChoice("The answer is not true.", "true").passed, false);
+  assert.equal(gradeChoice("The answer is true.", "true").passed, true);
 });
 
 test("benchmark stores hashes rather than raw provider responses", async () => {
