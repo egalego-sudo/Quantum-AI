@@ -184,7 +184,11 @@ export async function listRuns(directory) {
   const runs = [];
   for (const name of names.filter(value => /^[0-9a-f-]{16,64}\.json$/i.test(value)).sort()) {
     try {
-      runs.push(JSON.parse(await readFile(join(directory, name), "utf8")));
+      const parsed = JSON.parse(await readFile(join(directory, name), "utf8"));
+      if (parsed && typeof parsed === "object" && Array.isArray(parsed.results)) {
+        // Sanitize legacy records on read as well; never return persisted raw prompts/responses.
+        runs.push(sanitizeRun(parsed, name.slice(0, -5)));
+      }
     } catch {
       // Ignore malformed files; a damaged historical record is not overwritten.
     }
