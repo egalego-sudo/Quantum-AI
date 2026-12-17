@@ -1,7 +1,7 @@
 function tokenize(input) {
   if(typeof input!=="string"||!input.trim())throw new SyntaxError("Logic expression is empty");
   const s=input.replace(/<->|↔/g," iff ").replace(/->|→/g," implies ").replace(/[¬!~]/g," not ").replace(/[∧&]/g," and ").replace(/[∨|]/g," or ").replace(/\^/g," xor ");
-  const tokens=s.match(/iff|implies|xor|and|or|not|\(|\)|[A-Za-z_][A-Za-z_0-9]*|true|false/gi);
+  const tokens=s.match(/\b(?:iff|implies|xor|and|or|not|true|false)\b|[A-Za-z_][A-Za-z_0-9]*|[()]/gi);
   if(!tokens)throw new SyntaxError("Invalid logic expression");
   const compact=s.replace(/\s+/g,"").toLowerCase();
   if(tokens.join("").toLowerCase()!==compact)throw new SyntaxError("Invalid token in logic expression");
