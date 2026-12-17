@@ -15,9 +15,15 @@ const source = screenSource;
 
 const navigationStart = source.indexOf("Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())");
 assert.ok(navigationStart >= 0, "Top-level horizontal navigation row must be present");
-const navigationBlock = source.slice(navigationStart, navigationStart + 1500).match(/listOf\(([^)]*)\)\.forEach\s*\{\s*item\s*->/);
+const navigationSource = source.slice(navigationStart, navigationStart + 2200);
+const navigationBlock = navigationSource.match(/listOf\(([^)]*)\)/);
 assert.ok(navigationBlock, "Top-level navigation list must be present");
 const navigation = [...navigationBlock[1].matchAll(/"([^"]+)"/g)].map(match => match[1]);
+// Phase 1 is intentionally added only by the Debug-build conditional expression.
+if (navigationSource.includes("BuildConfig.DEBUG") && navigationSource.includes('listOf("Phase 1")')) {
+  navigation.push("Phase 1");
+}
+assert.ok(navigationSource.includes(".forEach { item ->"), "Navigation items must be rendered");
 assert.ok(navigation.length > 0, "Navigation list must not be empty");
 assert.equal(new Set(navigation).size, navigation.length, "Navigation labels must be unique");
 

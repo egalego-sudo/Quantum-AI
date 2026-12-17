@@ -185,3 +185,5 @@ test("refresh-token exchange rotates tokens and reloads the account profile", as
   assert.equal(JSON.parse(calls[0].options.body).refresh_token, "c".repeat(40));
   await assert.rejects(auth.refreshSession("short"), { statusCode: 401 });
 });
+
+test("rejects Supabase URLs containing credentials, paths, queries, or fragments",()=>{for(const url of ["https://user:pass@quantum-test.supabase.co","https://quantum-test.supabase.co/untrusted","https://quantum-test.supabase.co?x=1","https://quantum-test.supabase.co#fragment"]){assert.throws(()=>createSupabaseAuth({url,anonKey:ANON,serviceRoleKey:SERVICE}),/HTTPS project origin/);}});

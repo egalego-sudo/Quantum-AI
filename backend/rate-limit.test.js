@@ -164,3 +164,7 @@ test("the store from env is opt-in and fails back to memory", () => {
     SUPABASE_SERVICE_ROLE_KEY: "service-role-key"
   }).mode, "supabase");
 });
+
+test("Supabase rate-limit store refuses insecure or credential-bearing endpoints",()=>{assert.equal(createSupabaseRateLimitStore({url:"http://project.supabase.co",serviceRoleKey:"test-key"}),null);assert.equal(createSupabaseRateLimitStore({url:"https://user:pass@project.supabase.co",serviceRoleKey:"test-key"}),null);assert.equal(createSupabaseRateLimitStore({url:"https://project.supabase.co/path",serviceRoleKey:"test-key"}),null);});
+
+test("loopback HTTP is opt-in and only available in explicit test mode",()=>{const base={RATE_LIMIT_STORE:"supabase",SUPABASE_URL:"http://127.0.0.1:54321",SUPABASE_SERVICE_ROLE_KEY:"test-only"};assert.equal(createRateLimitStoreFromEnv(base).mode,"memory");assert.equal(createRateLimitStoreFromEnv({...base,NODE_ENV:"production",RATE_LIMIT_ALLOW_INSECURE_LOCALHOST:"true"}).mode,"memory");const testStore=createRateLimitStoreFromEnv({...base,NODE_ENV:"test",RATE_LIMIT_ALLOW_INSECURE_LOCALHOST:"true"});assert.equal(testStore.mode,"supabase");});

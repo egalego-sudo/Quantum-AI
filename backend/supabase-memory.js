@@ -1,3 +1,8 @@
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+function requireUserId(value) {
+  if (typeof value !== "string" || !UUID.test(value)) fail("Authenticated user is required.", 401);
+  return value;
+}
 function safeText(value, max) {
   return String(value ?? "").trim().slice(0, max);
 }
@@ -7,8 +12,18 @@ function terms(value) {
 function fail(message, statusCode = 400) {
   const error = new Error(message); error.statusCode = statusCode; throw error;
 }
+function secureBaseUrl(value) {
+  try {
+    const parsed = new URL(String(value ?? ""));
+    if (parsed.protocol !== "https:" || parsed.username || parsed.password ||
+        (parsed.pathname !== "" && parsed.pathname !== "/") || parsed.search || parsed.hash) return "";
+    return parsed.toString().replace(/\/+$/, "");
+  } catch {
+    return "";
+  }
+}
 export function createSupabaseMemory({ url, serviceRoleKey, fetchImpl = fetch } = {}) {
-  const baseUrl = String(url ?? "").replace(/\/+$/, "");
+  const baseUrl = secureBaseUrl(url);
   const configured = Boolean(baseUrl && serviceRoleKey);
   async function request(path, { method = "GET", body, prefer } = {}) {
     if (!configured) fail("Cloud memory database is not configured.", 503);
@@ -29,7 +44,8 @@ export function createSupabaseMemory({ url, serviceRoleKey, fetchImpl = fetch } 
     async save(userId, { key, value, namespace = "default", tags = [], consent } = {}) {
       if (consent !== true) fail("Explicit memory opt-in is required.", 403);
       const entryKey = safeText(key, 160), entryNamespace = safeText(namespace, 80);
-      if (!userId || !entryKey || !entryNamespace) fail("User, memory key and namespace are required.");
+      requireUserId(userId);
+      if (!entryKey || !entryNamespace) fail("User, memory key and namespace are required.");
       const encoded = JSON.stringify(value);
       if (encoded === undefined || Buffer.byteLength(encoded, "utf8") > 32 * 1024) fail("Memory content must be valid JSON and no larger than 32 KiB.");
       const safeTags = Array.isArray(tags) ? [...new Set(tags.slice(0, 20).map(tag => safeText(tag, 50)).filter(Boolean))] : [];
@@ -40,7 +56,7 @@ export function createSupabaseMemory({ url, serviceRoleKey, fetchImpl = fetch } 
       return Array.isArray(rows) ? rows[0] ?? null : null;
     },
     async search(userId, { namespace, query = "", limit = 10 } = {}) {
-      if (!userId) fail("Authenticated user is required.", 401);
+      requireUserId(userId);
       const safeLimit = Number.isFinite(Number(limit)) ? Math.max(1, Math.min(20, Math.floor(Number(limit)))) : 10;
       const params = new URLSearchParams({ user_id: "eq." + userId, select: "id,namespace,entry_key,content,tags,created_at,updated_at", order: "updated_at.desc", limit: "100" });
       if (namespace) params.set("namespace", "eq." + safeText(namespace, 80));
@@ -55,7 +71,7 @@ export function createSupabaseMemory({ url, serviceRoleKey, fetchImpl = fetch } 
       }).filter(item => item.score > 0).sort((a,b) => b.score-a.score || b.coverage-a.coverage || String(b.row.updated_at).localeCompare(String(a.row.updated_at))).slice(0,safeLimit).map(item => item.row);
     },
     async remove(userId, id) {
-      if (!userId) fail("Authenticated user is required.", 401);
+      requireUserId(userId);
       if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(String(id))) fail("Memory entry ID is invalid.");
       const params = new URLSearchParams({ id: "eq." + id, user_id: "eq." + userId, select: "id" });
       const rows = await request("/rest/v1/user_memory_entries?" + params.toString(), { method: "DELETE", prefer: "return=representation" });

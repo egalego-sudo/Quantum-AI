@@ -36,13 +36,17 @@ export async function startBackend(t, extraEnv = {}) {
     child.stderr.on("data", chunk => { stderr += chunk; });
     const base = "http://127.0.0.1:" + port;
     for (let poll = 0; poll < 80; poll++) {
-      try {
-        const response = await fetch(base + "/health");
-        if (response.ok) {
-          t.after(() => { if (child.exitCode === null) child.kill("SIGTERM"); });
-          return { base, child, logs: () => stdout + stderr };
-        }
-      } catch {}
+      // Do not accept another concurrently-starting test server's health response
+      // during the small window between reserving and binding this port.
+      if (stdout.includes(`QUANTUM AI backend listening on port ${port};`)) {
+        try {
+          const response = await fetch(base + "/health");
+          if (response.ok && child.exitCode === null) {
+            t.after(() => { if (child.exitCode === null) child.kill("SIGTERM"); });
+            return { base, child, logs: () => stdout + stderr };
+          }
+        } catch {}
+      }
       if (child.exitCode !== null) break;
       await sleep(75);
     }

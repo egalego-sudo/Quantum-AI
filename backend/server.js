@@ -3,6 +3,7 @@ import { readJsonBody } from "./read-json-body.js";
 import { createGroqModelRouterFromEnv } from "./model-routing.js";
 import { createAgentPreview, confirmAgentPreview } from "./agents/agent-preview.js";
 import { buildStructuredAgentPlan } from "./agents/agent-plan-generator.js";
+import { createPhase1AgentController, runPhase1Capability } from "./phase1/src/agent-engine-adapter.js";
 import { isWebsiteGenerateAuthorized } from "./website-api-auth.js";
 import { clientAddress, trustedProxyConfig } from "./client-address.js";
 import {
@@ -30,6 +31,7 @@ import { fetchWithSafeRedirects } from "./safe-fetch.js";
 import { extractAtomTag } from "./arxiv-atom.js";
 import { createSupabaseAuth } from "./supabase-auth.js";
 import { createSupabaseMemory } from "./supabase-memory.js";
+import { createMemoryPins } from "./phase2/src/memory-pins.js";
 import { buildBackendSystemReport } from "./system-knowledge.js";
 import {
   INTELLIGENCE_ENGINE_INSTRUCTIONS,
@@ -45,6 +47,10 @@ const API_KEY = process.env.GROQ_API_KEY;
 const MODEL = process.env.GROQ_MODEL || "openai/gpt-oss-20b";
 const VISION_MODEL = process.env.GROQ_VISION_MODEL || "qwen/qwen3.8-27b";
 const modelRouter = createGroqModelRouterFromEnv(process.env);
+const phase1AgentController = createPhase1AgentController();
+const phase1Environment = String(process.env.QUANTUM_AI_ENV || "").toLowerCase();
+const phase1ExecutionEnabled = process.env.QUANTUM_AI_PHASE1_ENABLED === "true" &&
+  (phase1Environment === "test" || phase1Environment === "sandbox");
 const ALLOWED_ORIGINS = new Set(String(process.env.ALLOWED_ORIGINS || "").split(",").map(value => value.trim()).filter(Boolean));
 // One or more private app tokens. Rotation works without a client outage:
 // add the new token to APP_ACCESS_TOKENS, ship the app, then drop the old one.
@@ -56,6 +62,10 @@ const supabaseAuth = createSupabaseAuth({
   serviceRoleKey: process.env.SUPABASE_SERVICE_ROLE_KEY
 });
 const supabaseMemory = createSupabaseMemory({
+  url: process.env.SUPABASE_URL,
+  serviceRoleKey: process.env.SUPABASE_SERVICE_ROLE_KEY
+});
+const supabaseMemoryPins = createMemoryPins({
   url: process.env.SUPABASE_URL,
   serviceRoleKey: process.env.SUPABASE_SERVICE_ROLE_KEY
 });
@@ -701,15 +711,20 @@ const server = http.createServer(async (req, res) => {
   const isSystemRoute = pathname === "/v1/system";
   const isQuantumRoute = pathname === "/v1/quantum/backends" ||
     pathname === "/v1/quantum/demo" || pathname.startsWith("/v1/quantum/jobs/");
-  const isAgentRoute = ["/v1/agent/plan", "/v1/agent/confirm", "/v1/agent/generate-plan"].includes(pathname);
+  const isAgentRoute = ["/v1/agent/plan", "/v1/agent/confirm", "/v1/agent/generate-plan"].includes(pathname) ||
+    (pathname === "/v1/phase1/execute" && phase1ExecutionEnabled);
   const isAuthRoute = [
     "/v1/auth/signup", "/v1/auth/login", "/v1/auth/logout",
     "/v1/auth/me", "/v1/auth/password", "/v1/auth/password-reset", "/v1/auth/delete-account", "/v1/auth/refresh"
   ].includes(pathname);
-  const isMemoryRoute = pathname === "/v1/memory" || /^\/v1\/memory\/[0-9a-f-]{36}$/i.test(pathname);
+  const isMemoryPinRoute = pathname === "/v1/memory/pinned" || /^\/v1\/memory\/[0-9a-f-]{36}\/pin$/i.test(pathname);
+  const isMemoryRoute = pathname === "/v1/memory" || isMemoryPinRoute || /^\/v1\/memory\/[0-9a-f-]{36}$/i.test(pathname);
   const isAdminRoleRoute = /^\/v1\/admin\/users\/[0-9a-f-]{36}\/role$/i.test(pathname);
   if (!isSystemRoute && !isQuantumRoute && !isAgentRoute && !isAuthRoute && !isMemoryRoute && !isAdminRoleRoute && !(req.method === "POST" && ["/v1/generate", "/v1/analyze", "/v1/research"].includes(pathname))) {
     return send(res, 404, { error: "Not found" }, requestOrigin);
+  }
+  if (isAgentRoute && req.method !== "POST") {
+    return send(res, 405, { error: "Method not allowed" }, requestOrigin);
   }
   if (isSystemRoute && req.method !== "GET") {
     return send(res, 405, { error: "Method not allowed" }, requestOrigin);
@@ -719,7 +734,9 @@ const server = http.createServer(async (req, res) => {
     if (!allowed) return send(res, 405, { error: "Method not allowed" }, requestOrigin);
   }
   if (isMemoryRoute) {
-    const allowed = pathname === "/v1/memory" ? ["GET", "POST"].includes(req.method) : req.method === "DELETE";
+    const allowed = pathname === "/v1/memory" ? ["GET", "POST"].includes(req.method) :
+      pathname === "/v1/memory/pinned" ? req.method === "GET" :
+      isMemoryPinRoute && pathname.endsWith("/pin") ? ["PUT", "DELETE"].includes(req.method) : req.method === "DELETE";
     if (!allowed) return send(res, 405, { error: "Method not allowed" }, requestOrigin);
   }
   if (isAdminRoleRoute && !["PATCH", "POST"].includes(req.method)) {
@@ -813,6 +830,20 @@ const server = http.createServer(async (req, res) => {
   if (isMemoryRoute) {
     if (!accountIdentity) return send(res, 403, { error: "Personal cloud memory requires a signed-in QUANTUM AI account." }, requestOrigin);
     try {
+      if (pathname === "/v1/memory/pinned") {
+        const url = new URL(req.url || "/", "http://localhost");
+        const entries = await supabaseMemoryPins.listPinned(accountIdentity.id, {
+          limit: Number(url.searchParams.get("limit") || 20)
+        });
+        return send(res, 200, { entries }, requestOrigin);
+      }
+      if (isMemoryPinRoute) {
+        const memoryId = pathname.split("/")[3];
+        const entry = req.method === "PUT"
+          ? await supabaseMemoryPins.pin(accountIdentity.id, memoryId)
+          : await supabaseMemoryPins.unpin(accountIdentity.id, memoryId);
+        return send(res, 200, { entry }, requestOrigin);
+      }
       if (req.method === "GET") {
         const url = new URL(req.url || "/", "http://localhost");
         const result = await supabaseMemory.search(accountIdentity.id, {
@@ -850,6 +881,9 @@ const server = http.createServer(async (req, res) => {
     const input = await readJsonBody(req, { maxBytes: isAgentRoute ? 32 * 1024 : 12 * 1024 * 1024 });
     if (pathname === "/v1/agent/generate-plan") {
       return send(res, 200, await buildStructuredAgentPlan({ request: input.request, apiKey: API_KEY, model: MODEL }), requestOrigin);
+    }
+    if (pathname === "/v1/phase1/execute") {
+      return send(res, 200, await runPhase1Capability(phase1AgentController, input), requestOrigin);
     }
     if (pathname === "/v1/agent/plan") {
       return send(res, 201, createAgentPreview(input), requestOrigin);

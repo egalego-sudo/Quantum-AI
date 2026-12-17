@@ -2,9 +2,16 @@ name: QUANTUM AI Capability CI
 
 on:
   push:
-    branches: [main, feature/authenticated-agent-preview]
+    branches: [main, feature/authenticated-agent-preview, phase-1-math-logic-units-integration]
     paths:
+      - "app/**"
+      - "ApkPatchLibrary/**"
       - "backend/**"
+      - "gradle/**"
+      - "*.gradle.kts"
+      - "gradle.properties"
+      - "settings.gradle.kts"
+      - ".github/scripts/run-emulator-tests.sh"
       - ".github/workflows/capability-ci.yml"
   workflow_dispatch:
   pull_request:
@@ -26,7 +33,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: quantum-capability-ci-${{ github.event.pull_request.number }}
+  group: quantum-capability-ci-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -66,6 +73,44 @@ jobs:
       - name: Run backend tests
         run: npm test
 
+  phase2-postgres-integration:
+    name: Phase 2 isolated PostgreSQL pin-limit integration
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: quantum_ai_test
+          POSTGRES_USER: quantum_ai_test
+          POSTGRES_PASSWORD: quantum_ai_test_only
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U quantum_ai_test -d quantum_ai_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      QUANTUM_AI_ENV: test
+      DATABASE_URL: postgresql://quantum_ai_test:quantum_ai_test_only@localhost:5432/quantum_ai_test
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install PostgreSQL client
+        run: sudo apt-get update && sudo apt-get install -y postgresql-client
+      - name: Verify disposable test database boundary
+        run: |
+          set -euo pipefail
+          test "$GITHUB_ACTIONS" = "true"
+          test "$QUANTUM_AI_ENV" = "test"
+          test "$DATABASE_URL" = "postgresql://quantum_ai_test:quantum_ai_test_only@localhost:5432/quantum_ai_test"
+          test "$(psql "$DATABASE_URL" -Atqc 'select current_database()')" = "quantum_ai_test"
+          echo "Disposable PostgreSQL test database confirmed."
+      - name: Apply migrations and verify pin limit
+        run: bash backend/phase2/test/postgres-pin-limit.sh
+
   validate:
     name: Android unit tests and debug build
     runs-on: ubuntu-latest
@@ -97,6 +142,7 @@ jobs:
           bash scripts/test-verification-readiness.sh
 
       - name: Live QUANTUM AI backend health smoke test
+        if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/feature/authenticated-agent-preview'
         shell: bash
         run: |
           set -euo pipefail
@@ -206,7 +252,13 @@ jobs:
           set -euo pipefail
           npm ci --ignore-scripts --prefix backend
           echo "AGENT_E2E_TOKEN=quantum-ci-agent-e2e-token-2026-only" >> "$GITHUB_ENV"
-          APP_ACCESS_TOKEN="quantum-ci-agent-e2e-token-2026-only" PORT=8080 nohup node backend/server.js > "$RUNNER_TEMP/agent-e2e-backend.log" 2>&1 &
+          PHASE1_E2E_TOKEN="$(printf '7%.0s' {1..64})"
+          echo "PHASE1_E2E_TOKEN=$PHASE1_E2E_TOKEN" >> "$GITHUB_ENV"
+          APP_ACCESS_TOKEN="quantum-ci-agent-e2e-token-2026-only" \
+          APP_ACCESS_TOKENS="$PHASE1_E2E_TOKEN" \
+          QUANTUM_AI_ENV=test \
+          QUANTUM_AI_PHASE1_ENABLED=true \
+          PORT=8080 nohup node backend/server.js > "$RUNNER_TEMP/agent-e2e-backend.log" 2>&1 &
           for attempt in $(seq 1 40); do
             if curl --fail --silent http://127.0.0.1:8080/health >/dev/null; then
               echo "Authenticated Agent backend is healthy on the CI host."
