@@ -12,8 +12,18 @@ function terms(value) {
 function fail(message, statusCode = 400) {
   const error = new Error(message); error.statusCode = statusCode; throw error;
 }
+function secureBaseUrl(value) {
+  try {
+    const parsed = new URL(String(value ?? ""));
+    if (parsed.protocol !== "https:" || parsed.username || parsed.password ||
+        (parsed.pathname !== "" && parsed.pathname !== "/") || parsed.search || parsed.hash) return "";
+    return parsed.toString().replace(/\/+$/, "");
+  } catch {
+    return "";
+  }
+}
 export function createSupabaseMemory({ url, serviceRoleKey, fetchImpl = fetch } = {}) {
-  const baseUrl = String(url ?? "").replace(/\/+$/, "");
+  const baseUrl = secureBaseUrl(url);
   const configured = Boolean(baseUrl && serviceRoleKey);
   async function request(path, { method = "GET", body, prefer } = {}) {
     if (!configured) fail("Cloud memory database is not configured.", 503);
