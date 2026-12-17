@@ -16,3 +16,5 @@ test("symbolic derivatives simplify identity factors",()=>{assert.equal(formatMa
 test("exact power rejects unsafe exponent values",()=>{assert.throws(()=>evaluateMath("2^9007199254740992"),/safe integer/);});
 
 test("inherited object properties are not accepted as math variables",()=>{assert.throws(()=>evaluateMath("constructor"),/Unknown variable/);assert.throws(()=>evaluateMath("toString"),/Unknown variable/);});
+
+test("symbolic simplification preserves division-by-zero domains",()=>{const derivative=formatMath(differentiateMath("0/x"));assert.throws(()=>evaluateMath(derivative,{x:0}),/Division by zero/);});
