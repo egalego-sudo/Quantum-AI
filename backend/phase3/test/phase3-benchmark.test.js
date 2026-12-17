@@ -37,12 +37,14 @@ test("benchmark stores hashes rather than raw provider responses", async () => {
 });
 
 test("provider failures produce errors and never manufacture benchmark scores", async () => {
-  const fakeRouter = async () => { const error = new Error("No credentials"); error.statusCode = 503; throw error; };
+  const fakeRouter = async () => { const error = new Error("Bearer secret-provider-token"); error.statusCode = 503; throw error; };
   const run = await runBenchmark(fakeRouter, { cases: [CASES[0], CASES[1]] });
   assert.equal(run.summary.errors, 2);
   assert.equal(run.summary.scored, 0);
   assert.equal(run.summary.score, null);
   assert.equal(run.results[0].score, null);
+  assert.equal(run.results[0].error, "PROVIDER_ERROR");
+  assert.equal(JSON.stringify(run).includes("secret-provider-token"), false);
 });
 
 test("historical benchmark runs are preserved and duplicate IDs cannot overwrite", async t => {
@@ -51,14 +53,19 @@ test("historical benchmark runs are preserved and duplicate IDs cannot overwrite
   const run = {
     id: "0123456789abcdef",
     createdAt: "2026-12-16T00:00:00.000Z",
-    results: [{ id: "case-1", responseHash: "a".repeat(64), score: 1 }],
-    summary: { total: 1, scored: 1, passed: 1, failed: 0, errors: 0, score: 1 }
+    results: [{ id: "case-1", responseHash: "a".repeat(64), score: 1, response: "private raw model output", apiKey: "secret-token" }],
+    summary: { total: 1, scored: 1, passed: 1, failed: 0, errors: 0, score: 1 },
+    privatePrompt: "must not persist"
   };
   const file = await saveRun(run, directory);
   const saved = await readFile(file, "utf8");
   assert.match(saved, /responseHash/);
+  assert.equal(saved.includes("private raw model output"), false);
+  assert.equal(saved.includes("secret-token"), false);
+  assert.equal(saved.includes("must not persist"), false);
   await assert.rejects(saveRun(run, directory), error => error.code === "EEXIST");
   const listed = await listRuns(directory);
   assert.equal(listed.length, 1);
   assert.equal(listed[0].id, run.id);
+  assert.equal("response" in listed[0].results[0], false);
 });
